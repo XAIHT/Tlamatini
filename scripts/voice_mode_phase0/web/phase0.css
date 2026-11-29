@@ -1,0 +1,80 @@
+/* Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 */
+/* Voice Mode Phase 0 - local test pages. */
+:root {
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --ink: #1b2230;
+  --muted: #586273;
+  --line: #d6dce5;
+  --accent: #0e7c70;
+  --accent-ink: #ffffff;
+  --ok: #17703a;
+  --warn: #9a4b0f;
+  --bad: #b01f14;
+  --star: #b07a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161b;
+    --card: #1b2128;
+    --ink: #e7ebf1;
+    --muted: #9ba5b3;
+    --line: #2e3742;
+    --accent: #36b5a5;
+    --accent-ink: #08130f;
+    --ok: #62d18c;
+    --warn: #eaa45f;
+    --bad: #f27b6f;
+    --star: #f0c040;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 72px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 8px; }
+p { margin: 0 0 10px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.muted { color: var(--muted); font-size: .92rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0 0 16px; }
+a { color: var(--accent); }
+a.card { display: block; text-decoration: none; color: var(--ink); }
+a.card:hover, a.card:focus-visible { border-color: var(--accent); }
+a.card .big { display: block; color: var(--accent); }
+button, select {
+  font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  padding: 7px 14px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--muted); font-weight: 600; font-size: .9rem; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.grow { flex: 1 1 auto; }
+.big { font-size: 1.2rem; font-weight: 600; }
+.ok { color: var(--ok); }
+.warn { color: var(--warn); }
+.bad { color: var(--bad); }
+.stars { white-space: nowrap; }
+.stars button { border: none; background: transparent; padding: 0 3px; font-size: 1.35rem; line-height: 1; color: var(--line); }
+.stars button.lit { color: var(--star); }
+.playing { box-shadow: 0 0 0 3px var(--accent); }
+.meter { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; min-width: 160px; }
+.meter > div { height: 100%; width: 0; background: var(--accent); }
+.cue {
+  display: none; position: fixed; inset: 0; z-index: 10; background: rgba(14, 124, 112, .92); color: #fff;
+  font-size: 4rem; font-weight: 700; align-items: center; justify-content: center; text-align: center; padding: 24px;
+}
+.cue.show { display: flex; }
+.pause-mark { color: var(--accent); font-style: italic; }
+.speed { font-size: .85rem; color: var(--muted); }
+.hidden { display: none; }
+@media (max-width: 640px) {
+  th.opt, td.opt { display: none; }
+  .cue { font-size: 2.4rem; }
+}

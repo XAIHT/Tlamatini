@@ -15,6 +15,80 @@ from latexer_styles import build_theme
 SUPPORTED_CLASSES = ("article", "report", "book", "letter", "beamer")
 SUPPORTED_TEMPLATES = (*SUPPORTED_CLASSES, "cv", "homework", "spanish-article")
 
+# report.cls otherwise gives even a one-paragraph abstract its own vertically
+# centred title page. Our cover is already explicit; the abstract belongs in
+# the normal document flow. Resolve abstractname at use time for babel.
+INLINE_REPORT_ABSTRACT = r"""
+\renewenvironment{abstract}{\section*{\abstractname}\ignorespaces}{\par}
+"""
+
+_BODY_TOKENS = re.compile(
+    r"(?P<braced>\\lstinline\*?(?:\[[^\]\n]*\])?\{)"
+    r"|\\(?:verb\*?|lstinline\*?)(?:\[[^\]\n]*\])?"
+    r"(?P<delimiter>[^\sA-Za-z])[^\n]*?(?P=delimiter)"
+    r"|\\begin\s*\{(?P<literal>verbatim\*?|Verbatim|lstlisting|minted|comment)\}"
+    r".*?\\end\s*\{(?P=literal)\}"
+    r"|%[^\n]*"
+    r"|\\(?P<command>[A-Za-z@]+)"
+    r"|\\.", re.DOTALL)
+
+
+def _braced_literal_end(content, start, single_line=False):
+    """End of an already-open argument; no TeX expansion or source rewriting."""
+    depth, position = 1, start
+    while position < len(content) and depth:
+        char = content[position]
+        if char == "\n" and single_line:
+            break
+        if char == "\\":
+            position += 2
+            continue
+        if char == "%" and not single_line:
+            newline = content.find("\n", position)
+            position = len(content) if newline < 0 else newline
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+        position += 1
+    return position
+
+
+def _after_tex_space(content, position):
+    return re.compile(r"(?:\s+|%[^\n]*(?:\n|$))*").match(content, position).end()
+
+
+def body_has_command(content, command):
+    """Inspect structure without editing content or counting literal examples.
+
+    A table of contents in the supplied body owns its placement. Comments,
+    listings, verbatim, string and detokenize examples must not suppress the
+    scaffold's real TOC. This bounded scan does not expand arbitrary macros.
+    Consuming control symbols also keeps an escaped percent from hiding text.
+    """
+    position = 0
+    while position < len(content):
+        match = _BODY_TOKENS.search(content, position)
+        if not match:
+            break
+        position = match.end()
+        if match.group("braced"):
+            # listings also accepts \lstinline{...}; nested code braces must
+            # not expose a documented command as real document structure.
+            position = _braced_literal_end(content, position, single_line=True)
+        elif match.group("command") == "string":
+            position = _after_tex_space(content, position)
+            token = re.match(r"\\(?:[A-Za-z@]+|[^\n])", content[position:])
+            position += len(token.group()) if token else 1
+        elif match.group("command") == "detokenize":
+            position = _after_tex_space(content, position)
+            if position < len(content) and content[position] == "{":
+                position = _braced_literal_end(content, position + 1)
+        elif match.group("command") == command:
+            return True
+    return False
+
 
 def _sub(template, values):
     """Single pass: tokens inside author content must never be expanded."""
@@ -46,6 +120,11 @@ def validate_design(config, template=None):
     if cls not in (SUPPORTED_TEMPLATES if template else SUPPORTED_CLASSES):
         raise ValueError("Style rendering supports %s; custom classes should supply their own complete .tex." %
                          ", ".join(SUPPORTED_TEMPLATES if template else SUPPORTED_CLASSES))
+    spacing = str(config.get("style_spacing") or "normal").strip().lower()
+    if spacing not in ("normal", "compact"):
+        raise ValueError("style_spacing must be normal or compact")
+    if cls == "beamer" and spacing != "normal":
+        raise ValueError("style_spacing=compact is for document pages, not Beamer frames")
     _packages(config)
     return theme
 
@@ -89,8 +168,10 @@ _PAGE_STYLE = r"""
 \linespread{@@LEADING@@}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{.65em plus .15em minus .1em}
+% Short pages keep their natural gaps instead of stretching paragraphs/lists.
+\raggedbottom
 \setlength{\emergencystretch}{2em}
-\setlength{\headheight}{15pt}
+\setlength{\headheight}{24pt}
 \pagestyle{fancy}\fancyhf{}
 \fancyhead[L]{\footnotesize\sffamily\textcolor{TLMuted}{@@LABEL@@}}
 \fancyhead[R]{\footnotesize\sffamily\textcolor{TLMuted}{TLAMATINI}}
@@ -118,7 +199,46 @@ _CHAPTERS = r"""
 \titlespacing*{\chapter}{0pt}{0pt}{1.6em}
 """
 
+# Density is independent of the palette, decoration and requested content.
+# Do not squeeze fonts, delete source blank lines or suppress authored chapters.
+_COMPACT_SPACING = r"""
+% Compact spacing for newly generated document pages.
+\linespread{1}
+\setlength{\parskip}{3pt plus .5pt minus .5pt}
+\setlength{\textfloatsep}{8pt plus 1pt minus 1pt}
+\setlength{\intextsep}{6pt plus 1pt minus 1pt}
+\setlength{\floatsep}{6pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{2pt}
+% The class selects normalsize at begin-document, resetting these four lengths.
+\AtBeginDocument{%
+\setlength{\abovedisplayskip}{6pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{6pt plus 1pt minus 1pt}
+\setlength{\abovedisplayshortskip}{3pt plus 1pt}
+\setlength{\belowdisplayshortskip}{3pt plus 1pt}}
+\renewcommand{\arraystretch}{1.05}
+\setlength{\tabcolsep}{5pt}
+\lstset{aboveskip=4pt,belowskip=4pt,lineskip=0pt}
+% One breakable list controls the callout gaps; no stacked quote/parskip glue.
+\renewenvironment{TLcallout}[1]{%
+  \begin{list}{}{\setlength{\leftmargin}{1em}\setlength{\rightmargin}{1em}%
+    \setlength{\topsep}{4pt}\setlength{\partopsep}{0pt}%
+    \setlength{\parsep}{3pt}\setlength{\itemsep}{0pt}}\item\relax
+  \color{TLPrimary}\noindent\rule{\linewidth}{.6pt}\par
+  \noindent\textbf{#1}\par\color{TLInk}\ignorespaces
+}{\par\noindent\textcolor{TLRule}{\rule{\linewidth}{.4pt}}\end{list}}
+"""
+
+_COMPACT_HEADINGS = r"""
+\setlist{itemsep=1.5pt,topsep=3pt,partopsep=0pt,parsep=0pt,leftmargin=*}
+\titlespacing*{\section}{0pt}{9pt plus 1pt minus 1pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt plus 1pt minus 1pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 1pt minus 1pt}{3pt}
+"""
+
 _COVER = r"""
+% The titlepage resets the page counter; keep its hidden folio out of PDF links.
+\hypersetup{pageanchor=false}
 \begin{titlepage}
 \thispagestyle{empty}
 {\sffamily\small\color{TLPrimary} TLAMATINI\hfill @@LABEL@@\par}
@@ -133,6 +253,7 @@ _COVER = r"""
 {\sffamily\color{TLInk}@@AUTHOR@@\par}
 {\small\color{TLMuted}@@DATE@@\par}
 \end{titlepage}
+\hypersetup{pageanchor=true}
 """
 
 _COMPACT_TITLE = r"""
@@ -176,7 +297,10 @@ def render_document(config, template=None):
     author = str(config.get("author") or "Tlamatini").strip()
     date = str(config.get("date") or r"\today").strip()
     subtitle = str(config.get("subtitle") or "").strip()
-    content = str(config.get("content") or "Replace this paragraph with your own text.")
+    content = str(config.get("content") or "")
+    supplied_content = bool(content.strip())
+    if not supplied_content:
+        content = "Replace this paragraph with your own text."
     heading = {"sans": r"\sffamily", "serif": r"\rmfamily", "mono": r"\ttfamily"}[theme["heading"]]
     values = dict(LABEL=theme["label"], FAMILY=theme["family"].upper(),
                   LEADING=theme["leading"], HEADING=heading, TITLE=title, AUTHOR=author,
@@ -230,6 +354,14 @@ def render_document(config, template=None):
             lines.append(r"\setlist{itemsep=.3em,topsep=.5em,leftmargin=*}" + "\n")
         if cls in ("report", "book"):
             lines.append(_sub(_CHAPTERS, values))
+        if str(config.get("style_spacing") or "normal").strip().lower() == "compact":
+            lines.append(_COMPACT_SPACING)
+            if cls != "letter":
+                lines.append(_COMPACT_HEADINGS)
+            if cls in ("report", "book"):
+                lines.append(r"\titlespacing*{\chapter}{0pt}{0pt}{10pt}" + "\n")
+        if cls == "report":
+            lines.append(INLINE_REPORT_ABSTRACT)
     lines.append("\n\\begin{document}\n")
     if cls == "book":
         lines.append("\\frontmatter\n")
@@ -248,11 +380,11 @@ def render_document(config, template=None):
     else:
         if title:
             lines.append(_sub(_COVER if theme["cover"] and kind not in ("cv", "homework") else _COMPACT_TITLE, values))
-        if template and cls in ("report", "book"):
+        if template and cls in ("report", "book") and not body_has_command(content, "tableofcontents"):
             lines.append("\\tableofcontents\n\\clearpage\n")
         if cls == "book":
             lines.append("\\mainmatter\n")
-        if template:
+        if template and not supplied_content:
             intro = "Introducción" if spanish else "Introduction"
             if cls in ("report", "book"):
                 lines.append("\\chapter{%s}\n" % intro)

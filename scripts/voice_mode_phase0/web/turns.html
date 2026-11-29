@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- Tlamatini — Created by Angela López Mendoza · @angelahack1 · Tlamatini Author Banner — do not remove -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pauses</title>
+<link rel="stylesheet" href="/phase0.css">
+</head>
+<body>
+<main>
+  <p><a href="/">&larr; Phase 0</a></p>
+  <h1>Pauses</h1>
+  <p class="sub">Press <strong>Record</strong>, read the sentence in your normal voice, then press <strong>Stop</strong>.
+    Where you see the dots, stop talking for about two seconds, as if you were thinking, then finish the sentence.
+    Tlamatini's turn detector then says whether you had finished at the moment you went quiet.</p>
+
+  <div class="card">
+    <div class="row">
+      <button id="open-mic" class="primary">Turn on the microphone</button>
+      <span class="grow" id="mic-info">The microphone is off.</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="muted">Microphone level</span>
+      <div class="meter grow" id="meter"><div></div></div>
+    </div>
+  </div>
+
+  <div class="card"><table id="items"></table></div>
+  <div class="card" id="score"><span class="muted">No sentences recorded yet.</span></div>
+</main>
+<script src="/phase0.js"></script>
+<script>
+'use strict';
+(async () => {
+  const { el } = Phase0;
+  const MAX_SECONDS = 20;
+  const items = await Phase0.getJSON('/api/turn_items');
+  const mic = new Phase0.Mic();
+  const last = {};
+  let recording = null;
+  let stopMeter = null;
+
+  function renderText(text) {
+    const node = el('div', { class: 'big' });
+    const parts = text.split(/(\.\.\. \([^)]*\) \.\.\.)/);
+    for (const part of parts) {
+      if (/^\.\.\. \(/.test(part)) node.append(el('span', { class: 'pause-mark', text: ` … ${part.slice(5, -5)} … ` }));
+      else node.append(part);
+    }
+    return node;
+  }
+
+  function showResult(cell, r) {
+    if (r.error) { cell.replaceChildren(el('span', { class: 'warn', text: r.error })); return; }
+    const pct = Math.round(r.probability * 100);
+    cell.replaceChildren(
+      el('div', { class: `big ${r.correct ? 'ok' : 'bad'}`, text: `${r.correct ? '✔' : '✘'} She thinks you had ${r.decision === 'finished' ? '' : 'not '}finished (${pct}% sure you had).` }),
+      el('div', { class: 'muted', text: `Expected: ${r.expected}. Judged at ${r.cut_s} s of ${r.seconds} s.` }),
+    );
+  }
+
+  function renderScore() {
+    const done = Object.values(last).filter((r) => !r.error);
+    if (!done.length) return;
+    const ok = done.filter((r) => r.correct).length;
+    document.getElementById('score').replaceChildren(el('div', { class: 'big', text: `${ok} of ${done.length} judged correctly.` }));
+  }
+
+  async function toggle(item, button, cell) {
+    if (recording && recording.item !== item) return;
+    if (!recording) {
+      document.querySelectorAll('button.rec').forEach((b) => { if (b !== button) b.disabled = true; });
+      mic.start();
+      button.textContent = 'Stop';
+      button.classList.add('playing');
+      cell.textContent = 'Recording… read the sentence now.';
+      const timer = setTimeout(() => { if (recording && recording.item === item) toggle(item, button, cell); }, MAX_SECONDS * 1000);
+      recording = { item, timer };
+      return;
+    }
+    clearTimeout(recording.timer);
+    recording = null;
+    button.textContent = 'Record again';
+    button.classList.remove('playing');
+    const pcm = mic.stop();
+    cell.textContent = 'Checking…';
+    try {
+      const r = await Phase0.postPCM(`/api/turn?item=${encodeURIComponent(item.id)}`, pcm);
+      last[item.id] = r;
+      showResult(cell, r);
+      renderScore();
+    } catch (err) {
+      cell.replaceChildren(el('span', { class: 'bad', text: `Error: ${err.message}` }));
+    } finally {
+      document.querySelectorAll('button.rec').forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  const rows = [el('tr', {}, el('th', { text: 'Read this' }), el('th', { text: '' }), el('th', { text: 'What she decided' }))];
+  for (const item of items) {
+    const cell = el('td', { class: 'muted', text: 'Not recorded yet.' });
+    const button = el('button', { class: 'rec primary', text: 'Record', disabled: true });
+    button.addEventListener('click', () => toggle(item, button, cell));
+    rows.push(el('tr', {}, el('td', {}, renderText(item.text),
+      el('div', { class: 'muted', text: `${item.lang === 'en' ? 'English' : 'Spanish'} · ${item.kind === 'pause' ? 'with a pause in the middle' : 'one go, no pause'}` })),
+    el('td', {}, button), cell));
+  }
+  document.getElementById('items').replaceChildren(...rows);
+
+  document.getElementById('open-mic').addEventListener('click', async () => {
+    try {
+      const s = await mic.open(true);
+      if (!stopMeter) stopMeter = Phase0.meter(document.getElementById('meter'), mic);
+      document.getElementById('mic-info').textContent = `${s.device} · ${s.rate} Hz`;
+      document.getElementById('open-mic').textContent = 'Microphone on';
+      document.getElementById('open-mic').disabled = true;
+      document.querySelectorAll('button.rec').forEach((b) => { b.disabled = false; });
+    } catch (err) {
+      document.getElementById('mic-info').textContent = `The microphone could not start: ${err.message}`;
+    }
+  });
+})().catch((err) => {
+  document.querySelector('main').append(Phase0.el('p', { class: 'bad', text: `The page could not start: ${err.message}` }));
+});
+</script>
+</body>
+</html>

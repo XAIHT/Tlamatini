@@ -45,6 +45,7 @@
 
 import os
 import sys
+import hashlib
 
 # FIX: Disable Intel Fortran runtime Ctrl+C handler
 os.environ['FOR_DISABLE_CONSOLE_CTRL_HANDLER'] = '1'
@@ -1418,18 +1419,39 @@ def _babel_line(language: str) -> str:
 
 def _render_template(name: str, config: dict) -> str:
     design, styles = _style_modules()
+    kind = str(name or "article").strip().lower()
     if styles.normalise_style(_cfg(config, "style")):
-        return design.render_document(config, str(name or "article").strip().lower())
-    tpl = _TEMPLATES.get(str(name or "article").strip().lower(), _TPL_ARTICLE)
+        return design.render_document(config, kind)
+    tpl = _TEMPLATES.get(kind, _TPL_ARTICLE)
     language = str(_cfg(config, "document_language", "en"))
     title = str(_cfg(config, "title")).strip() or "Untitled Document"
     author = str(_cfg(config, "author")).strip() or "Tlamatini"
     date = str(_cfg(config, "date")).strip() or r"\today"
-    content = str(_cfg(config, "content")).strip() or \
-        "Replace this paragraph with your own text."
+    content = str(_cfg(config, "content"))
+    if content.strip():
+        # The body owns its sections. Prepending a sample Introduction before
+        # an abstract or a first chapter creates a nearly empty chapter page.
+        # Adjust only scaffold text BEFORE inserting the author's literal body.
+        if kind in ("report", "book"):
+            tpl = tpl.replace("\\chapter{Introduction}\n", "")
+        elif kind in ("article", "spanish-article") or kind not in _TEMPLATES:
+            tpl = tpl.replace("\\section{Introduction}\n", "").replace("\\section{Introducción}\n", "")
+        elif kind in ("cv", "homework"):
+            # The nonempty body is the author's document, not one sample field.
+            # Keep the title/header/preamble, but never append a fake degree,
+            # skill list or example solution to supplied content.
+            sample_start = ("\\section{Experience}\n" if kind == "cv" else
+                            "\\begin{enumerate}[label=\\textbf{Problem \\arabic*.}, leftmargin=*]\n")
+            tpl = tpl.split(sample_start, 1)[0] + "%%CONTENT%%\n\n\\end{document}\n"
+        if kind in ("report", "book") and design.body_has_command(content, "tableofcontents"):
+            tpl = tpl.replace("\\tableofcontents\n", "")
+    else:
+        content = "Replace this paragraph with your own text."
+    if kind == "report":
+        tpl = tpl.replace("\\begin{document}", design.INLINE_REPORT_ABSTRACT + "\n\\begin{document}", 1)
     # Token replacement, never str.format(): a LaTeX template is ALL braces and
     # .format() would explode on the very first \begin{document}.
-    out = tpl.replace("%%BABEL%%", "" if name == "spanish-article" else _babel_line(language))
+    out = tpl.replace("%%BABEL%%", "" if kind == "spanish-article" else _babel_line(language))
     out = out.replace("%%TITLE%%", title)
     out = out.replace("%%AUTHOR%%", author)
     out = out.replace("%%DATE%%", date)
@@ -1495,6 +1517,8 @@ def _build_document(config: dict) -> str:
     # hyperref LAST -- it redefines internals of packages loaded before it.
     if "hyperref" not in have:
         lines.append("\\usepackage[hidelinks]{hyperref}\n")
+    if cls == "report":
+        lines.append(design.INLINE_REPORT_ABSTRACT)
 
     title = str(_cfg(config, "title")).strip()
     author = str(_cfg(config, "author")).strip()
@@ -1545,6 +1569,9 @@ def _style_preflight(action: str, config: dict) -> list:
     try:
         design, styles = _style_modules()
         if not styles.normalise_style(_cfg(config, "style")):
+            if str(_cfg(config, "style_spacing", "normal") or "normal").strip().lower() != "normal":
+                return ["style_spacing requires an explicit style and a newly generated document; "
+                        "edit an existing source deliberately instead of silently restyling it."]
             return []
         if action == "compile_project" or (action == "compile" and (
                 str(_cfg(config, "tex_path")).strip() or str(_cfg(config, "project_dir")).strip()
@@ -1565,8 +1592,9 @@ def _record_style(config: dict, outcome: dict, notes: list) -> None:
     theme = styles.build_theme(config)
     if theme:
         outcome.update(style=theme["id"], style_family=theme["family"], style_mode=theme["mode"])
-        notes.append("DESIGN: %s | %s | %s | decoration=%s" % (
-            theme["label"], theme["family"], theme["mode"], theme["decoration"]))
+        notes.append("DESIGN: %s | %s | %s | decoration=%s | spacing=%s" % (
+            theme["label"], theme["family"], theme["mode"], theme["decoration"],
+            str(config.get("style_spacing") or "normal").strip().lower()))
 
 
 def _engine_argv(tools: dict, config: dict, tex_name: str) -> list:
@@ -1622,6 +1650,57 @@ def _read_build_log(work_dir: str, jobname: str) -> str:
     return ""
 
 
+_REFERENCE_SUFFIXES = (".aux", ".toc", ".out", ".lof", ".lot", ".loa", ".lol",
+                       ".nav", ".snm", ".bbl", ".ind", ".gls", ".acr")
+_REFERENCE_FILE_LIMIT = 512
+_REFERENCE_BYTE_LIMIT = 64 * 1024 * 1024
+
+
+def _reference_state(work_dir: str, jobname: str) -> tuple:
+    """Hash owned reference inputs; timestamps and unrelated files are irrelevant.
+
+    Include child .aux files named by the master's auxiliary graph and custom
+    list extensions named by @writefile. Stay inside the project and bound both
+    file count and bytes. An incomplete scan is reported, never called stable.
+    """
+    root = os.path.realpath(work_dir)
+    pending = [jobname + suffix for suffix in _REFERENCE_SUFFIXES]
+    state, seen, total = {}, set(), 0
+    while pending:
+        relative = pending.pop()
+        path = os.path.realpath(os.path.join(root, relative))
+        try:
+            owned = os.path.commonpath((root, path)) == root
+        except ValueError:
+            owned = False
+        if not owned:
+            return state, "a referenced auxiliary file is outside the project directory"
+        key = os.path.normcase(os.path.relpath(path, root))
+        if key in seen:
+            continue
+        seen.add(key)
+        if len(seen) > _REFERENCE_FILE_LIMIT:
+            return state, "reference-file count exceeded the bounded convergence scan"
+        try:
+            with open(path, "rb") as handle:
+                data = handle.read(_REFERENCE_BYTE_LIMIT - total + 1)
+        except FileNotFoundError:
+            state[key] = None
+            continue
+        except OSError as exc:
+            return state, "could not inspect reference file %s: %s" % (key, exc)
+        total += len(data)
+        if total > _REFERENCE_BYTE_LIMIT:
+            return state, "reference-file bytes exceeded the bounded convergence scan"
+        state[key] = hashlib.sha256(data).hexdigest()
+        if path.lower().endswith(".aux"):
+            auxiliary = data.decode("utf-8", "replace")
+            pending.extend(re.findall(r"\\@input\s*\{([^{}]+\.aux)\}", auxiliary))
+            pending.extend(jobname + "." + extension for extension in re.findall(
+                r"\\@writefile\s*\{([A-Za-z][A-Za-z0-9_-]{0,15})\}", auxiliary))
+    return state, ""
+
+
 def _compile(tex_path: str, config: dict, tools: dict, env: dict) -> dict:
     """Typeset ONE master document to PDF, running as many passes as it takes.
 
@@ -1654,6 +1733,8 @@ def _compile(tex_path: str, config: dict, tools: dict, env: dict) -> dict:
     # NOTE: usable, not merely present — see _latexmk_usable (the no-Perl landmine).
     latexmk_available = bool(tools.get("latexmk_usable"))
     ran_latexmk = False
+    convergence_reason = ""
+    converged = True
 
     # ── Path A: latexmk — the reference implementation of "rebuild until stable" ──
     if latexmk_available and use_latexmk in ("true", "auto"):
@@ -1682,7 +1763,10 @@ def _compile(tex_path: str, config: dict, tools: dict, env: dict) -> dict:
         # ── Path B: LaTeXer's own convergence loop ──
         # This is what latexmk does, implemented explicitly so LaTeXer never DEPENDS
         # on latexmk being installed: pass -> bibliography -> index -> glossaries ->
-        # keep re-running while the log still says the references have not settled.
+        # Keep re-running while references CHANGE, even if TeX emits no warning.
+        # A TOC can change pagination silently; the next PDF must consume the
+        # same reference bytes that its own pass writes back.
+        reference_before, reference_issue = _reference_state(work_dir, jobname)
         argv = _engine_argv(tools, config, tex_name)
         logging.info("🛠️  %s (pass 1): %s" % (tools["engine"], " ".join(argv)))
         rc, out, err = _run_cmd(argv, env=env, cwd=work_dir, timeout=timeout)
@@ -1716,18 +1800,42 @@ def _compile(tex_path: str, config: dict, tools: dict, env: dict) -> dict:
             steps.append(f"makeglossaries -> rc={grc}")
             aux_ran = True
 
+        reference_after, after_issue = _reference_state(work_dir, jobname)
+        reference_issue = reference_issue or after_issue
+        references_changed = reference_before != reference_after
         while passes < max_passes:
             diag = _parse_latex_log(combined_log)
-            if not (diag["needs_rerun"] or aux_ran):
+            if reference_issue or diag["errors"] or not (diag["needs_rerun"] or aux_ran or references_changed):
                 break
             aux_ran = False
+            reference_before = reference_after
             passes += 1
             logging.info("🔁 %s (pass %d): resolving cross-references" % (tools["engine"], passes))
             rc, out, err = _run_cmd(argv, env=env, cwd=work_dir, timeout=timeout)
             combined_log = _read_build_log(work_dir, jobname) or (out + "\n" + err)
             steps.append(f"{tools['engine']} pass {passes} -> rc={rc}")
+            reference_after, reference_issue = _reference_state(work_dir, jobname)
+            references_changed = reference_before != reference_after
+
+        unsettled = _parse_latex_log(combined_log)["needs_rerun"] or aux_ran or references_changed
+        converged = not (unsettled or reference_issue)
+        if reference_issue:
+            convergence_reason = "Reference convergence could not be verified: " + reference_issue
+        elif unsettled:
+            convergence_reason = ("Reference files or rerun requests did not stabilize within max_passes=%d; "
+                                  "the table of contents, page numbers or references may be stale. "
+                                  "Inspect the retained auxiliary files and recompile with a sufficient "
+                                  "pass budget (at most 10)." % max_passes)
 
     diag = _parse_latex_log(combined_log)
+    if ran_latexmk:
+        converged = rc == 0 and not diag["needs_rerun"]
+        if not converged:
+            convergence_reason = ("latexmk did not certify reference convergence (exit %s); "
+                                  "inspect its log and rerun before calling the PDF complete." % rc)
+    if convergence_reason:
+        steps.append(convergence_reason)
+        diag["warnings"].append(convergence_reason)
     pdf_path = os.path.join(work_dir, jobname + ".pdf")
     produced = os.path.isfile(pdf_path) and os.path.getsize(pdf_path) > 0
 
@@ -1738,6 +1846,7 @@ def _compile(tex_path: str, config: dict, tools: dict, env: dict) -> dict:
         "ok": ok, "produced": produced, "passes": passes, "pdf": pdf_path if produced else "",
         "diag": diag, "steps": steps, "log": combined_log, "returncode": rc,
         "bibliography": bib_mode, "needs": needs, "work_dir": work_dir, "jobname": jobname,
+        "converged": converged, "convergence_reason": convergence_reason,
     }
 
 
@@ -2052,7 +2161,8 @@ def _resolve_compile_source(config: dict, outcome: dict) -> tuple:
         proj = os.path.join(_projects_dir(config), stem)
         os.makedirs(proj, exist_ok=True)
         path = os.path.join(proj, stem + ".tex")
-        with open(path, "w", encoding="utf-8") as f:
+        # Disable Windows newline expansion: CRLF input is already complete.
+        with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(source)
         outcome["project_dir"] = proj
         return path, note + f"; staged at {path}", ""
@@ -2130,7 +2240,8 @@ def _finish_compile(result: dict, config: dict, tools: dict, outcome: dict, note
         else:
             notes.append("PDF delivery verification failed: the final file is missing or empty. "
                          "The compiler log is not evidence that a PDF still exists.")
-        if delivered and not _as_bool(_cfg(config, "keep_aux", False), False) and result["ok"]:
+        if (delivered and not _as_bool(_cfg(config, "keep_aux", False), False)
+                and result["ok"] and result.get("converged", True)):
             removed = _clean_aux(result["work_dir"], result["jobname"], keep_log=True)
             if removed:
                 notes.append("tidied %d auxiliary file(s) (the .log is kept)" % len(removed))
@@ -2181,6 +2292,16 @@ def _finish_compile(result: dict, config: dict, tools: dict, outcome: dict, note
                      % len(result.get("quarantined") or []))
         return False
 
+    # A syntactically clean PDF may still contain the previous pass's TOC or
+    # page numbers. Keep it, but do not trigger source-repair/bisection merely
+    # because the bounded reference loop needs more passes.
+    if result["ok"] and delivered and result.get("converged") is False:
+        outcome["status"] = "created_with_findings"
+        notes.insert(0, "REFERENCE VERIFICATION REQUIRED — the PDF is preserved at %s. %s" % (
+            outcome["output_path"], result.get("convergence_reason") or
+            "Reference convergence remains unverified; inspect the auxiliary files and recompile."))
+        return False
+
     # A compiler can exit 0 while a table spans two columns and overwrites
     # adjacent text. Preserve its PDF, but never pronounce it clean/finished.
     # Five points allows tiny TeX rounding/protrusion; larger measured overflow
@@ -2209,6 +2330,8 @@ def _finish_compile(result: dict, config: dict, tools: dict, outcome: dict, note
             "COMPILED - a verified PDF now exists: %s (%s page(s), 0 errors). "
             "This confirms compilation and delivery, not content completeness or visual quality. "
             "Compare the saved PDF with the user's requested content, style and destination. "
+            "For a spacing/layout request, inspect the rendered pages: text extraction and "
+            "zero TeX errors do not prove that gaps, empty headings or duplicate contents are fixed. "
             "If those requirements are met, report this absolute path and STOP; do not make "
             "speculative improvements or extra variants. Revise only an identified unmet "
             "requirement or actual finding, preserving existing valid files."
@@ -4156,7 +4279,7 @@ def _bisect_failing_blocks(source: str, tex_path: str, config: dict, tools: dict
         probes["n"] += 1
         candidate = _assemble(head, blocks, tail, keep)
         try:
-            with open(probe_path, "w", encoding="utf-8") as handle:
+            with open(probe_path, "w", encoding="utf-8", newline="") as handle:
                 handle.write(candidate)
         except Exception:
             return False
@@ -4578,7 +4701,7 @@ def _write_working_copy(tex_path: str, source: str, config: dict) -> str:
     else:
         base, ext = os.path.splitext(tex_path)
         target = base + ".latexer-fixed" + (ext or ".tex")
-    with open(target, "w", encoding="utf-8") as handle:
+    with open(target, "w", encoding="utf-8", newline="") as handle:
         handle.write(source)
     return target
 
@@ -4593,7 +4716,7 @@ def _write_side_copy(tex_path: str, source: str, tag: str) -> str:
     """
     base, ext = os.path.splitext(tex_path)
     target = base + ".latexer-" + tag + (ext or ".tex")
-    with open(target, "w", encoding="utf-8") as handle:
+    with open(target, "w", encoding="utf-8", newline="") as handle:
         handle.write(source)
     return target
 
@@ -5078,7 +5201,7 @@ def main():
                     proj = os.path.join(_projects_dir(config), stem)
                     os.makedirs(proj, exist_ok=True)
                     path = os.path.join(proj, stem + ".tex")
-                with open(path, "w", encoding="utf-8") as f:
+                with open(path, "w", encoding="utf-8", newline="") as f:
                     f.write(source)
                 outcome["tex_path"] = path
                 outcome["project_dir"] = os.path.dirname(path)
@@ -5125,7 +5248,7 @@ def main():
                         updated = original + ("" if original.endswith("\n") else "\n") + payload
                     else:  # prepend
                         updated = payload + ("" if payload.endswith("\n") else "\n") + original
-                    with open(path, "w", encoding="utf-8") as f:
+                    with open(path, "w", encoding="utf-8", newline="") as f:
                         f.write(updated)
                     outcome["tex_path"] = path
                     outcome["project_dir"] = os.path.dirname(path)

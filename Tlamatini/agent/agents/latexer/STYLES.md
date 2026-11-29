@@ -52,6 +52,8 @@ Resolve Windows special folders through the OS; a redirected Desktop need not
 be `<profile>/Desktop`. Reopen/extract the delivered PDF and compare the actual
 body with the requested sections and examples before claiming they are included.
 The compiler receipt verifies compilation/delivery, not semantic completeness.
+Text extraction also cannot verify spacing. Reopen/render the saved PDF and
+inspect affected pages before claiming that a layout problem is fixed.
 Once those checks pass, stop; do not keep rewriting an already complete document.
 If LaTeXer already delivered to the requested directory, return that exact path
 without a redundant Mover copy. This chat routing guidance lives in `prompt.pmt`
@@ -89,6 +91,7 @@ activates a style. Unknown names produce a clear refusal with catalogue guidance
 | `style_mode` | `screen` | Curated light/dark ground; `print` uses white paper and recalculates readable inks |
 | `style_decoration` | `rich` | `restrained` scales the signature artwork down; `none` removes it |
 | `style_cover` | `true` | Full document cover; false uses a compact title |
+| `style_spacing` | `normal` | Reading spacing; `compact` tightens headings, paragraphs, lists, tables and code without shrinking all text |
 | `predominant_color` | empty | Optional six-digit hex primary seed, e.g. `#238D87` |
 
 Text colors are adjusted after print mode and seed overrides to reach at least
@@ -109,7 +112,13 @@ review; see overflow diagnostics.
   `compile` with a fragment and `auto_preamble: true`.
 - The eight scaffolds remain: article, report, book, beamer, letter, cv, homework,
   spanish-article. `create_file` supports article/report/book/letter/beamer.
-- Report/book include a table of contents. CV and homework use compact headings.
+- Report/book add a table of contents only when the supplied body has none.
+  A nonempty supplied body owns its headings, even when it is plain prose; sample
+  Introduction headings are used only for an empty body. Generated report abstracts
+  flow inline instead of opening a separate vertically centered title page. Existing
+  complete sources retain their own behavior. Both plain and styled CV/homework
+  keep supplied bodies without adding sample headings, fake qualifications or an
+  example solution. Empty scaffolds retain their editable examples.
   Letters use conventional opening/signature layout without cover art.
 - Beamer uses its own colors, columns, frame titles and blocks; it does not load
   document-only heading/header packages. Supplied content is a **frame body**;
@@ -132,6 +141,32 @@ review; see overflow diagnostics.
   are retained. Style choices do not enable shell escape or model calls.
 
 ## Body components
+
+### Reducing excessive white space
+
+Use `style_spacing: compact` when generating a styled document or wrapping a
+fragment that should have tighter spacing. Beamer rejects `compact` and retains
+its slide-specific layout. The setting does not restyle an existing complete
+source; inspect and edit that source intentionally. Both spacing modes keep
+chapter page breaks. `normal` preserves the chosen theme's leading and gaps;
+generated reading pages use `raggedbottom` so page filling does not stretch them.
+For a newly authored continuous report, prefer `article` with sections when
+chapter-opening pages are not requested; compact spacing alone retains those
+breaks. Identify the intended structure before changing an existing document.
+
+First compare the affected PDF pages with their source. Paragraph spacing and
+page breaks have different causes. In a `report`, `abstract` can create a
+separate centered page. A chapter, `titlepage`, `clearpage`, `newpage`, duplicate
+contents, or a large unbreakable TikZ/table/minipage block can leave a mostly
+empty page. Reducing `parskip` does not fix these structural problems. Remove
+only accidental scaffolding; preserve deliberate front matter and page breaks.
+Reflow or split oversized blocks without dropping text or diagrams.
+
+For gaps within reading content, inspect paragraph/list glue, table row spacing,
+listing baselines and `raggedbottom` versus stretched page filling. Preserve
+intentional blank lines, especially inside listings/verbatim. Never globally
+collapse line breaks, suppress warnings, or shrink every font to hide a defect.
+Compare the rendered result and retained content before reporting success.
 
 Ordinary LaTeX still works. These optional helpers use the current palette:
 
@@ -178,6 +213,12 @@ degraded repairs are not clean builds. Design metadata does not establish layout
 quality, and the normal agent result has no `layout_clean` field. The developer
 verifier below performs the rendered bounds checks separately.
 
+If `created_with_findings` and `success: false` report unsettled contents or
+references after `max_passes`, inspect the diagnostics and rerun compilation with
+enough passes (default 5, maximum 10). The PDF and auxiliary files are preserved.
+Do not rewrite content or invoke destructive repair solely because another
+convergence pass is needed; a missing label or bibliography still needs diagnosis.
+
 The root MCP connector exposes `latexer`; Multi-Turn uses `chat_agent_latexer`.
 Both run the same native agent. [Connector examples](../../../../TLAMATINI_MCP.md#latexer-discover-and-apply-styles)
 and [FlowCreator routing](../flowcreator/agentic_skill.md#87-latexer) explain those surfaces.
@@ -206,6 +247,23 @@ XeLaTeX and LuaLaTeX, plus the developer dependencies listed below. For iterativ
 development, `--reuse` re-audits previously successful PDFs only when emitted
 source is unchanged; that is reuse of prior evidence, not a fresh compilation.
 Omit it for a fresh matrix.
+
+For the spacing regression, run from the repository root in a verified visible
+foreground console, with output and temporary files outside Windows user profiles:
+
+```powershell
+$env:TEMP = 'C:\Development\XAIHT\scratch\latexer-spacing-check-en'
+$env:TMP = $env:TEMP
+$env:TLAMATINI_TEMP = $env:TEMP
+python scripts/verify_latexer_spacing.py --output $env:TEMP
+```
+
+The spacing verifier compares normal/compact layouts, preserves content sentinels,
+checks bounds and warnings, and renders page PNGs for inspection. Optional
+`--incident-source <saved.tex>` reproduces the reported structure without changing
+the original and checks printed contents against actual chapter pages. Review the
+rendered pages as well as `report.json`. See the [dated spacing investigation](../../../../docs/changes/2026-11-28-latexer-spacing.md)
+for the observed defect, fixes and verification evidence.
 
 ### Verified snapshot — 2026-09-15
 

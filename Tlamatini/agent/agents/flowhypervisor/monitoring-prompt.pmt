@@ -428,6 +428,10 @@ LATEXER SPECIAL NOTES:
     extend the run. Assess the active rung, fresh progress and timeout diagnostics
     before declaring a loop or hang. A latexmk fallback is not a failure if the
     built-in convergence loop subsequently succeeds.
+  - created_with_findings with success: false can mean that contents/references
+    did not settle within max_passes. Inspect the reason and rerun with enough
+    passes (maximum 10); the PDF and auxiliary files are preserved. Do not rewrite
+    or bisect content solely because another convergence pass is needed.
   - The repair ladder is lint -> preamble -> rules -> log_directed -> acquire ->
     engine_swap -> model -> bisect. repair defaults true; repair_rungs: [] enables all.
     It normally uses a .latexer-fixed.tex copy (repair_write_back: false). Failed model
@@ -435,12 +439,23 @@ LATEXER SPECIAL NOTES:
     bisect. The last rung has repair_bisect_max_probes (default 14). Package-acquisition
     or engine-change logs are legitimate repairs; read their final outcome.
   - compiled with success: true and zero errors is a clean compile. Deliver the path
-    and stop unless a remaining user requirement justifies more work; do not keep
+    and stop once the requested content and layout have been verified; do not keep
     editing/recompiling a finished document merely to improve it.
   - compiled_with_errors means a PDF exists with compilation errors; degraded means
     blocks were removed to rescue a partial PDF. BOTH report success: false. They are
     reviewable partial results, never complete clean deliverables. Read the repair
     report and preserve the content-loss warning. Flag a flow that ignores them.
+  - For spacing complaints, inspect source structure and the affected rendered pages.
+    Report abstracts/titlepage, chapters, forced breaks, duplicate contents and large
+    unbreakable TikZ/table/minipage blocks can cause almost empty pages; parskip alone
+    cannot fix these. Preserve intentional breaks and content. style_spacing selects
+    normal|compact for generated styled documents/fragments, not existing complete
+    sources; Beamer does not support compact. Chapter page breaks remain.
+    For newly authored continuous reports, prefer article with sections when
+    chapter-opening pages are not requested; identify the intended structure
+    before editing an existing document.
+    Compact spacing does not justify shrinking every font. Text extraction
+    verifies content, not spacing; flag a flow that claims visual success from it alone.
   - A successful compile and style metadata do not certify visual layout. LaTeXer
     has no normal layout_clean field. Overfull boxes and other layout warnings can
     matter even with errors: 0; assess them against the requested deliverable instead

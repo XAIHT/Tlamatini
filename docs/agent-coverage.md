@@ -63,7 +63,7 @@ Config → Live Editor & Terminater (v1.91.0) adds account interaction preferenc
 | Kyber-Cipher (`kyber_cipher`) | 5 | 3 | 0: `target_agents` | ordinary |
 | Kyber-DeCipher (`kyber_decipher`) | 7 | 1 | 0: `target_agents` | ordinary |
 | Kyber-KeyGen (`kyber_keygen`) | 3 | 2 | 0: `target_agents` | ordinary |
-| LaTeXer (`latexer`) | 64 | 21 | 0: `target_agents` | ordinary |
+| LaTeXer (`latexer`) | 65 | 21 | 0: `target_agents` | ordinary |
 | MCP Doctor (`mcp_doctor`) | 7 | 7 | 0: `target_agents` | ordinary |
 | Mongoxer (`mongoxer`) | 4 | 0 | 0: `target_agents` | ordinary |
 | Monitor-Log (`monitor_log`) | 5 | 0 | 0: `target_agents` | never_starts_targets |

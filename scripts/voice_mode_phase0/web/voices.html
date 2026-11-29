@@ -1,0 +1,188 @@
+<!doctype html>
+<!-- Tlamatini — Created by Angela López Mendoza · @angelahack1 · Tlamatini Author Banner — do not remove -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose her voice</title>
+<link rel="stylesheet" href="/phase0.css">
+</head>
+<body>
+<main>
+  <p><a href="/">&larr; Phase 0</a></p>
+  <h1>Choose her voice</h1>
+  <p class="sub">All voices are female and play at the same loudness. The names are hidden so the choice is fair; you can show them, with their speed, after you pick.</p>
+
+  <div class="card row">
+    <button id="tab-en" class="on">English</button>
+    <button id="tab-es">Espa&ntilde;ol</button>
+    <span class="grow"></span>
+    <button id="play-all">Play sentence 1 from every voice</button>
+    <button id="stop">Stop</button>
+    <label class="row"><input type="checkbox" id="starred-only"> Only voices with 3 stars or more</label>
+  </div>
+
+  <div class="card" id="sentences"></div>
+
+  <div class="card"><table id="grid"></table></div>
+
+  <div class="card row">
+    <span id="pick-status">Pick one voice with the circle on the right, then save.</span>
+    <span class="grow"></span>
+    <button id="reveal">Show names and speed</button>
+    <button id="save" class="primary" disabled>Save my choice</button>
+  </div>
+</main>
+<script src="/phase0.js"></script>
+<script>
+'use strict';
+(async () => {
+  const { el } = Phase0;
+  const ENGINES = { kokoro: 'Kokoro', supertonic: 'Supertonic', orpheus: 'Orpheus', windows: 'Windows' };
+  const VOICES = {
+    af_heart: 'Heart (US)', af_bella: 'Bella (US)', af_nicole: 'Nicole (US)', bf_emma: 'Emma (UK)',
+    ef_dora: 'Dora', zira: 'Zira (US)', sabina: 'Sabina (Mexico)',
+    tara: 'Tara', leah: 'Leah', jess: 'Jess', mia: 'Mia', zoe: 'Zoe',
+  };
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const data = await Phase0.getJSON('/api/voices');
+  const state = { lang: 'en', revealed: false, picked: {}, ratings: {} };
+  try { Object.assign(state.ratings, JSON.parse(localStorage.getItem('phase0-ratings') || '{}')); } catch (e) { /* none */ }
+  for (const lang of ['en', 'es']) if (data.choices[lang]) state.picked[lang] = data.choices[lang].voice_id;
+
+  const order = {};
+  for (const lang of ['en', 'es']) {
+    order[lang] = Phase0.shuffle(data.voices.filter((v) => v.lang === lang).map((v) => v.id), `phase0-order-${lang}`);
+  }
+  const byId = Object.fromEntries(data.voices.map((v) => [v.id, v]));
+  const player = new Audio();
+  let playingButton = null;
+  let queue = null;
+
+  function realName(v) { return `${ENGINES[v.engine] || v.engine} · ${VOICES[v.voice] || v.voice}`; }
+  function blindName(id) { return `Voice ${LETTERS[order[state.lang].indexOf(id)]}`; }
+  function speedText(s) {
+    if (!s) return 'not measured';
+    const pace = s.rtf < 1 ? `${(1 / s.rtf).toFixed(1)}× faster than speech` : `${s.rtf.toFixed(1)}× slower than speech`;
+    const first = s.first_audio_s != null ? `; first sound after ${s.first_audio_s.toFixed(1)} s` : '';
+    return pace + first + (s.measured_on_this_voice === false ? ' (same model)' : '');
+  }
+  function saveRatings() { try { localStorage.setItem('phase0-ratings', JSON.stringify(state.ratings)); } catch (e) { /* ok */ } }
+
+  function stopAll() {
+    queue = null;
+    player.pause();
+    if (playingButton) playingButton.classList.remove('playing');
+    playingButton = null;
+  }
+
+  function play(file, button) {
+    return new Promise((resolve) => {
+      stopAll();
+      playingButton = button;
+      if (button) button.classList.add('playing');
+      player.src = `/clips/${encodeURIComponent(file)}`;
+      player.onended = () => { if (button) button.classList.remove('playing'); playingButton = null; resolve(true); };
+      player.onerror = () => { if (button) button.classList.remove('playing'); resolve(false); };
+      player.play().catch(() => resolve(false));
+    });
+  }
+
+  function renderSentences() {
+    const box = document.getElementById('sentences');
+    box.replaceChildren(el('h2', { text: state.lang === 'en' ? 'What she says' : 'Lo que dice' }),
+      ...data.sentences[state.lang].map(([sid, text]) => el('p', {}, el('strong', { text: `${sid.replace('s', 'Sentence ')}: ` }), text)));
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('grid');
+    const onlyStarred = document.getElementById('starred-only').checked;
+    const head = el('tr', {}, el('th', { text: 'Voice' }), el('th', { text: '1' }), el('th', { text: '2' }), el('th', { text: '3' }),
+      el('th', { text: 'How much you like it' }), el('th', { text: 'Pick' }),
+      state.revealed ? el('th', { class: 'opt', text: 'Speed on this PC / on a modest PC' }) : null);
+    const rows = [head];
+    for (const id of order[state.lang]) {
+      const v = byId[id];
+      if (onlyStarred && (state.ratings[id] || 0) < 3) continue;
+      const cells = ['s1', 's2', 's3'].map((sid) => {
+        const file = v.clips[sid];
+        return el('td', {}, file ? el('button', { 'aria-label': `Play sentence ${sid.slice(1)}`, 'data-voice': id, text: '▶', onclick: (e) => play(file, e.currentTarget) }) : el('span', { class: 'muted', text: '–' }));
+      });
+      const stars = el('td', { class: 'stars' }, ...[1, 2, 3, 4, 5].map((n) => el('button', {
+        class: (state.ratings[id] || 0) >= n ? 'lit' : '', 'aria-label': `${n} star${n > 1 ? 's' : ''}`, text: '★',
+        onclick: () => { state.ratings[id] = n; saveRatings(); renderGrid(); },
+      })));
+      const pick = el('td', {}, el('input', {
+        type: 'radio', name: `pick-${state.lang}`, 'aria-label': 'Pick this voice', checked: state.picked[state.lang] === id,
+        onchange: () => { state.picked[state.lang] = id; updateStatus(); },
+      }));
+      const speed = state.revealed ? el('td', { class: 'opt speed' },
+        el('div', { text: `This PC: ${speedText(v.speed.V3)}` }), el('div', { text: `Modest PC: ${speedText(v.speed.V1)}` })) : null;
+      rows.push(el('tr', {}, el('td', { text: state.revealed ? realName(v) : blindName(id) }), ...cells, stars, pick, speed));
+    }
+    grid.replaceChildren(...rows);
+  }
+
+  function updateStatus() {
+    const id = state.picked[state.lang];
+    const status = document.getElementById('pick-status');
+    const saved = data.choices[state.lang] && data.choices[state.lang].voice_id === id;
+    document.getElementById('save').disabled = !id || saved;
+    if (!id) status.textContent = 'Pick one voice with the circle on the right, then save.';
+    else status.textContent = `${saved ? 'Saved' : 'Picked'}: ${state.revealed ? realName(byId[id]) : blindName(id)}.`;
+  }
+
+  function show(lang) {
+    stopAll();
+    state.lang = lang;
+    document.getElementById('tab-en').classList.toggle('on', lang === 'en');
+    document.getElementById('tab-es').classList.toggle('on', lang === 'es');
+    renderSentences(); renderGrid(); updateStatus();
+  }
+
+  document.getElementById('tab-en').addEventListener('click', () => show('en'));
+  document.getElementById('tab-es').addEventListener('click', () => show('es'));
+  document.getElementById('starred-only').addEventListener('change', renderGrid);
+  document.getElementById('stop').addEventListener('click', stopAll);
+  document.getElementById('reveal').addEventListener('click', (e) => {
+    state.revealed = !state.revealed;
+    e.currentTarget.textContent = state.revealed ? 'Hide names' : 'Show names and speed';
+    renderGrid(); updateStatus();
+  });
+  document.getElementById('play-all').addEventListener('click', async () => {
+    const mine = {};
+    queue = mine;
+    const onlyStarred = document.getElementById('starred-only').checked;
+    for (const id of order[state.lang]) {
+      if (queue !== mine) return;
+      if (onlyStarred && (state.ratings[id] || 0) < 3) continue;
+      const file = byId[id].clips.s1;
+      if (!file) continue;
+      const button = document.querySelector(`button[data-voice="${id}"]`);
+      queue = mine;
+      await play(file, button);
+      queue = mine;
+      await Phase0.sleep(500);
+    }
+  });
+  document.getElementById('save').addEventListener('click', async () => {
+    const lang = state.lang;
+    const ratings = {};
+    for (const id of order[lang]) if (state.ratings[id]) ratings[id] = state.ratings[id];
+    try {
+      const res = await Phase0.postJSON('/api/choice', { lang, voice_id: state.picked[lang], ratings, blind: !state.revealed });
+      data.choices = res.choices;
+      updateStatus();
+      const other = lang === 'en' ? 'es' : 'en';
+      if (!data.choices[other]) document.getElementById('pick-status').textContent += ` Now choose the ${other === 'es' ? 'Spanish' : 'English'} one.`;
+    } catch (err) {
+      document.getElementById('pick-status').textContent = `Could not save: ${err.message}`;
+    }
+  });
+  show('en');
+})().catch((err) => {
+  document.querySelector('main').append(Phase0.el('p', { class: 'bad', text: `The page could not start: ${err.message}` }));
+});
+</script>
+</body>
+</html>

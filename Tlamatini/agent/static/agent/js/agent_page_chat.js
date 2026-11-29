@@ -1811,6 +1811,7 @@ function _mapToolArgsToAgentConfig(canonicalName, rawArgs, _toolName) {
         set('subtitle', pairs.subtitle);
         set('style_mode', pairs.style_mode);
         set('style_decoration', pairs.style_decoration);
+        set('style_spacing', pairs.style_spacing);
         set('predominant_color', pairs.predominant_color);
         if (pairs.style_cover !== undefined && pairs.style_cover !== '') {
             config['style_cover'] = (String(pairs.style_cover).toLowerCase() === 'true');

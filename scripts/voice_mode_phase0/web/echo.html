@@ -1,0 +1,186 @@
+<!doctype html>
+<!-- Tlamatini — Created by Angela López Mendoza · @angelahack1 · Tlamatini Author Banner — do not remove -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo test</title>
+<link rel="stylesheet" href="/phase0.css">
+</head>
+<body>
+<main>
+  <p><a href="/">&larr; Phase 0</a></p>
+  <h1>Echo test</h1>
+  <p class="sub">Tlamatini talks through your speakers while the microphone listens with the browser's echo cancellation.
+    Every time the microphone takes her voice for yours, she would interrupt herself: that is a <strong>false interruption</strong>.
+    Use your speakers at your normal volume (not headphones), and stay silent unless a test asks you to talk.</p>
+
+  <div class="card">
+    <div class="row">
+      <button id="open-mic" class="primary">Turn on the microphone</button>
+      <span class="grow" id="mic-info">The microphone is off.</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="muted">Microphone level</span>
+      <div class="meter grow" id="meter"><div></div></div>
+    </div>
+  </div>
+
+  <div class="card"><table id="tests"></table></div>
+  <div class="card">
+    <h2>History</h2>
+    <table id="history"></table>
+  </div>
+</main>
+<div class="cue" id="cue">NOW say:<br>&ldquo;Tlamatini, stop, please.&rdquo;</div>
+<script src="/phase0.js"></script>
+<script>
+'use strict';
+(async () => {
+  const { el, sleep } = Phase0;
+  const STIM = '/api/echo_stimulus.wav';
+  const PATHS = { A: 'audio element', B: 'Web Audio', C: 'WebRTC loopback', none: 'nothing plays' };
+  const TESTS = [
+    { id: 'quiet', path: 'none', ec: true, seconds: 20, title: 'Quiet room', what: 'Nothing plays. Stay silent for 20 seconds.' },
+    { id: 'control_noec', path: 'A', ec: false, title: 'Control: echo cancellation OFF', what: 'She talks for about 35 seconds. Stay silent. The microphone should hear her: that proves this test can see echo.' },
+    { id: 'path_A', path: 'A', ec: true, title: 'Path A: audio element', what: 'She talks for about 35 seconds. Stay silent.' },
+    { id: 'path_B', path: 'B', ec: true, title: 'Path B: Web Audio', what: 'She talks for about 35 seconds. Stay silent.' },
+    { id: 'path_C', path: 'C', ec: true, title: 'Path C: WebRTC loopback', what: 'She talks for about 35 seconds. Stay silent.' },
+    { id: 'bargein', path: 'choose', ec: true, cue: 6, title: 'Talk over her', what: 'She talks. When the screen turns green and says NOW, say out loud: "Tlamatini, stop, please." Then stay silent.' },
+  ];
+  const mic = new Phase0.Mic();
+  let stopMeter = null;
+  let busy = false;
+
+  async function openMic(ec) {
+    const s = await mic.open(ec);
+    if (!stopMeter) stopMeter = Phase0.meter(document.getElementById('meter'), mic);
+    document.getElementById('mic-info').textContent =
+      `${s.device} · echo cancellation ${s.echoCancellation} · noise suppression ${s.noiseSuppression} · auto gain ${s.autoGainControl} · ${s.rate} Hz`;
+    return s;
+  }
+
+  function setBusy(value) {
+    busy = value;
+    document.querySelectorAll('button.run, #open-mic, select').forEach((b) => { b.disabled = value; });
+  }
+
+  function verdictClass(v) {
+    return v === 'ok' || v === 'valid' ? 'ok' : v === 'mixed' || v === 'invalid' ? 'warn' : 'bad';
+  }
+
+  function showResult(cell, r) {
+    cell.replaceChildren(
+      el('div', { class: `big ${verdictClass(r.verdict)}`, text: r.message }),
+      el('div', { class: 'muted', text: `Speech heard: ${r.speech_s} s in ${r.speech_segments} piece(s) · loudest moments ${r.level.p95_db} dB · echo cancellation ${r.ec_actual}` }),
+    );
+  }
+
+  async function countdown(cell, seconds) {
+    for (let left = seconds; left > 0; left -= 1) {
+      cell.textContent = `Listening… ${left} s left. Stay silent.`;
+      await sleep(1000);
+    }
+  }
+
+  async function run(test, cell, pathSelect) {
+    if (busy) return;
+    setBusy(true);
+    const path = test.path === 'choose' ? pathSelect.value : test.path;
+    let cueTimer = 0;
+    let ticker = 0;
+    try {
+      cell.textContent = 'Opening the microphone…';
+      const s = await openMic(test.ec);
+      await sleep(1200);
+      mic.start();
+      const t0 = performance.now();
+      let cueAt = null;
+      if (path === 'none') {
+        await countdown(cell, test.seconds);
+      } else {
+        cell.textContent = 'Starting her voice…';
+        const player = await Phase0.play[path](STIM);
+        const started = performance.now();
+        ticker = setInterval(() => {
+          cell.textContent = `She is talking (${Math.round((performance.now() - started) / 1000)} s)… ${test.cue ? 'wait for NOW.' : 'stay silent.'}`;
+        }, 500);
+        if (test.cue) {
+          cueTimer = setTimeout(() => {
+            cueAt = (performance.now() - t0) / 1000;
+            document.getElementById('cue').classList.add('show');
+            setTimeout(() => document.getElementById('cue').classList.remove('show'), 3500);
+          }, test.cue * 1000);
+        }
+        await Phase0.withTimeout(player.done, 90000, 'her voice did not finish within 90 seconds');
+      }
+      await sleep(800);
+      clearInterval(ticker);
+      const pcm = mic.stop();
+      cell.textContent = 'Checking what the microphone heard…';
+      const q = new URLSearchParams({
+        test: test.id, path, ec: test.ec ? '1' : '0', ec_actual: String(s.echoCancellation),
+        ns_actual: String(s.noiseSuppression), agc_actual: String(s.autoGainControl), rate: String(s.rate), device: s.device,
+      });
+      if (cueAt !== null) q.set('cue_s', cueAt.toFixed(2));
+      const result = await Phase0.postPCM(`/api/echo?${q.toString()}`, pcm);
+      showResult(cell, result);
+      await loadHistory();
+    } catch (err) {
+      cell.replaceChildren(el('span', { class: 'bad', text: `Error: ${err.message}` }));
+    } finally {
+      clearTimeout(cueTimer);
+      clearInterval(ticker);
+      document.getElementById('cue').classList.remove('show');
+      if (mic.chunks) mic.stop();
+      setBusy(false);
+    }
+  }
+
+  function renderTests() {
+    const rows = [el('tr', {}, el('th', { text: 'Test' }), el('th', { text: '' }), el('th', { text: 'Result' }))];
+    for (const test of TESTS) {
+      const cell = el('td', { class: 'muted', text: 'Not run yet.' });
+      let pathSelect = null;
+      if (test.path === 'choose') {
+        pathSelect = el('select', { 'aria-label': 'Playback path for this test' },
+          ...['C', 'B', 'A'].map((p) => el('option', { value: p, text: `Path ${p}: ${PATHS[p]}` })));
+      }
+      const button = el('button', { class: 'run primary', text: 'Run', disabled: true, onclick: () => run(test, cell, pathSelect) });
+      rows.push(el('tr', {},
+        el('td', {}, el('div', { class: 'big', text: test.title }), el('div', { class: 'muted', text: test.what }), pathSelect),
+        el('td', {}, button), cell));
+    }
+    document.getElementById('tests').replaceChildren(...rows);
+  }
+
+  async function loadHistory() {
+    const items = await Phase0.getJSON('/api/echo_results');
+    const rows = [el('tr', {}, el('th', { text: 'When' }), el('th', { text: 'Test' }), el('th', { text: 'Path' }),
+      el('th', { text: 'Echo cancellation' }), el('th', { text: 'Pieces of speech' }), el('th', { text: 'Verdict' }))];
+    for (const r of items.slice(-20).reverse()) {
+      rows.push(el('tr', {}, el('td', { text: r.at.replace('_', ' ') }), el('td', { text: r.test }), el('td', { text: r.path }),
+        el('td', { text: String(r.ec_actual) }), el('td', { text: String(r.speech_segments) }),
+        el('td', { class: verdictClass(r.verdict), text: r.verdict })));
+    }
+    document.getElementById('history').replaceChildren(...rows);
+  }
+
+  document.getElementById('open-mic').addEventListener('click', async () => {
+    try {
+      await openMic(true);
+      document.getElementById('open-mic').textContent = 'Microphone on';
+      document.querySelectorAll('button.run').forEach((b) => { b.disabled = false; });
+    } catch (err) {
+      document.getElementById('mic-info').textContent = `The microphone could not start: ${err.message}`;
+    }
+  });
+
+  renderTests();
+  await loadHistory();
+})().catch((err) => {
+  document.querySelector('main').append(Phase0.el('p', { class: 'bad', text: `The page could not start: ${err.message}` }));
+});
+</script>
+</body>
+</html>

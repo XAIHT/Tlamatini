@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Tlamatini — Created by Angela López Mendoza · @angelahack1 · Tlamatini Author Banner — do not remove -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Mode Phase 0</title>
+<link rel="stylesheet" href="/phase0.css">
+</head>
+<body>
+<main>
+  <h1>Voice Mode &middot; Phase 0</h1>
+  <p class="sub">Three short tests on this computer. Nothing is sent anywhere: the sounds and the results stay in Tlamatini's Temp folder.</p>
+  <a class="card" href="/voices.html">
+    <span class="big">1 &middot; Choose her voice</span>
+    <span>Every female voice says the same sentences at the same loudness. Pick one for English and one for Spanish.</span>
+  </a>
+  <a class="card" href="/echo.html">
+    <span class="big">2 &middot; Echo test</span>
+    <span>Tlamatini talks through your speakers while the microphone listens. We count how often she would mistake her own voice for yours.</span>
+  </a>
+  <a class="card" href="/turns.html">
+    <span class="big">3 &middot; Pauses</span>
+    <span>Read eight short sentences, some with a pause in the middle, to check that she waits until you finish.</span>
+  </a>
+  <div class="card" id="status"><span class="muted">Loading the results so far&hellip;</span></div>
+</main>
+<script src="/phase0.js"></script>
+<script>
+'use strict';
+(async () => {
+  const box = document.getElementById('status');
+  try {
+    const [voices, echo, turns] = await Promise.all([
+      Phase0.getJSON('/api/voices'), Phase0.getJSON('/api/echo_results'), Phase0.getJSON('/api/turn_results'),
+    ]);
+    const chosen = ['en', 'es'].map((lang) => (voices.choices[lang] ? `${lang === 'en' ? 'English' : 'Spanish'} chosen` : null))
+      .filter(Boolean);
+    const okTurns = turns.filter((t) => t.correct).length;
+    box.replaceChildren(
+      Phase0.el('h2', { text: 'So far' }),
+      Phase0.el('p', { text: `Voices on disk: ${voices.voices.length}. ${chosen.length ? chosen.join(', ') + '.' : 'No voice chosen yet.'}` }),
+      Phase0.el('p', { text: `Echo tests run: ${echo.length}.` }),
+      Phase0.el('p', { text: `Pause sentences recorded: ${turns.length} (${okTurns} judged correctly).` }),
+    );
+  } catch (err) {
+    box.replaceChildren(Phase0.el('span', { class: 'bad', text: `Could not read the results: ${err.message}` }));
+  }
+})();
+</script>
+</body>
+</html>
