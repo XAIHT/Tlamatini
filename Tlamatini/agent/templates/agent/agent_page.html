@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="{% static 'agent/css/avatar.css' %}?v={{ STATIC_VERSION }}_avatar_atomic1">
   <link rel="stylesheet" href="{% static 'agent/css/context_gauge.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/chat_dictation.css' %}?v={{ STATIC_VERSION }}">
+  <link rel="stylesheet" href="{% static 'agent/css/voice_mode.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/model_capacity.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/model_brain_tuning.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/usage_dashboard.css' %}?v={{ STATIC_VERSION }}">
@@ -306,6 +307,21 @@
             </span>
             <span id="dictation-clock" aria-hidden="true"></span>
           </div>
+          <!-- Voice Mode stage: whose turn it is, your words, her words. Hidden while
+               Voice Mode is off (voice_mode.js). -->
+          <div id="voice-stage" data-state="off" role="region" aria-label="Voice Mode" hidden>
+            <span class="voice-stage-orb" aria-hidden="true"></span>
+            <span class="voice-stage-copy">
+              <strong id="voice-stage-label" role="status" aria-live="polite">Voice Mode is off.</strong>
+              <span id="voice-stage-caption"></span>
+              <span id="voice-stage-note" aria-live="polite"></span>
+            </span>
+            <span id="voice-stage-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" id="voice-stage-mute" class="voice-stage-btn" aria-pressed="false"
+              title="Mute the microphone (M)">Mute</button>
+            <button type="button" id="voice-stage-end" class="voice-stage-btn voice-stage-end"
+              title="End Voice Mode (Esc)">End</button>
+          </div>
           <form id="chat-form">
             {% csrf_token %}
             <textarea id="chat-message-input" autocomplete="off" placeholder="Send a message..."
@@ -322,6 +338,16 @@
                   <path d="M15 7h2M15 10h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>
                 </svg>
                 <span class="mic-label" aria-hidden="true">Mic</span>
+              </button>
+              <button type="button" id="voice-mode-button" data-state="off" aria-pressed="false"
+                aria-label="Start Voice Mode: talk with Tlamatini hands-free"
+                title="Voice Mode: talk with Tlamatini hands-free (Ctrl+Alt+V)"
+                data-worklet="{% static 'agent/js/voice_mode_capture_worklet.js' %}?v={{ STATIC_VERSION }}">
+                <svg class="voice-mode-glyph" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <path d="M6 9.5A5.5 5.5 0 0 1 11.5 4h9A5.5 5.5 0 0 1 26 9.5v6a5.5 5.5 0 0 1-5.5 5.5H15l-5.2 4.3c-.6.5-1.5.1-1.5-.7V21A5.5 5.5 0 0 1 6 15.5z" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                  <path d="M11 12.5v1.5M14 10.5v5.5M17 9v8.5M20 11v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span class="voice-mode-label" aria-hidden="true">Talk</span>
               </button>
               <button type="submit" id="chat-message-submit">Send</button>
             </div>
@@ -948,6 +974,7 @@
 <script src="{% static 'agent/js/avatar.js' %}?v={{ STATIC_VERSION }}_avatar_atomic1"></script>
 <script src="{% static 'agent/js/mic_settings.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'agent/js/chat_dictation.js' %}?v={{ STATIC_VERSION }}"></script>
+<script src="{% static 'agent/js/voice_mode.js' %}?v={{ STATIC_VERSION }}"></script>
 <!-- TLM_AVATAR_PHASE1_END -->
 {% include 'agent/usage_dialog.html' %}
 <script src="{% static 'agent/js/usage_dashboard.js' %}?v={{ STATIC_VERSION }}"></script>

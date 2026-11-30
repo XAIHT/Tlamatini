@@ -131,6 +131,7 @@
     let _voiceAckText='';
     function markSend(){
       if(window.TLM_DICTATION && window.TLM_DICTATION.isActive())return;
+      if(window.TlmVoiceMode && window.TlmVoiceMode.isLive())return;   // Voice Mode runs its own turns
       _voiceAckText='';
       _pending=true; _seenWork=false; _spoken=false;
       _said={};        // new run -> every fixed message may be announced again
@@ -167,6 +168,7 @@
       }, 220);
     }
     function doCancelSpeak(){
+      if(window.TlmVoiceMode && window.TlmVoiceMode.isLive())return;   // Voice Mode reads her cancel line itself
       _pending=false; _spoken=true;
       stopSpeaking();
       _said['cancel']=0;                        // a cancel always gets announced
@@ -338,6 +340,7 @@
 
     function onTlamatiniMessage(message){
       if(!_armed)return;                       // history replay, not live speech
+      if(window.TlmVoiceMode && window.TlmVoiceMode.isLive())return;   // Voice Mode speaks her answers itself
       const text=plainText(message);
       if(!text)return;
       const kind=classify(message);

@@ -22,7 +22,8 @@
 
   function chatAvailable() {
     return isChatSocketOpen() && !inLongOperation && !lapseLoadingContext
-      && !input.disabled && !/cancel|stop|disconnected/i.test(send.textContent);
+      && !input.disabled && !/cancel|stop|disconnected/i.test(send.textContent)
+      && !window.TlmVoiceMode?.isLive();   // Voice Mode owns the microphone while it is on
   }
   function paint(next, message) {
     state = next;
@@ -243,6 +244,7 @@
   }).observe(send, {attributes: true, childList: true, characterData: true, subtree: true});
   window.addEventListener('pagehide', () => { cancel(); socket?.close(); });
   document.addEventListener('tlm-mic-settings-changed', () => paint(state));
+  document.addEventListener('tlm-voice-mode-changed', () => paint(state));
   window.TLM_DICTATION = {isActive: () => !!runId, cancel,
     refreshSettings: () => !runId && ready && transmit({action: 'options'})};
   connect();

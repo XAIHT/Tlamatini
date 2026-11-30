@@ -114,8 +114,8 @@ _NOT_THIRD_PARTY = {
     # to flowcreator.py). Not a pip package — do not require it in requirements.txt.
     "result_to_flw",
     "flow_knowledge", "mouser_coordinates", "keyboarder_input",
-    # Shared stdlib-only worker helper carried to the install root, not a pip dependency.
-    "chat_voice_settings",
+    # Shared stdlib-only worker helpers carried to the install root, not pip dependencies.
+    "chat_voice_settings", "voice_mode_settings",
 }
 
 

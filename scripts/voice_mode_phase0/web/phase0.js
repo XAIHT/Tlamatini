@@ -43,7 +43,7 @@ const Phase0 = (() => {
 
   // A shuffle that stays the same when the page is reloaded (blind listening).
   function shuffle(items, key) {
-    let seed = 0;
+    let seed;
     try { seed = Number(sessionStorage.getItem(key)) || 0; } catch (e) { seed = 0; }
     if (!seed) {
       seed = 1 + Math.floor(Math.random() * 2147483645);

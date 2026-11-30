@@ -33,6 +33,13 @@ export default [
     // Base: ESLint recommended rules
     js.configs.recommended,
 
+    // Voice Mode Phase 0 lab pages: classic browser scripts served by scripts/voice_mode_phase0/.
+    {
+        files: ["scripts/voice_mode_phase0/web/*.js"],
+        languageOptions: { sourceType: "script", globals: globals.browser },
+        rules: { "no-unused-vars": ["error", { vars: "local", caughtErrors: "none" }] },
+    },
+
     {
         files: ["Tlamatini/agent/torrenter_workspace/*.js"],
         languageOptions: {

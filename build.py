@@ -385,6 +385,7 @@ _AGENT_RUNTIME_IMPORTS = (
     "ffpyplayer",                           # video+audio playback (VideoPlayer) — bundled ffmpeg+SDL
     "torch", "snac",                        # text-to-speech (Talker) — Orpheus token -> 24 kHz audio vocoder
     "faster_whisper", "ctranslate2", "av",  # Whisperer / Video-Analyzer audio tracks, GPU auto / CPU fallback
+    "onnxruntime",                          # Voice Mode Ear: streaming Silero voice detection
     "yt_dlp",                               # Video-Analyzer web links (python -m yt_dlp); private self-updating copy as backup
 )
 
@@ -545,6 +546,9 @@ _FROZEN_REQUIRED_AGENT_MODULES = (
     "agent.chat_voice_consumer",
     "agent.chat_voice_runtime",
     "agent.chat_voice_settings",
+    "agent.voice_mode_consumer",   # Voice Mode: the hands-free conversation socket
+    "agent.voice_mode_runtime",    # Voice Mode: launches the resident Ear worker
+    "agent.voice_mode_settings",   # Voice Mode: frames, settings and word rules
     "agent.agents.model_settings",  # compiled registry, independent of data paths
     "agent.services.flow_knowledge",  # new/existing pool helper refresh
     "agent.management.commands.check_agent_runtimes",  # executed release gate
