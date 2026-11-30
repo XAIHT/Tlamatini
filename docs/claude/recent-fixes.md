@@ -8,7 +8,20 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v1.97.0](../changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+
+## v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
+
+**Talk** (between Mic and Send, or Ctrl+Alt+V) runs a hands-free conversation over
+`/ws/voice-mode/`: the browser streams 16 kHz frames only on the user's turn, the
+resident carried-Python Ear (`agents/whisperer/voice_ear_worker.py`: Silero VAD and
+faster-whisper) decides the end of the turn, and the words go through the ordinary
+chat form, never a second send path. The web process imports no speech library and
+audio is never written to disk. The local Remote-Controller page leads with the
+xaiht.org phone setup. The Multi-Turn executor resolves a short or case-variant tool
+name to the bound tool before Ask Execs, the live-tutorial block, dedup and quotas
+judge it. See [Voice Mode](../voice-mode.md) and the
+[v1.99.0 release record](../changes/2026-11-30-v1.99.0.md).
 
 ## Phone conversations · 23 November documentation review
 
@@ -20,6 +33,27 @@ transport, but the website handles content; this route is not end-to-end or
 post-quantum encrypted. A physical English-account phone prompt, reload and approval
 display were confirmed; denial and cancellation remain pending. See the
 [usage, limits and evidence](../changes/2026-11-23-hosted-remote-prompts.md).
+
+## 2026-11-24 to 2026-11-29 — Fixes carried into v1.99.0
+
+- **Ask Execs judged the raw tool name (2026-11-24).** A short or case-variant name
+  (`executer`, `Execute_Command`) skipped its approval and then ran as the bound
+  `chat_agent_executer`. `MultiTurnToolAgentExecutor._canonical_tool_name()` now
+  resolves the name in the main loop before Ask Execs, the live-tutorial block, dedup
+  and quotas; `_invoke_tool` keeps the same resolution for other callers. Do not move
+  the resolution after the gates.
+- **PDFer dropped characters its font lacked (2026-11-25).** Corbel has no arrow, so
+  "Capture → decision" lost its arrow while the audit called every run legible. A
+  missing character is now drawn by an installed face that has it; one no face can
+  draw prints as U+FFFD and fails the audit. Guard: `agent.test_pdfer_glyph_fallback`.
+- **PPTXer `contain` media (2026-11-26).** `fit_image_box()` used the `cover` sizing
+  for `contain`, so videos overflowed their box and pagination split forever. Both
+  modes now branch only on whether the image is wider than its box.
+- **Torrenter workspace (2026-11-26).** One refresh at a time, doubling the wait up to
+  30 s after a failure, and no requests while the page is hidden.
+- **LaTeXer spacing (2026-11-28)** and **Voice Mode phase 1 (2026-11-29)** have their
+  own records: [LaTeXer spacing](../changes/2026-11-28-latexer-spacing.md) and
+  [Voice Mode phase 1](../changes/2026-11-29-voice-mode-phase-1.md).
 
 ## 2026-11-21 — Canvas tabs and explicit selected context
 

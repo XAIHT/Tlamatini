@@ -8,7 +8,20 @@
 -->
 # Tlamatini
 
-> Latest released version: **[v1.97.0](docs/changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](docs/changes/2026-11-30-v1.99.0.md)**.
+
+## v1.99.0 — Talk with her, hands-free
+
+Click **Talk**, the button between **Mic** and **Send**, or press **Ctrl+Alt+V**. She
+greets you, listens until you finish your sentence, sends your words as an ordinary
+chat message with your current toolbar choices, reads her whole answer aloud and
+listens again. **Esc** ends the conversation, **M** mutes, **Space** skips the rest of
+her answer, and *"Goodbye, Tlamatini"* says goodbye. Voice Mode uses the microphone of
+the device showing the page, on `localhost` or over HTTPS; your voice is recognized
+locally and never written to disk. The Remote-Controller page now starts with the
+xaiht.org phone setup, and this release makes tool approvals, PDFs, slides, LaTeX
+layouts and Torrenter's workspace sturdier. See [Voice Mode](docs/voice-mode.md) and the
+[v1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md).
 
 ## Phone conversations · 23 November documentation review
 
@@ -21,7 +34,7 @@ post-quantum encrypted. A physical English-account phone prompt, reload and appr
 display were confirmed; denial and cancellation remain pending. See the
 [usage, limits and evidence](docs/changes/2026-11-23-hosted-remote-prompts.md).
 
-## v1.97.0 — Canvas tabs and selected context
+## Carried from v1.97.0 — Canvas tabs and selected context
 
 Keep text, Markdown and PDF documents open in separate Canvas tabs. Each tab
 retains its editing/viewer state; an asterisk marks unsaved edits. Save protection
@@ -452,6 +465,28 @@ or calling an agent pool. It does not create a separate Exec Report tool row.
 See [the full microphone contract](docs/chat-microphone-design.md) for the state
 machine, configuration precedence, authentication, worker lifecycle, troubleshooting
 and dated measurements.
+
+### Voice Mode — a spoken conversation (v1.99.0)
+
+The Mic dictates one prompt from the Tlamatini computer's microphone. **Talk** holds a
+whole conversation through the microphone of the device showing the page:
+
+1. Click **Talk** (between Mic and Send) or press **Ctrl+Alt+V**, and allow the
+   microphone. She greets you; when the stage says **Listening…**, talk and pause.
+2. Your words are sent as an ordinary chat message, saved in the history and run
+   with your toolbar choices.
+3. She reads the whole answer aloud (code and tables stay on screen) and listens again.
+
+| Key / words | What happens |
+|---|---|
+| **Esc** | Ends Voice Mode |
+| **M** | Mutes or unmutes the microphone |
+| **Space** | Skips the rest of her answer |
+| *"Goodbye, Tlamatini"* | Ends with a goodbye |
+
+It ends by itself after five quiet minutes or one hour, and a second tab takes it
+over. Phase 1 has no barge-in, no settings screen and no live captions. See
+[Voice Mode](docs/voice-mode.md).
 
 ---
 
@@ -1049,7 +1084,7 @@ When the migrations finish and you have a superuser, run the server (chapter 7).
 
 ### Path B — Pre-built one-click installer (end users)
 
-This book covers **v1.97.0**. Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. Obtain the intended package from [Tlamatini Releases](https://github.com/XAIHT/Tlamatini/releases) and verify its version before installing.
+This book covers **v1.99.0**. Voice Mode adds a hands-free spoken conversation. Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. Obtain the intended package from [Tlamatini Releases](https://github.com/XAIHT/Tlamatini/releases) and verify its version before installing.
 
 1. Open the unzipped folder.
 2. Double-click **`Installer.exe`**.
@@ -2891,7 +2926,7 @@ Requires `pkg.zip` and `Uninstaller.exe` from steps 1 and 2. Builds `install.py`
 
 ## 48. Versioning
 
-Tlamatini follows [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH`. The latest released version is **1.97.0**. Keep current documentation and manifests synchronized with that one version; the build resolves the same number from an explicit override or the Git tag and embeds it in all three artifacts described in §47.
+Tlamatini follows [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH`. The latest released version is **1.99.0**. Keep current documentation and manifests synchronized with that one version; the build resolves the same number from an explicit override or the Git tag and embeds it in all three artifacts described in §47.
 
 ### What the three numbers mean
 
@@ -2905,14 +2940,14 @@ Pre-releases use the standard SemVer suffixes — `2.0.0-alpha.1`, `2.0.0-beta.1
 
 ```powershell
 git status                                          # clean tree, on main
-git tag -a vMAJOR.MINOR.PATCH -m "Release MAJOR.MINOR.PATCH: <one-liner>"   # annotated tag, an unused version (1.97.0 is taken)
+git tag -a vMAJOR.MINOR.PATCH -m "Release MAJOR.MINOR.PATCH: <one-liner>"   # annotated tag, an unused version (1.99.0 is taken)
 git push origin vMAJOR.MINOR.PATCH
 python build.py
 python build_uninstaller.py
 python build_installer.py
 ```
 
-All three build scripts pick the tag up from `git describe --tags` automatically. The final artefact lands in `dist/Tlamatini_Release_v1.97.0/`, named for the version so the file you hand to a user is unambiguous before they even unzip it. The latest released version is `1.97.0`; pass `--version 1.97.0` to the complete wrappers to pin that number. Tlamatini deliberately never puts a `.devN`, `+gSHA` or `.dirty` suffix into its version string — it always reports the base tag, which is the designed behaviour described in `VERSIONING.md`. That is exactly why the five commands above start with `git status` on a clean tree: a release cut from a dirty tree would ship a version number that says nothing about what is actually inside it.
+All three build scripts pick the tag up from `git describe --tags` automatically. The final artefact lands in `dist/Tlamatini_Release_v1.99.0/`, named for the version so the file you hand to a user is unambiguous before they even unzip it. The latest released version is `1.99.0`; pass `--version 1.99.0` to the complete wrappers to pin that number. Tlamatini deliberately never puts a `.devN`, `+gSHA` or `.dirty` suffix into its version string — it always reports the base tag, which is the designed behaviour described in `VERSIONING.md`. That is exactly why the five commands above start with `git status` on a clean tree: a release cut from a dirty tree would ship a version number that says nothing about what is actually inside it.
 
 ### Where the version shows up in a running install
 
@@ -2920,8 +2955,8 @@ The build computes the version once and bakes it into four surfaces:
 
 - **`Tlamatini/agent/_version.py`** — generated at build time, gitignored, read at runtime by `agent.version.get_version()`. This is what every in-process surface reads.
 - **Win32 `VERSIONINFO`** — `Tlamatini.exe`, `Installer.exe`, and `Uninstaller.exe` all carry the version in their resource fork. Right-click the file → Properties → Details → ProductVersion.
-- **Release folder name** — `dist/Tlamatini_Release_v1.97.0/`.
-- **Runtime surfaces** — the About dialog renders `Tlamatini v{{ version }}` (Django context processor); after the release tag/build, the startup banner prints `--- [VERSION] Tlamatini 1.97.0` to both the console and `tlamatini.log`; `GET /agent/version/` returns `{"version":"1.97.0","commit":"abc1234","date":"…","source":"generated"}` as an **open** endpoint suitable for a health-check.
+- **Release folder name** — `dist/Tlamatini_Release_v1.99.0/`.
+- **Runtime surfaces** — the About dialog renders `Tlamatini v{{ version }}` (Django context processor); after the release tag/build, the startup banner prints `--- [VERSION] Tlamatini 1.99.0` to both the console and `tlamatini.log`; `GET /agent/version/` returns `{"version":"1.99.0","commit":"abc1234","date":"…","source":"generated"}` as an **open** endpoint suitable for a health-check.
 
 If the four surfaces ever disagree, your build was run with a stale `$env:TLAMATINI_VERSION` or against an out-of-date `_version.py` — clear them and re-run `build.py`.
 

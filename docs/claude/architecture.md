@@ -8,7 +8,25 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v1.97.0](../changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+
+## Voice Mode — `/ws/voice-mode/` and the resident Ear (v1.99.0)
+
+| Piece | Where | Role |
+|---|---|---|
+| Browser | `voice_mode.js`, `voice_mode_capture_worklet.js` | Talk button and stage; AudioWorklet frames at 16 kHz mono with a 16-byte `TV` header |
+| Socket | `voice_mode_consumer.py` at `/ws/voice-mode/` | Session-authenticated; one live session per web process; close codes 4401/4403/4409/4413/4429 |
+| Runtime | `voice_mode_runtime.py` | Starts the resident Ear under the carried Python on loopback with a one-time token |
+| Ear | `agents/whisperer/voice_ear_worker.py` | Silero VAD, `Endpointer`, faster-whisper with the Whisperer model; the graphics card when it works, else the processor |
+| Settings | `voice_mode_settings.py` | Frames, wire format, presets and word rules; stdlib only, copied to the install root |
+
+Frames reach the server only on the user's turn (half-duplex). The final words are
+submitted through the ordinary chat form, so history, toolbar flags and gates are
+unchanged. The web process never imports a speech library; audio is never written
+to disk and the log records lengths and timings, not words. On a small computer the
+Ear uses at most four threads, leaves one core free and runs below normal priority.
+No migration or dependency was added. See [Voice Mode](../voice-mode.md) and the
+[v1.99.0 release record](../changes/2026-11-30-v1.99.0.md).
 
 ## Phone conversations · 23 November documentation review
 

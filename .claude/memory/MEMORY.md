@@ -1,7 +1,15 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v1.97.0](../../docs/changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](../../docs/changes/2026-11-30-v1.99.0.md)**.
 
-## v1.97.0 — Multi-document Canvas
+## v1.99.0 — Voice Mode and hosted onboarding
+
+**Talk** (Ctrl+Alt+V) runs a hands-free conversation through `/ws/voice-mode/` and a
+resident carried-Python Ear; words go only through the ordinary chat form and audio
+is never written to disk. The Remote-Controller page leads with the xaiht.org phone
+setup. Gates judge the canonical tool name. See [Voice Mode](../../docs/voice-mode.md)
+and [the v1.99.0 record](../../docs/changes/2026-11-30-v1.99.0.md).
+
+## Carried from v1.97.0 — Multi-document Canvas
 
 The Canvas keeps up to 32 independent text/Markdown/PDF tabs. Open tabs are
 not context consent: only accepted explicit snapshots enter the selected set;

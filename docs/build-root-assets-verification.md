@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Required runtime files: packaging repair and verification
 
-> Latest released version: **[v1.97.0](changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](changes/2026-11-30-v1.99.0.md)**.
 
 ## Canvas document-tab assets
 

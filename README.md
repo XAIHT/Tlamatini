@@ -23,7 +23,7 @@
 > **Setting up Tlamatini for the first time?** [▶ Watch the English setup walkthrough on YouTube](https://www.youtube.com/watch?v=8bQcWyqL9kg) and follow along on your Windows PC. Prefer to read? Jump to the [installation steps](#installation).
 
 <p align="center">
-  <a href="https://github.com/XAIHT/Tlamatini/releases/tag/v1.97.0"><img src="https://img.shields.io/badge/RELEASE-v1.97.0-38BDF8?style=for-the-badge&labelColor=101827" alt="Tlamatini release v1.97.0" /></a>
+  <a href="https://github.com/XAIHT/Tlamatini/releases/tag/v1.99.0"><img src="https://img.shields.io/badge/RELEASE-v1.99.0-38BDF8?style=for-the-badge&labelColor=101827" alt="Tlamatini release v1.99.0" /></a>
   <a href="#installation"><img src="https://img.shields.io/badge/WINDOWS-10%20%7C%2011-14B8A6?style=for-the-badge&labelColor=101827" alt="Windows 10 and 11" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/OPEN%20SOURCE-MIT-E9C46A?style=for-the-badge&labelColor=101827" alt="MIT open source" /></a>
   <a href="https://discord.gg/WFQsrskgc"><img src="https://img.shields.io/badge/DISCORD-JOIN%20US-818CF8?style=for-the-badge&labelColor=101827&logo=discord&logoColor=white" alt="Join the community on Discord" /></a>
@@ -34,7 +34,7 @@
   <a href="https://xaiht.org">Website</a> ·
   <a href="BookOfTlamatini.md">Full guide</a> ·
   <a href="Tlamatini-Architecture.pdf">Architecture atlas</a> ·
-  <a href="docs/changes/2026-11-21-v1.97.0.md">What's new</a>
+  <a href="docs/changes/2026-11-30-v1.99.0.md">What's new</a>
 </p>
 
 > [!IMPORTANT]
@@ -55,7 +55,20 @@
 </p>
 
 
-> Latest released version: **[v1.97.0](docs/changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](docs/changes/2026-11-30-v1.99.0.md)**.
+
+## v1.99.0 — Talk with her, hands-free
+
+Click **Talk**, the button between **Mic** and **Send**, or press **Ctrl+Alt+V**. She
+greets you, listens until you finish your sentence, sends your words as an ordinary
+chat message with your current toolbar choices, reads her whole answer aloud and
+listens again. **Esc** ends the conversation, **M** mutes, **Space** skips the rest of
+her answer, and *"Goodbye, Tlamatini"* says goodbye. Voice Mode uses the microphone of
+the device showing the page, on `localhost` or over HTTPS; your voice is recognized
+locally and never written to disk. The Remote-Controller page now starts with the
+xaiht.org phone setup, and this release makes tool approvals, PDFs, slides, LaTeX
+layouts and Torrenter's workspace sturdier. See [Voice Mode](docs/voice-mode.md) and the
+[v1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md).
 
 ## Phone conversations · 23 November documentation review
 
@@ -68,13 +81,13 @@ post-quantum encrypted. A physical English-account phone prompt, reload and appr
 display were confirmed; denial and cancellation remain pending. See the
 [usage, limits and evidence](docs/changes/2026-11-23-hosted-remote-prompts.md).
 
-## v1.97.0 — Your documents, side by side
+## Carried from v1.97.0 — Your documents, side by side
 
 Keep up to **32 Canvas tabs** open, each with its own edits, save target and
 Markdown or PDF view. Choose several documents as chat context while leaving
 others open for reference. Context badges show which snapshots were accepted
 and which need an explicit update. Interactor can move between documents during
-a lesson; unsaved-work warnings check every tab. [What's new →](docs/changes/2026-11-21-v1.97.0.md)
+a lesson; unsaved-work warnings check every tab. [v1.97.0 record →](docs/changes/2026-11-21-v1.97.0.md)
 
 ## Remote-Controller integration · 13 November 2026
 
@@ -118,7 +131,7 @@ The combined builder predicts both editions’ actual emitted version before bui
 
 ## Edit, learn, run
 
-Release 1.97.0 brings Tlamatini closer to the work itself: **a Canvas with independent document tabs, a tutor that follows your live text, and real terminals you can watch.**
+Release 1.99.0 keeps Tlamatini close to the work itself: **a Canvas with independent document tabs, a tutor that follows your live text, and real terminals you can watch.**
 
 ### ✍️ Edit the file beside the conversation
 
@@ -163,13 +176,13 @@ teaching segment, choose what she says and when, and let speech finish before
 typing. **Standard** and **Guided learning** presets give you a starting point;
 Preview lets you try the draft before saving. [Explore the settings →](docs/interaction-settings.md)
 
-**Release [1.97.0](docs/changes/2026-11-21-v1.97.0.md).** Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint.
+**Release [1.99.0](docs/changes/2026-11-30-v1.99.0.md).** Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint.
 
 **Since [v1.91.0](docs/changes/2026-10-23-v1.91.0.md):** the shared configuration
 dialog controls the real editor and terminal behavior across chat and both control
-panels. These settings are included in release **1.97.0**.
+panels. These settings are included in release **1.99.0**.
 
-**Release trail:** canvas editing arrived with v1.89.0; live editor tutoring headlines [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), alongside the visible terminals introduced in [v1.88.0](docs/changes/2026-10-20-v1.88.0.md). The [1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) covers the complete release.
+**Release trail:** canvas editing arrived with v1.89.0; live editor tutoring headlines [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), alongside the visible terminals introduced in [v1.88.0](docs/changes/2026-10-20-v1.88.0.md). The [1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) added the multi-document Canvas, and the [1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md) covers the latest release.
 
 ## Speak and be heard
 
@@ -182,6 +195,8 @@ panels. These settings are included in release **1.97.0**.
 | In **Config ▸ Mic**, choose **Send automatically** or **Keep in the chat input** to review the transcript first. | Open the **Catalog of Prompts** for guided examples, starting with Getting Started. |
 
 Direct dictation uses the microphone on the **computer running Tlamatini**. It keeps status in chat and opens no extra recording console. Click Mic again or press Escape to cancel; empty or failed recognition does not send a prompt. [Voice setup and controls →](docs/chat-microphone-design.md)
+
+**Talk with her, hands-free.** Click **Talk** — between **Mic** and **Send** — or press **Ctrl+Alt+V**. She listens until you finish, sends your words as a chat message, reads her answer aloud and listens again; **Esc** ends, **M** mutes, **Space** skips. Talk uses the microphone of the device showing the page, on `localhost` or HTTPS. [Voice Mode →](docs/voice-mode.md)
 
 ## Visual workflows
 
@@ -350,11 +365,12 @@ Pick a doorway and go as deep as your project needs.
 | :--- | :--- |
 | [Book of Tlamatini](BookOfTlamatini.md) | The full guide, architecture, workflows and development history. |
 | [Every agent](agents_descriptions.md) | The specialist catalog and each agent's role. |
-| [v1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) | The latest release: multi-document Canvas, selected context and carried improvements. |
+| [v1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md) | The latest release: Voice Mode, hosted xaiht.org onboarding and carried fixes. |
+| [v1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) | Multi-document Canvas, selected context and carried improvements. |
 | [v1.91.0 release record](docs/changes/2026-10-23-v1.91.0.md) | Recent developments, source inventory and dated verification evidence. |
 | [Canvas editing](docs/canvas-editing.md) · [Interactor](docs/interactor.md) · [Terminater](docs/terminater.md) | Edit, learn and run with direct control. |
 | [Live Editor & Terminater settings](docs/interaction-settings.md) | Typing, teaching, narration, terminal behavior, presets and appearance. |
-| [Model configuration](docs/model_configuration.md) · [Voice](docs/chat-microphone-design.md) · [Usage](docs/usage-dashboard.md) | Models, speech, cloud usage and configuration. |
+| [Model configuration](docs/model_configuration.md) · [Voice](docs/chat-microphone-design.md) · [Voice Mode](docs/voice-mode.md) · [Usage](docs/usage-dashboard.md) | Models, speech, cloud usage and configuration. |
 | [Prompt Flow Panel](docs/prompting-flow-designer.md) · [Desktop and flow contracts](docs/desktop-input-and-flow-contracts.md) | Visual processes and the rules behind their execution. |
 | [PDF canvas](docs/pdf-canvas.md) · [Canvas Refresh](docs/canvas-refresh.md) | Document context and keeping open files current. |
 | [External MCPs](docs/external_mcp_bulletproof_architecture.md) · [ACPX](ACPX.md) | External tools and coding-agent orchestration. |

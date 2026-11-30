@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v1.97.0](../../docs/changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](../../docs/changes/2026-11-30-v1.99.0.md)**.
 
 
 2026-05-31: Added **ESP32er** (#69) — ESP32/Espressif firmware agent on BOTH canvas + Multi-Turn (`chat_agent_esp32er`), modeled on [[project_stm32er_agent]].

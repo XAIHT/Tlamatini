@@ -1,4 +1,4 @@
-> Latest released version: **[v1.97.0](../../../docs/changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](../../../docs/changes/2026-11-30-v1.99.0.md)**.
 
 
 ## This folder contains the source code aimed to you in order to modify and improve yourself.

@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Voice playback and browser handoff
 
-> Latest released version: **[v1.97.0](changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](changes/2026-11-30-v1.99.0.md)**.
 
 Choose **Config → Voice** to read answers aloud, announce completion, or remain
 silent. Covering, minimizing or unfocusing the browser does not deliberately

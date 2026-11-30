@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v1.97.0](../../docs/changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](../../docs/changes/2026-11-30-v1.99.0.md)**.
 
 
 2026-05-26: Added `Tlamatini/agent/test_stm32er_agent.py` (85 tests, ruff clean, all green) for the STM32er agent ([[project_stm32er_agent]]). Modeled on `test_kalier_agent.py` conventions (importlib loader with cwd + log-handler save/restore).

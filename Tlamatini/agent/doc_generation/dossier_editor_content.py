@@ -282,6 +282,61 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release1990_voice", f"RELEASED · v{facts['version']}", "Talk with her, hands-free",
+                "Voice Mode turns the chat into a spoken conversation that still uses the ordinary chat path.",
+                body=[
+                    "Talk, the button between Mic and Send, or Ctrl+Alt+V starts the conversation. She greets "
+                    "the user, listens until the sentence is finished, sends the words as an ordinary chat message "
+                    "with the current toolbar choices, reads the whole answer aloud and listens again. Esc ends it, "
+                    "M mutes, Space skips the rest of the answer, and \"Goodbye, Tlamatini\" says goodbye.",
+                    "The browser streams 16 kHz frames over /ws/voice-mode/ only on the user's turn. A resident "
+                    "carried-Python Ear uses Silero voice detection and the Whisper model the Mic already uses to "
+                    "decide the end of the turn and write down the words. The web process imports no speech "
+                    "library, audio is never written to disk, and no migration or dependency was added.",
+                    "Verified on November 29, 2026: the visible suite passed 28 of 28 checks in each edition and "
+                    "35 of 35 on an injected modest computer (4 cores, 8 GB, no graphics card). The end-of-turn "
+                    "fix that run exposed is written; its visible rerun is pending.",
+                ], deck_points=[
+                    ("Start", "Talk between Mic and Send, or Ctrl+Alt+V."),
+                    ("Turn", "Listen, send as a chat message, speak the answer, listen again."),
+                    ("Private", "Local recognition; audio stays in memory."),
+                    ("Evidence", "28/28 per edition; 35/35 on a modest computer before the end-of-turn fix."),
+                ]),
+        section("release1990_remote", f"RELEASED · v{facts['version']}", "Phone prompts for an approved account",
+                "The local Remote-Controller page starts with the xaiht.org phone setup.",
+                body=[
+                    "An explicitly approved, ready Tlamatini account can receive prompts from xaiht.org through "
+                    "XT and Remote-Controller, with retained requests and answers, approvals and account-bound "
+                    "long answers. Panels → Tlachihuani · Remote-Controller now shows the phone setup first; the "
+                    "direct-client steps are in a collapsed section.",
+                    "HTTPS protects the transport, but the website handles the content: the route is not "
+                    "end-to-end or post-quantum encrypted, and it sends text, not phone audio. Tlachihuani v1.2.0 "
+                    "keeps a computer's key and approvals while its access request is pending, and revokes the "
+                    "local grants only when xaiht.org withdraws access.",
+                ], deck_points=[
+                    ("Route", "Phone, xaiht.org, XT, Remote-Controller, the selected account."),
+                    ("Setup", "The local page leads with the xaiht.org steps."),
+                    ("Privacy", "HTTPS transport; not end-to-end encrypted."),
+                    ("Companion", "Tlachihuani v1.2.0 handles pending and withdrawn access."),
+                ]),
+        section("release1990_safety", f"RELEASED · v{facts['version']}", "Judge the tool that really runs",
+                "Short tool names, missing glyphs and oversized media no longer slip through.",
+                body=[
+                    "When a model calls a wrapped agent by a short or case-variant name, the executor resolves it "
+                    "to the bound tool before Ask Execs, the live-tutorial block, deduplication and quotas judge "
+                    "it, so a short name cannot skip an approval.",
+                    "PDFer draws a character the chosen font lacks with an installed face that has it; a character "
+                    "no face can draw prints as U+FFFD and fails the layout audit. PPTXer pictures and videos in "
+                    "contain mode fit their slide box. Torrenter's workspace refreshes one request at a time and "
+                    "backs off after a failure. LaTeXer lets a supplied body own its headings, adds compact "
+                    "spacing for styled documents, avoids Windows newline doubling and rebuilds until references "
+                    "settle; its suites passed 587 of 587 tests per edition on November 28.",
+                ], deck_points=[
+                    ("Approvals", "Ask Execs sees the canonical tool name."),
+                    ("PDFer", "Missing glyphs fall back or fail the audit."),
+                    ("PPTXer", "Contained media fits its slide box."),
+                    ("LaTeXer", "Body-owned structure, compact spacing, settled references."),
+                ]),
         section("release1970_canvas", f"RELEASED · v{facts['version']}", "Multiple documents, explicit context and safe handoffs",
                 "The English and Spanish Canvas share the same document model and localized controls.",
                 body=[

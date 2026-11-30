@@ -8,7 +8,21 @@
 -->
 # Tlamatini — Gotchas, Build/Lint, Roadmap, Work Style
 
-> Latest released version: **[v1.97.0](../changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+
+## Voice Mode: failures to avoid (v1.99.0)
+
+- Browsers refuse the microphone to plain `http://` pages from another computer:
+  Voice Mode works on `localhost` or over HTTPS. **Mic** records the Tlamatini
+  computer's microphone; **Talk** records the device showing the page.
+- Never add a second send path or import a speech library into the web process; the
+  Ear is the only recognizer and the ordinary chat form the only submit.
+- One live session per web process: a second tab takes Voice Mode over (close code
+  4409) and the first tab says so.
+- On a slow computer the words check can outlast its window; the Ear waits for it
+  instead of decoding twice. Keep the single-decode check in the V1 visible suite.
+- Gates judge the canonical tool name. A short name such as `executer` must be
+  resolved before Ask Execs runs, or it skips its approval.
 
 ## Canvas tabs: failures to avoid
 

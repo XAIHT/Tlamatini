@@ -1,5 +1,7 @@
 # Voice Mode — talk with Tlamatini hands-free
 
+> Latest released version: **[v1.99.0](changes/2026-11-30-v1.99.0.md)**.
+
 > **Phase 1 (Talk & Listen), 2026-11-29.** The visible suite (checkpoints 1–4 and 9 of the
 > design) passed 28 of 28 in both editions, and 35 of 35 on an injected modest computer
 > (V1). The end-of-turn fix that the V1 run showed is written; its visible run is pending.

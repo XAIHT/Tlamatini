@@ -12,7 +12,20 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v1.97.0](docs/changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](docs/changes/2026-11-30-v1.99.0.md)**.
+
+## v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
+
+**Talk** (between Mic and Send, or Ctrl+Alt+V) runs a hands-free conversation over
+`/ws/voice-mode/`: the browser streams 16 kHz frames only on the user's turn, the
+resident carried-Python Ear (`agents/whisperer/voice_ear_worker.py`: Silero VAD and
+faster-whisper) decides the end of the turn, and the words go through the ordinary
+chat form, never a second send path. The web process imports no speech library and
+audio is never written to disk. The local Remote-Controller page leads with the
+xaiht.org phone setup. The Multi-Turn executor resolves a short or case-variant tool
+name to the bound tool before Ask Execs, the live-tutorial block, dedup and quotas
+judge it. See [Voice Mode](docs/voice-mode.md) and the
+[v1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md).
 
 ## Phone conversations · 23 November documentation review
 

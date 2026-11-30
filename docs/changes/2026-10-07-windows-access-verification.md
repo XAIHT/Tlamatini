@@ -1,7 +1,7 @@
 <!-- Created by Angela López Mendoza · @angelahack1 — Tlamatini. -->
 # Windows access scripts and non-admin execution checks — 2026-10-07
 
-> Latest released version: **[v1.97.0](2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](2026-11-30-v1.99.0.md)**.
 
 
 The `security/` changes prepare Windows exceptions for the operator to apply.

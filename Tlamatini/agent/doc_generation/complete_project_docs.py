@@ -443,9 +443,9 @@ def release_statements(rel: dict, version: str) -> tuple[list[str], list[list[st
         f"**The latest released version is {version}.** The application, user guides, "
         "PDF dossier and PowerPoint deck all use this one release version.",
         f"This guide covers the reviewed working tree based on commit `{rel['head_short']}`, "
-        "including the multi-document Canvas, explicit context snapshots and Interactor document switching, "
-        "the Voice Commands removal from the Catalog of Prompts, the Tlamatini-RC remote "
-        "control and the 1.93.5 canvas, voice and execution changes.",
+        "including Voice Mode, the hosted xaiht.org onboarding page, canonical tool names for Ask Execs, "
+        "the PDFer, PPTXer, LaTeXer and Torrenter fixes, the multi-document Canvas, the Tlamatini-RC remote "
+        "control and the carried canvas, voice and execution changes.",
     ]
     points = [("Latest released version", version),
               ("Inspected base commit", rel["head_short"]),
@@ -609,6 +609,26 @@ def serialize(facts: dict) -> dict:
     return data
 
 
+# Dated records that carry a ```json dossier-chapter block. The 23 November record
+# asks for its sections to extend the existing architecture chapter whenever the
+# dossier is regenerated, which keeps the nine chapters and the contents slide.
+DATED_CHAPTER_RECORDS = ("docs/changes/2026-11-23-hosted-remote-prompts.md",)
+
+
+def extend_with_dated_chapters(chapters: list) -> None:
+    from dossier_content import Section
+
+    target = next(chapter for chapter in chapters if chapter.key == "architecture")
+    for rel in DATED_CHAPTER_RECORDS:
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        match = re.search(r"```json dossier-chapter\s*\n(.*?)\n```", text, re.S)
+        if not match:
+            raise SystemExit(f"No dossier-chapter block in {rel}")
+        for item in json.loads(match.group(1))["sections"]:
+            target.sections.append(Section(item["key"], item["kicker"], item["title"], item["lede"],
+                                           points=[(name, detail) for name, detail in item["points"]]))
+
+
 def main() -> None:
     from dossier_content import build_chapters, validate_families
     from dossier_pdf import build_pdf
@@ -620,6 +640,7 @@ def main() -> None:
     facts = collect_facts()
     validate_families(facts["agents_list"])
     chapters = build_chapters(facts)
+    extend_with_dated_chapters(chapters)
     TREE_OUTPUT.write_text(facts["tree_text"], encoding="utf-8")
     CONTEXT_OUTPUT.write_text(json.dumps(serialize(facts), indent=2, default=str), encoding="utf-8")
     print("Rendering the complete PDF dossier...", flush=True)

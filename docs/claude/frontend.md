@@ -8,7 +8,18 @@
 -->
 # Tlamatini — Frontend Architecture
 
-> Latest released version: **[v1.97.0](../changes/2026-11-21-v1.97.0.md)**.
+> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+
+## Voice Mode — the Talk button and stage (v1.99.0)
+
+`voice_mode.js` owns the pearl **Talk** button between Mic and Send, Ctrl+Alt+V and the
+stage (Listening…, mute, end). `voice_mode.css` loads before `dialog_theme.css`; the
+script loads after `chat_dictation.js`, and `agent_page_layout.js` counts the stage in
+the composer height. Spoken words go through the existing chat form; the 🎙 spoken
+badge lives only in the page. The Mic waits while Voice Mode is on, and the avatar
+stays quiet while Voice Mode speaks for itself. Answers use the shared browser voice;
+code and tables are not read. Keys: Esc ends, M mutes, Space skips. See
+[Voice Mode](../voice-mode.md).
 
 ## Canvas document ownership
 
