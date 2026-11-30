@@ -352,3 +352,91 @@ class RemoteControllerAccountTests(SimpleTestCase):
                     self.assertEqual(module._say("Saved.", "Guardado."), "Guardado.")
                 with patch.object(bridge, "EDITION", "english"):
                     self.assertEqual(module._say("Saved.", "Guardado."), "Saved.")
+
+    def test_same_display_name_does_not_link_two_authenticated_accounts(self):
+        other_user = SimpleNamespace(
+            pk=8, is_authenticated=True, is_active=True,
+            check_password=Mock(return_value=True), get_username=self.user.get_username,
+        )
+        other_profile = SimpleNamespace(
+            user=other_user, account=uuid.uuid4(), adapter=uuid.uuid4(),
+            enabled=False, binding_id="", save=Mock(),
+        )
+        profiles = {self.user.pk: self.profile, other_user.pk: other_profile}
+        self.manager.filter.side_effect = lambda *, user: SimpleNamespace(first=lambda: profiles[user.pk])
+        self.bind.side_effect = lambda profile: {"id": "1" * 32 if profile is self.profile else "2" * 32}
+        for user in (self.user, other_user):
+            request = self.request("enable")
+            request.user = user
+            self.assertEqual(views.account(request).status_code, 200)
+            user.check_password.assert_called_once_with(UNIT_PASSWORD)
+        self.assertEqual([call.args[0] for call in self.bind.call_args_list], [self.profile, other_profile])
+        self.assertNotEqual(self.profile.account, other_profile.account)
+        self.assertNotEqual(self.profile.binding_id, other_profile.binding_id)
+
+    def test_disabling_one_account_does_not_revoke_another(self):
+        self.profile.enabled = True
+        self.profile.binding_id = "1" * 32
+        other_user = SimpleNamespace(pk=8, is_authenticated=True, is_active=True)
+        other_profile = SimpleNamespace(user=other_user, enabled=True, binding_id="2" * 32, save=Mock())
+        profiles = {self.user.pk: self.profile, other_user.pk: other_profile}
+        self.manager.filter.side_effect = lambda *, user: SimpleNamespace(first=lambda: profiles[user.pk])
+        self.assertEqual(views.account(self.request("disable")).status_code, 200)
+        self.manager.filter.assert_called_with(user=self.user)
+        other_request = self.request()
+        other_request.user = other_user
+        self.assertIs(views.account(other_request).context_data["profile"], other_profile)
+        self.unbind.assert_called_once_with(self.profile)
+        self.assertTrue(other_profile.enabled)
+        self.assertEqual(other_profile.binding_id, "2" * 32)
+        other_profile.save.assert_not_called()
+
+
+class RemoteControllerOnboardingTests(SimpleTestCase):
+    """Render the shipped page; Google and native grants are separate boundaries."""
+
+    def render_page(self, username="local-account", enabled=False):
+        from pathlib import Path
+        from django.template import Context, Engine
+        template_path = Path(views.__file__).parent / "templates/agent/remote_controller.html"
+        engine = Engine(libraries={"static": "django.templatetags.static"})
+        template = engine.from_string(template_path.read_text(encoding="utf-8"))
+        context = Context({
+            "copy": views.TEXT,
+            "request": SimpleNamespace(user=SimpleNamespace(get_username=lambda: username)),
+            "profile": SimpleNamespace(enabled=enabled),
+            "service_ready": True, "service_label": views.TEXT["ready"],
+            "csrf_token": "test-token", "STATIC_VERSION": "test",
+        })
+        with patch("django.urls.reverse", return_value="/agent/"), patch(
+            "django.templatetags.static.StaticNode.handle_simple", side_effect=lambda path: "/static/" + path,
+        ):
+            return template.render(context)
+
+    def test_hosted_setup_is_primary_and_direct_client_is_optional(self):
+        page = self.render_page()
+        self.assertIn('id="website-steps-title"', page)
+        self.assertIn(views.TEXT["website_one"], page)
+        self.assertIn(views.TEXT["website_three"], page)
+        self.assertLess(page.index('id="website-steps-title"'), page.index("<details>"))
+        self.assertNotIn("<details open", page)
+
+    def test_website_link_does_not_forward_local_credentials_or_account_identity(self):
+        page = self.render_page("account-must-stay-local")
+        self.assertIn('href="https://xaiht.org/tlamatini-rc" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"', page)
+        self.assertNotIn("tlamatini-rc?", page)
+        self.assertIn(views.TEXT["website_identity"], page)
+        self.assertIn(views.TEXT["website_transport"], page)
+
+    def test_authenticated_account_label_is_escaped(self):
+        page = self.render_page('<script>alert("other-account")</script>')
+        self.assertNotIn('<script>alert', page)
+        self.assertIn("&lt;script&gt;", page)
+
+    def test_local_enable_does_not_claim_website_authorization(self):
+        for enabled in (True, False):
+            with self.subTest(enabled=enabled):
+                page = self.render_page(enabled=enabled)
+                self.assertIn(views.TEXT["website_one"], page)
+                self.assertIn(views.TEXT["website_three"], page)
+                self.assertIn('name="action" value="disable"' if enabled else 'name="action" value="enable"', page)

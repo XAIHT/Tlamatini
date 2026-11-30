@@ -32,10 +32,20 @@ for separate source, production, phone and pending acceptance evidence.
 
 ## Send prompts from the website on your phone
 
+Sign in with the Google account approved by the website administrator. Signing
+in alone does not grant remote access: the administrator manages that permission
+in the website database. Each approved user registers their own computers. A
+Google email address does not select a local Tlamatini account, and two people
+using the same local username on different computers do not share authority.
+The site distinguishes pending, approved and revoked access. After revocation,
+signing in or receiving approval again does not reactivate an old computer key.
+Remove the old computer entry, add it again, save its new key in XT and explicitly
+approve its local accounts again. Already completed actions are not undone.
+
 1. Start Tlamatini normally on the computer and sign in to the intended account.
    Start **Remote-Controller** in XT, then enable the account on Tlamatini's
    **Panels → Tlachihuani · Remote-Controller** page using its current password.
-2. Sign in to [Tlamatini-RC on xaiht.org](https://xaiht.org/tlamatini-rc), add the
+2. Sign in with your approved Google account to [Tlamatini-RC on xaiht.org](https://xaiht.org/tlamatini-rc), add the
    computer and create its connection key. On the computer, use
    **XT → Services → xaiht.org → Connect…** to save that key for the website link.
    An already connected computer can keep its existing connection.
@@ -49,6 +59,18 @@ for separate source, production, phone and pending acceptance evidence.
    actions** and **Execution report** retain their normal Tlamatini behavior.
    Review pending actions before choosing **Proceed** or **Deny**; use
    **Cancel prompt** to request cancellation of that exact operation.
+
+On the phone, use the same Google account that registered the computer. The
+connection key belongs to that computer and owner; do not share it with other
+users. Enabling a local account does not approve its website use: the separate
+**Accounts…** selection in XT is still required. English and Spanish accounts
+keep separate identities even when their visible usernames are identical.
+
+The local Remote-Controller page now presents these hosted setup steps first,
+with a direct link to xaiht.org that sends no local account identifier or
+password. Its optional direct-client instructions remain in a collapsed section.
+Keep the local server on loopback; the website route uses XT's outgoing HTTPS
+connection and requires no inbound port or router forwarding.
 
 The page distinguishes queued delivery, accepted work, execution and completion.
 It retains recent website requests and their answers for the selected account.

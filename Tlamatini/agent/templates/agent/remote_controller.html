@@ -5,7 +5,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ copy.title }} · Tlachihuani · Tlamatini</title>
   <link rel="stylesheet" href="{% static 'agent/css/ui_tokens.css' %}?v={{ STATIC_VERSION }}">
-  <link rel="stylesheet" href="{% static 'agent/css/remote_controller.css' %}?v={{ STATIC_VERSION }}">
+  <link rel="stylesheet" href="{% static 'agent/css/remote_controller.css' %}?v={{ STATIC_VERSION }}-rc-onboarding-1">
   <link rel="stylesheet" href="{% static 'agent/css/dialog_theme.css' %}?v={{ STATIC_VERSION }}">
 </head>
 <body>
@@ -44,8 +44,16 @@
       {% endif %}
     </section>
   </div>
-  <section class="steps" aria-labelledby="steps-title"><h2 id="steps-title">{{ copy.steps }}</h2>
+  <section class="steps" aria-labelledby="website-steps-title"><h2 id="website-steps-title">{{ copy.website_steps }}</h2>
+    <ol><li>{{ copy.website_one }}</li><li>{{ copy.website_two }}</li><li>{{ copy.website_three }}</li><li>{{ copy.website_four }}</li></ol>
+    <p><a href="https://xaiht.org/tlamatini-rc" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ copy.website_open }}</a></p>
+    <p class="muted">{{ copy.website_identity }}</p>
+    <p class="muted">{{ copy.website_transport }}</p>
+  </section>
+  <section class="steps" aria-label="{{ copy.steps }}"><details>
+    <summary>{{ copy.steps }}</summary>
     <ol><li>{{ copy.step_one }}</li><li>{{ copy.step_two }}</li><li>{{ copy.step_three }}</li></ol>
+  </details>
   </section>
   <footer>{{ copy.independence }}</footer>
 </main>

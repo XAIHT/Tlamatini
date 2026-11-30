@@ -30,6 +30,9 @@ button.secondary { border-color: var(--tlm-line); background: var(--tlm-raised);
 button.secondary:hover { border-color: var(--tlm-accent); }
 :focus-visible { outline: 3px solid var(--tlm-focus); outline-offset: 3px; }
 .steps { margin-top: 22px; }
+summary { cursor: pointer; color: var(--tlm-text); font-weight: 700; }
+details[open] summary { margin-bottom: 14px; }
+.steps a { overflow-wrap: anywhere; }
 ol { padding-left: 1.5em; margin: 0; }
 li { padding: 6px 0 6px 4px; }
 li::marker { color: var(--tlm-accent-hover); font-weight: 700; }
