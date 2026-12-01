@@ -1,13 +1,17 @@
 /* Tlamatini — Created by Angela López Mendoza · @angelahack1
  * Tlamatini Author Banner — do not remove
- * Voice Mode, phase 1 (Talk & Listen): a hands-free conversation in the chat.
+ * Voice Mode: a hands-free conversation in the chat.
  *
  * Your turn and her turn never overlap (half-duplex). While you talk, this page
  * streams 20 ms microphone frames to /ws/voice-mode/; the Ear decides when you
  * have really finished and sends back your words. They go through the ordinary
  * chat form, so they are saved in the chat history exactly like typed messages.
- * When her answer arrives, the existing browser voice reads it aloud, and then
- * the microphone opens again.   Esc ends Voice Mode · M mutes · Space skips.
+ * Phase 2: with the Multi-Turn box off her answer arrives sentence by sentence
+ * while it is still being written, each with its audio (Kokoro or Supertonic),
+ * and plays at once through Web Audio; without a neural voice each sentence is
+ * read by the browser voice. With Multi-Turn on, the browser voice reads the whole
+ * answer when it arrives. Then the microphone opens again.
+ *   Esc ends Voice Mode · M mutes · Space skips.
  */
 /* global isChatSocketOpen, inLongOperation, lapseLoadingContext, chatSocket */
 (function () {
@@ -64,9 +68,13 @@
     rest: ' The rest is on the screen.',
     spoken: 'spoken',
     spokenTitle: 'Sent by voice in Voice Mode',
+    browserVoice: 'Speaking with the browser voice: her own voice is not available on this computer.',
+    voiceLost: 'Her own voice stopped; the browser voice speaks for now.',
   };
 
   const TAIL_MS = 300;                  // after she speaks, before the microphone opens
+  const GAP_MS = 180;                   // the pause between two of her sentences
+  const AUDIO_WAIT_MS = 10000;          // her voice this late for a sentence: the browser voice says it
   const IDLE_MS = 5 * 60 * 1000;        // listening this long with nobody talking ends it
   const LIMIT_MS = 60 * 60 * 1000;      // one session lasts at most an hour
   const MAX_SPOKEN = 8000;              // characters of one answer read aloud
@@ -81,6 +89,9 @@
   let awaiting = null, badgeText = '', farewell = '', speech = null, voiceListening = null;
   let idleTimer = null, limitTimer = null, retryTimer = null, noteTimer = null, flashTimer = null;
   let skippedAt = 0;
+  // Phase 2: the answer being spoken sentence by sentence, and her voice's own player.
+  let reply = null, player = null, playing = null, neural = false, finalAt = 0;
+  const stats = { answers: 0, sentences: 0, neuralSentences: 0, firstSoundMs: null, engine: '' };
 
   // ------------------------------------------------------------------ helpers
   function isLive() { return state !== 'off'; }
@@ -248,7 +259,9 @@
       transmit({ action: 'hello', settings: loadSettings(), hint: hintWords() });
     };
     current.onmessage = event => {
-      if (socket !== current || typeof event.data !== 'string') return;
+      if (socket !== current) return;
+      if (event.data instanceof ArrayBuffer) { onSpeechFrame(event.data); return; }
+      if (typeof event.data !== 'string') return;
       let data;
       try { data = JSON.parse(event.data); } catch (e) { return; }
       onEvent(data);
@@ -274,11 +287,35 @@
         armLimit();
         const ear = data.ear || {};
         if (ear.vad && ear.vad !== 'silero') note(T.simpleVad);
+        const voice = data.voice || {};
+        neural = !!voice.engine && voice.engine !== 'browser';
+        if (!neural && !voice.pending && (voice.reason || (voice.problems || []).length)) note(T.browserVoice);
         const greeting = String(data.greeting || '');
         if (caption && greeting) caption.textContent = T.her + greeting;
-        speak(greeting, listen);
+        // The greeting arrives next as her first spoken answer (turn 0).
         break;
       }
+      case 'voice':
+        neural = !!(data.voice && data.voice.engine && data.voice.engine !== 'browser');
+        break;
+      case 'answer_start':
+        beginReply(data);
+        break;
+      case 'sentence':
+        addSentence(data);
+        break;
+      case 'speech':
+        speechHeader(data);
+        break;
+      case 'speech_end':
+        speechEnd(data, data.complete === false);
+        break;
+      case 'speech_error':
+        speechEnd(data, true);
+        break;
+      case 'answer_done':
+        endReply(data);
+        break;
       case 'speech_start':
         if (data.turn_id === turnId && state === 'listening') { paint('hearing', T.hearing); armIdle(); }
         break;
@@ -293,6 +330,11 @@
         break;
       case 'notice':
         if (data.code === 'stt_cpu') note(T.sttCpu);
+        else if (data.code === 'mouth_lost' || data.code === 'mouth_unavailable') {
+          neural = false;
+          note(T.voiceLost);
+          useBrowserVoice();
+        }
         break;
       case 'error':
         if (data.code === 'ear_lost') stop(T.lost);
@@ -326,6 +368,7 @@
   }
   function onFinal(data) {
     streaming = false;                 // it is her turn now
+    finalAt = performance.now();
     clearTimeout(idleTimer);
     const text = String(data.text || '').trim();
     if (!text) { listen(); return; }
@@ -436,8 +479,10 @@
     setTimeout(() => {
       if (!isLive() || !awaiting) return;
       if (inLongOperation || lapseLoadingContext) return;   // still working
+      const spokenAlready = awaiting.streamed;
       awaiting = null;
       badgeText = '';
+      if (spokenAlready) return;         // she already said it, sentence by sentence
       answer(spokenText(lastBotMessage(), message));
     }, 0);
   }
@@ -465,8 +510,178 @@
     try { voice.prime?.(); } catch (e) { /* Optional. */ }
     voice.speak(words, { force: true, signal: controller.signal }).then(done, done);
   }
+  // ------------------------------------------------ her voice, sentence by sentence
+  // Her own player: Web Audio (path B, chosen in Phase 0), created on the click that
+  // starts Voice Mode so the browser lets it play.
+  function playerContext() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return null;
+    if (!player || player.state === 'closed') {
+      try { player = new Context({ latencyHint: 'interactive' }); } catch (e) { player = null; }
+    }
+    if (player && player.state === 'suspended') player.resume().catch(() => { /* Resumed on the next gesture. */ });
+    return player;
+  }
+  function stopPlaying() {
+    const current = playing;
+    playing = null;
+    if (!current) return;
+    try { current.source?.stop(); } catch (e) { /* Already stopped. */ }
+    try { current.speech?.abort(); } catch (e) { /* Already done. */ }
+  }
+  function closePlayer() {
+    stopPlaying();
+    try { player?.close()?.catch?.(() => { /* Already closed. */ }); } catch (e) { /* Already closed. */ }
+    player = null;
+  }
+  function beginReply(data) {
+    if (data.turn_id !== turnId) return;
+    stopPlaying();
+    reply = { turn: data.turn_id, items: new Map(), next: 1, total: null, done: false, busy: false,
+      first: true, neural: data.voice === 'neural' };
+    if (awaiting) awaiting.streamed = true;
+    stats.answers += 1;
+  }
+  function replyItem(data) {
+    const r = reply;
+    if (!r || data.turn_id !== r.turn) return null;
+    return r.items.get(data.sentence_id) || null;
+  }
+  function addSentence(data) {
+    const r = reply;
+    if (!r || data.turn_id !== r.turn || r.items.has(data.sentence_id)) return;
+    r.items.set(data.sentence_id, { id: data.sentence_id, text: String(data.text || ''), audio: !!data.audio,
+      ready: !data.audio, chunks: [], rate: 0, engine: '' });
+    pumpReply();
+  }
+  function speechHeader(data) {
+    const item = replyItem(data);
+    if (item) { item.rate = Number(data.rate) || 24000; item.engine = String(data.engine || ''); }
+  }
+  function speechEnd(data, failed) {
+    const item = replyItem(data);
+    if (!item || item.ready) return;
+    if (failed || !item.chunks.length) item.audio = false;   // the browser voice says this one
+    item.ready = true;
+    pumpReply();
+  }
+  function onSpeechFrame(buffer) {
+    const r = reply;
+    if (!r || buffer.byteLength <= 16) return;
+    const view = new DataView(buffer);
+    if (view.getUint8(0) !== 0x54 || view.getUint8(1) !== 0x56 || view.getUint8(2) !== 1
+        || view.getUint8(3) !== 2 || view.getUint32(12, true) !== r.turn) return;
+    const item = r.items.get(view.getUint32(4, true));
+    if (!item || item.ready) return;
+    const usable = (buffer.byteLength - 16) & ~1;
+    item.chunks.push(new Int16Array(buffer.slice(16, 16 + usable)));
+  }
+  // Her own voice stopped: the browser voice says every sentence still waiting for audio.
+  function useBrowserVoice() {
+    const r = reply;
+    if (!r) return;
+    r.items.forEach(item => {
+      if (!item.ready) { item.audio = false; item.ready = true; }
+    });
+    pumpReply();
+  }
+  function endReply(data) {
+    const r = reply;
+    if (!r || data.turn_id !== r.turn) return;
+    r.total = Number(data.sentences) || 0;
+    r.done = true;
+    pumpReply();
+  }
+  // One sentence at a time, in order; each one waits only for its own audio.
+  function pumpReply() {
+    const r = reply;
+    if (!r || r.busy || !isLive()) return;
+    if (r.done && r.next > r.total) { finishReply(r); return; }
+    const item = r.items.get(r.next);
+    if (!item) return;
+    if (!item.ready) {
+      if (!item.waiting) {
+        item.waiting = setTimeout(() => {
+          if (reply !== r || item.ready) return;
+          item.audio = false;     // her voice did not come in time: the browser voice says it
+          item.ready = true;
+          pumpReply();
+        }, AUDIO_WAIT_MS);
+      }
+      return;
+    }
+    r.busy = true;
+    const after = () => {
+      if (reply !== r) return;
+      r.busy = false;
+      r.next += 1;
+      setTimeout(pumpReply, GAP_MS);
+    };
+    if (caption) caption.textContent = T.her + (item.text.length > 280 ? item.text.slice(0, 277) + '…' : item.text);
+    if (state !== 'speaking') paint('speaking', T.speaking);
+    if (r.first) {
+      r.first = false;
+      if (finalAt) stats.firstSoundMs = Math.round(performance.now() - finalAt);
+    }
+    stats.sentences += 1;
+    if (item.audio && item.chunks.length && playPcm(item, after)) {
+      stats.neuralSentences += 1;
+      stats.engine = item.engine;
+      return;
+    }
+    speakSentence(item.text, after);
+  }
+  function playPcm(item, after) {
+    const context = playerContext();
+    if (!context) return false;
+    let total = 0;
+    item.chunks.forEach(chunk => { total += chunk.length; });
+    if (!total) return false;
+    let buffer;
+    try { buffer = context.createBuffer(1, total, item.rate || 24000); } catch (e) { return false; }
+    const channel = buffer.getChannelData(0);
+    let offset = 0;
+    item.chunks.forEach(chunk => {
+      for (let i = 0; i < chunk.length; i += 1) channel[offset + i] = chunk[i] / 32768;
+      offset += chunk.length;
+    });
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    const current = { source };
+    playing = current;
+    source.onended = () => { if (playing === current) playing = null; after(); };
+    try { source.start(); } catch (e) { playing = null; return false; }
+    return true;
+  }
+  function speakSentence(text, after) {
+    const voice = window.TLM_VOICE;
+    if (!text || !voice || typeof voice.speak !== 'function') { setTimeout(after, 0); return; }
+    const controller = new AbortController();
+    const current = { speech: controller };
+    playing = current;
+    const done = () => { if (playing === current) playing = null; after(); };
+    try { voice.prime?.(); } catch (e) { /* Optional. */ }
+    voice.speak(text, { force: true, signal: controller.signal }).then(done, done);
+  }
+  function finishReply(r) {
+    if (reply !== r) return;
+    reply = null;
+    setTimeout(() => {
+      if (isLive() && !ending && !reply && !speech && ['speaking', 'thinking', 'starting'].includes(state)) listen();
+    }, TAIL_MS);
+  }
   function skip() {
-    if (state !== 'speaking' || !speech) return;
+    if (state !== 'speaking') return;
+    const r = reply;
+    if (r) {
+      skippedAt = Date.now();
+      transmit({ action: 'skip', turn_id: r.turn });
+      finishReply(r);
+      stopPlaying();
+      return;
+    }
+    if (!speech) return;
     skippedAt = Date.now();
     try { speech.abort(); } catch (e) { /* Already done. */ }
   }
@@ -496,6 +711,8 @@
     if (!chatReady()) { flash(T.busy); return; }
     try { if (window.TLM_DICTATION?.isActive()) window.TLM_DICTATION.cancel(); } catch (e) { /* Optional. */ }
     try { window.TLM_VOICE?.prime(); } catch (e) { /* Optional. */ }
+    playerContext();                   // her voice's player: made on this click, so it may play
+    reply = null; neural = false; finalAt = 0;
     muted = false; ending = false; turnId = 0; seq = 0; mediaMs = 0;
     farewell = ''; awaiting = null; badgeText = '';
     if (caption) caption.textContent = '';
@@ -529,6 +746,8 @@
     clearTimeout(retryTimer); clearTimeout(idleTimer); clearTimeout(limitTimer);
     streaming = false; awaiting = null; badgeText = ''; ending = false; muted = false;
     if (speech) { const old = speech; speech = null; try { old.abort(); } catch (e) { /* Already done. */ } }
+    reply = null;
+    closePlayer();
     releaseAudio();
     const current = socket;
     socket = null;
@@ -582,6 +801,10 @@
   new MutationObserver(refreshButton).observe(send, { attributes: true, childList: true, characterData: true, subtree: true });
   new MutationObserver(refreshButton).observe(input, { attributes: true, attributeFilter: ['disabled'] });
   window.addEventListener('pagehide', () => { if (isLive()) stop(); });
-  window.TlmVoiceMode = { isLive, start, end: () => end('user', false), state: () => state };
+  window.TlmVoiceMode = {
+    isLive, start, end: () => end('user', false), state: () => state,
+    // For the visible tests: what she spoke and how soon (no words, only counts and times).
+    stats: () => Object.assign({}, stats, { neural }),
+  };
   paint('off');
 }());

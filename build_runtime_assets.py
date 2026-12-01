@@ -104,9 +104,10 @@ ROOT_SOURCES = {
         "_internal/agent/templates/agent/usage_dialog.html",
     "Tlamatini/agent/chat_voice_settings.py": "chat_voice_settings.py",
     "Tlamatini/agent/agents/whisperer/chat_worker.py": "agents/whisperer/chat_worker.py",
-    # Voice Mode: the Ear imports the settings copy at the installation root.
+    # Voice Mode: the Ear and the Mouth import the settings copy at the installation root.
     "Tlamatini/agent/voice_mode_settings.py": "voice_mode_settings.py",
     "Tlamatini/agent/agents/whisperer/voice_ear_worker.py": "agents/whisperer/voice_ear_worker.py",
+    "Tlamatini/agent/agents/talker/voice_mouth_worker.py": "agents/talker/voice_mouth_worker.py",
     "Tlamatini/agent/templates/agent/prompt_flow_panel.html":
         "_internal/agent/templates/agent/prompt_flow_panel.html",
     "docs/windows-flow-files.md": "docs/windows-flow-files.md",

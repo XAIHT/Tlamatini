@@ -279,11 +279,25 @@ class FakeEar:
         return [call[0] for call in self.calls]
 
 
+class NoMouth:
+    """No neural voice in these tests: the page would use the browser voice."""
+    NAME = "Mouth"
+
+    def begin(self, session_id, emit, emit_audio):
+        raise RuntimeError("no voice in this test")
+
+    def end(self, session_id):
+        pass
+
+
 class VoiceModeSocketTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.ear = FakeEar()
         self.patch = patch.object(consumer, "ear", self.ear)
         self.patch.start()
+        self.mouth_patch = patch.object(consumer, "mouth", NoMouth())
+        self.mouth_patch.start()
+        self.addCleanup(self.mouth_patch.stop)
         consumer._LIVE["consumer"] = None
         self.sockets = []
 
@@ -328,7 +342,13 @@ class VoiceModeSocketTests(unittest.IsolatedAsyncioTestCase):
     async def ready(self, socket, **hello):
         await self.send(socket, action="hello", hint="Tlamatini, angela", **hello)
         self.assertEqual((await self.event(socket))["event"], "starting")
-        return await self.event(socket)
+        ready = await self.event(socket)
+        if ready["event"] == "ready":
+            # Phase 2: her greeting follows at once as her first spoken answer (turn 0).
+            greeting = [await self.event(socket) for _ in range(3)]
+            self.assertEqual([e["event"] for e in greeting], ["answer_start", "sentence", "answer_done"])
+            self.assertEqual((greeting[1]["text"], greeting[1]["audio"]), (ready["greeting"], False))
+        return ready
 
     async def test_anonymous_and_foreign_origin_are_rejected(self):
         _, anonymous = await self.connect(authenticated=False)

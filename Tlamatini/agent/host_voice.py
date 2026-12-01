@@ -32,7 +32,6 @@ import threading
 import time
 import uuid
 from collections import deque
-from html import unescape
 from xml.sax.saxutils import escape as xml_escape
 
 # ── Edition ──────────────────────────────────────────────────────────────────
@@ -101,20 +100,12 @@ def available():
 
 
 # ── Text ─────────────────────────────────────────────────────────────────────
-_TAGS = re.compile(r"<[^>]+>")
-_DROP_BLOCKS = re.compile(
-    r"<(script|style)\b[^>]*>.*?</\1\s*>|<table\b[^>]*exec-report[^>]*>.*?</table\s*>",
-    re.IGNORECASE | re.DOTALL)
-
-
 def plain_text(value):
-    """What may be read aloud: no markup, no END-RESPONSE sentinel, no Exec Report."""
-    text = str(value or "")
-    if "<" in text:
-        text = _DROP_BLOCKS.sub(" ", text)
-        text = _TAGS.sub(" ", text)
-    text = unescape(text).replace("END-RESPONSE", " ")
-    return re.sub(r"\s+", " ", text).strip()[:MAX_TEXT]
+    """What may be read aloud: no markup, no END-RESPONSE sentinel, no Exec Report.
+
+    One definition, shared with Voice Mode (agent/voice_speakable.py)."""
+    from .voice_speakable import markup_to_text
+    return markup_to_text(value, MAX_TEXT)
 
 
 def prepare(text, user=None):

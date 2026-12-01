@@ -212,6 +212,12 @@ def _external_mcp_protected_pids() -> Set[int]:
         pids |= live_pids()
     except Exception:
         pass
+    # Voice Mode's Ear and Mouth are resident workers, idle between turns by design.
+    try:
+        from .voice_mode_runtime import ear, mouth
+        pids |= ear.live_pids() | mouth.live_pids()
+    except Exception:
+        pass
     return pids
 
 

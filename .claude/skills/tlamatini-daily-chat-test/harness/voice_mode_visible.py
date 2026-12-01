@@ -38,6 +38,12 @@ nothing is downloaded.
     judged: phase 1 speaks whole answers, and the 2.5-4 s target belongs to
     the streaming lane of phase 2.
 
+  Phase 2, day 1 (2026-12-01): her answers come from the conversation lane,
+  sentence by sentence, in her own voice (Kokoro on the graphics card here,
+  Supertonic on a computer without one, the browser voice as the last
+  resort). A sentence played with Web Audio counts like one the browser
+  voice says, and runs 2 and 3 also check that the answer was streamed.
+
 Exit codes: 0 all passed, 1 a check failed, 4 the environment could not be
 established (a named reason, no traceback).
 """
@@ -324,6 +330,20 @@ window.__mic = [];
       };
     }
   } catch (e) { /* observation only */ }
+  // Her own voice (phase 2) plays each sentence with Web Audio, not speechSynthesis.
+  try {
+    var Source = window.AudioBufferSourceNode;
+    if (Source && Source.prototype && typeof Source.prototype.start === 'function') {
+      var play = Source.prototype.start;
+      Source.prototype.start = function () {
+        try {
+          window.__spoken.push({ t: Date.now(), started: Date.now(), neural: true,
+                                 text: text('voice-stage-caption') });
+        } catch (e) { /* observation only */ }
+        return play.apply(this, arguments);
+      };
+    }
+  } catch (e) { /* observation only */ }
   // When the microphone opened: Chrome's fake device starts the recording then.
   try {
     var media = navigator.mediaDevices;
@@ -405,11 +425,15 @@ def describe(data):
         return ": %r (%.1f s of speech, decoded in %s ms)" % (
             data.get("text", ""), float(data.get("speech_seconds") or 0), data.get("decode_ms"))
     if kind == "ready":
-        return ": ear %s" % json.dumps(data.get("ear", {}))
+        return ": ear %s, voice %s" % (json.dumps(data.get("ear", {})), json.dumps(data.get("voice", {})))
     if kind in ("error", "notice"):
         return ": %s" % data.get("code")
     if kind == "dropped":
         return ": %s" % data.get("reason")
+    if kind == "sentence":
+        return ": %r%s" % (str(data.get("text", ""))[:80], "" if data.get("audio") else " (browser voice)")
+    if kind == "voice":
+        return ": %s" % json.dumps(data.get("voice", {}))
     return ""
 
 
@@ -813,6 +837,38 @@ def check_one_decode(run, offset):
           "%d words check(s), %d second decode(s) in the server log" % (checks, seconds))
 
 
+STATS_JS = "() => (window.TlmVoiceMode && window.TlmVoiceMode.stats && window.TlmVoiceMode.stats()) || {}"
+
+
+def voice_of(mark, run):
+    """Her voice in this session: from the ready event, or a later 'voice' event."""
+    voice = {}
+    for _, r, data in EVENTS[mark:]:
+        if r == run and data.get("event") in ("ready", "voice"):
+            voice = data.get("voice") or voice
+    return voice
+
+
+def check_streamed(page, mark, run, number, final, after, offset):
+    """Phase 2: the answer came from the conversation lane, sentence by sentence, in her own voice."""
+    turn = final.get("turn_id")
+    events = [d for _, r, d in EVENTS[mark:] if r == run and d.get("turn_id") == turn]
+    kinds = [d.get("event") for d in events]
+    sentences = [d for d in events if d.get("event") == "sentence"]
+    check("%s the answer came sentence by sentence" % number,
+          "answer_start" in kinds and bool(sentences) and "answer_done" in kinds,
+          "%d sentence(s): %s" % (len(sentences), " | ".join(str(d.get("text", ""))[:60] for d in sentences[:4])))
+    lane = re.search(r"\[VOICE-BRAIN\] Answer", server_log_from(offset)) is not None
+    check("%s the conversation lane answered it (not the full chain)" % number, lane)
+    if not PROFILE:
+        mine = [u for u in after if u.get("neural")]
+        check("%s she said it in her own voice" % number, bool(mine),
+              "%d of %d spoken sentence(s) in her own voice" % (len(mine), len(after)))
+    stats = page.evaluate(STATS_JS) or {}
+    say("   her voice (information): %s; her first sentence began %s ms after your words were written down"
+        % (stats.get("engine") or "the browser voice", stats.get("firstSoundMs")))
+
+
 def start_and_hear(page, mark, run, lead, number, photo):
     """Click Talk; she greets, listens before the recording speaks, and hears it."""
     started = time.time()
@@ -877,6 +933,14 @@ def run_one(pw, wav):
         ready = first_event(mark, 1, "ready")
         if ready:
             say("   the Ear: %s" % json.dumps(ready.get("ear", {})))
+        voice = voice_of(mark, 1)
+        say("   her voice: %s" % json.dumps(voice))
+        if not PROFILE:
+            check("2 her own voice is ready: Kokoro on the graphics card",
+                  voice.get("engine") == "kokoro" and voice.get("device") == "cuda", json.dumps(voice))
+            mine = [u for u in spoken(page) if u.get("neural") and has_words(u.get("text"), GREETING_WORDS)]
+            check("2 she greets you in her own voice", bool(mine),
+                  "%d greeting sentence(s) in her own voice" % len(mine))
         if PROFILE:
             check_machine(ready)
         page.keyboard.press("Escape")
@@ -927,16 +991,17 @@ def run_two(pw, wav, lead):
             return
         state = wait_state(page, ("speaking",), 300, "waiting for her answer", chat_refused(start_index))
         stage = page.evaluate(STAGE_JS)
-        check("3 she reads the answer aloud", state == "speaking" and has_words(stage["caption"], ANSWER_WORDS),
-              stage["caption"])
+        check("3 she starts reading the answer aloud", state == "speaking", stage["caption"])
         shot(page, "03c_reading_the_answer")
         state = wait_state(page, ("listening",), 240, "waiting for her to finish the answer")
         answer_delay(page, final, 2, wav)
         if PROFILE:
             check_one_decode(2, offset)
-        said = [u.get("text", "") for u in spoken(page) if u.get("t", 0) / 1000.0 >= final["_t"] - 1.0]
-        check("3 the browser voice spoke the answer", any(has_words(s, ANSWER_WORDS) for s in said),
-              " | ".join(s[:80] for s in said[:4]) or "no utterance recorded")
+        after = [u for u in spoken(page) if u.get("t", 0) / 1000.0 >= final["_t"] - 1.0]
+        said = [u.get("text", "") for u in after]
+        check("3 her voice spoke the answer", any(has_words(s, ANSWER_WORDS) for s in said),
+              " | ".join(s[:80] for s in said[:4]) or "nothing was spoken")
+        check_streamed(page, mark, 2, "3", final, after, offset)
         check("3 she listens again after answering", state == "listening")
         shot(page, "03d_listening_again")
         fresh = [c for c in cards(page)[start_index:] if c["id"] and c["id"] not in known]
@@ -1002,11 +1067,14 @@ def run_three(pw, wav, lead):
         if not final:
             return
         state = wait_state(page, ("speaking",), 300, "waiting for her answer", chat_refused(start_index))
-        stage = page.evaluate(STAGE_JS)
-        check("4 she answers the whole question", state == "speaking" and has_words(stage["caption"], PAUSE_ANSWER_WORDS),
-              stage["caption"])
         shot(page, "04c_answer")
         wait_state(page, ("listening",), 240, "waiting for her to finish the answer")
+        after = [u for u in spoken(page) if u.get("t", 0) / 1000.0 >= final["_t"] - 1.0]
+        said = [u.get("text", "") for u in after]
+        check("4 she answers the whole question",
+              state == "speaking" and any(has_words(s, PAUSE_ANSWER_WORDS) for s in said),
+              " | ".join(s[:80] for s in said[:4]) or "nothing was spoken")
+        check_streamed(page, mark, 3, "4", final, after, offset)
         answer_delay(page, final, 3, wav)
         if PROFILE:
             check_one_decode(3, offset)
@@ -1044,7 +1112,7 @@ def finish(code):
             "her voice began after %s s%s"
             % (" / ".join("%.1f" % t["written_s"] for t in TIMINGS),
                " / ".join("%.1f" % t["voice_s"] for t in TIMINGS),
-               " - the V1 target of 2.5-4 s is for the streaming lane of phase 2; phase 1 speaks whole answers"
+               " - the design's V1 target is 2.5-4 s (the streaming lane, measured on Voice Mode day 3)"
                if PROFILE else ""))
     frames = {str(run): {"count": len(f), "median_ms": round(percentile(f, 0.5), 1),
                          "p95_ms": round(percentile(f, 0.95), 1), "worst_ms": round(max(f), 1)}
@@ -1062,7 +1130,7 @@ def finish(code):
     pics = "".join("<figure><figcaption>%s (state %s)</figcaption><img src='%s' style='max-width:100%%'></figure>"
                    % (n, s or "-", os.path.basename(p or "")) for n, p, _, s in PHOTOS)
     with open(os.path.join(OUT, "SUMMARY_%s.html" % TAG), "w", encoding="utf-8") as fh:
-        fh.write("<html><body style='font-family:sans-serif'><h1>Voice Mode phase 1 - visible E2E (%s) %s</h1>"
+        fh.write("<html><body style='font-family:sans-serif'><h1>Voice Mode - visible E2E (%s) %s</h1>"
                  "<h2>%d / %d passed - %s</h2><table border=1 cellpadding=4>%s</table>%s</body></html>"
                  % (TAG, STAMP, passed, len(RESULTS), verdict, rows, pics))
     say("summary: %s" % os.path.join(OUT, "SUMMARY_%s.html" % TAG))
@@ -1072,7 +1140,7 @@ def finish(code):
 
 def main():
     say("=" * 78)
-    say("VOICE MODE PHASE 1 - VISIBLE E2E (%s)   Angela Lopez Mendoza"
+    say("VOICE MODE (PHASES 1-2) - VISIBLE E2E (%s)   Angela Lopez Mendoza"
         % (EDITION.upper() + (", %s modest machine" % PROFILE if PROFILE else "")))
     say("target %s   server log %s" % (C.BASE_URL, SERVER_LOG))
     say("=" * 78)

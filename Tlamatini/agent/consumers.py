@@ -1011,6 +1011,24 @@ class AgentConsumer(AsyncWebsocketConsumer):
     # ── Steering (agent/steering.py) ─────────────────────────────────────
     # Angela (2026-11-29): type into the message box while Tlamatini works, to
     # correct what she is doing or to tell her "stop".
+    @staticmethod
+    def _voice_speaker(user_id):
+        """This account's live Voice Mode session, when it can speak the answer, or None."""
+        try:
+            from .voice_mode_consumer import speaker_for
+            return speaker_for(user_id)
+        except Exception as exc:  # noqa: BLE001 - the ordinary answer path stays available
+            print(f"--- [VOICE-MODE] no voice session for this answer ({exc})")
+            return None
+
+    async def _voice_answer(self, message, conversation_user, chat_history, run_epoch):
+        """Voice Mode's conversation lane: stream the answer to the voice, return the text."""
+        from . import voice_brain
+        return await sync_to_async(voice_brain.answer, thread_sensitive=False)(
+            message, user_id=conversation_user.id, name=constants.display_name(conversation_user),
+            chat_history=chat_history, run_epoch=run_epoch,
+            speaker=self._voice_speaker(conversation_user.id), rag_chain=self.rag_chain)
+
     def _open_steer_box(self, conversation_user, options):
         """Open this request's steering box, or None (steering is off here)."""
         if not getattr(self, 'STEERING', False) or not getattr(self, 'room_group_name', None):
@@ -1161,7 +1179,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
             'type': 'steer-update', 'detail': event.get('detail') or {},
         }))
 
-    async def _queue_llm_retrieval_owned(self, message, conversation_user, multi_turn_enabled=False, exec_report_enabled=False, acpx_enabled=False, ask_execs_enabled=False, step_by_step_enabled=False, interactor_client_id="", canvas_explanation=None):
+    async def _queue_llm_retrieval_owned(self, message, conversation_user, multi_turn_enabled=False, exec_report_enabled=False, acpx_enabled=False, ask_execs_enabled=False, step_by_step_enabled=False, interactor_client_id="", canvas_explanation=None, voice_mode=False):
         if canvas_explanation is not None:
             multi_turn_enabled = exec_report_enabled = acpx_enabled = ask_execs_enabled = step_by_step_enabled = False
         broker = None
@@ -1339,6 +1357,12 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 llm_response = await sync_to_async(explain, thread_sensitive=False)(
                     canvas_explanation, user_id=broker_key, run_epoch=run_epoch,
                 )
+            elif voice_mode and not multi_turn_enabled and self._voice_speaker(broker_key) is not None:
+                # Voice Mode's conversation lane (agent/voice_brain.py): her answer
+                # streams sentence by sentence to the live Voice Mode session; the
+                # written answer comes back here and is saved and shown as usual.
+                chat_history = await self.load_recent_chat_history(conversation_user, limit=8)
+                llm_response = await self._voice_answer(message, conversation_user, chat_history, run_epoch)
             else:
                 ask_rag_async = sync_to_async(ask_rag, thread_sensitive=False)
                 chat_history = await self.load_recent_chat_history(conversation_user, limit=8)
@@ -2507,6 +2531,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 step_by_step_enabled=step_by_step_enabled,
                 interactor_client_id=text_data_json.get('interactor_client_id', ''),
                 canvas_explanation=canvas_explanation,
+                voice_mode=bool(text_data_json.get('voice_mode', False)) and canvas_explanation is None,
             ))
         except Exception as e:
             print(f"!!! ERROR in receive method: {e}")

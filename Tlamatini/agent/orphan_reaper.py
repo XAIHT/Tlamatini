@@ -241,6 +241,13 @@ def _tracked_running_pids() -> Set[int]:
         pids |= live_pids()
     except Exception:  # noqa: BLE001 — keep cleanup independent of optional UI
         pass
+    # Voice Mode's resident workers (the Ear and the Mouth) wait quietly between turns
+    # and stay warm after a session; they stop themselves when idle.
+    try:
+        from .voice_mode_runtime import ear, mouth
+        pids |= ear.live_pids() | mouth.live_pids()
+    except Exception:  # noqa: BLE001 — fail-open
+        pass
     return pids
 
 

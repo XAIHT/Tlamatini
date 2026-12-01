@@ -369,6 +369,13 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
+        # Voice Mode's conversation lane ([VOICE-BRAIN] warm-up and per-answer timing).
+        # Without this entry it inherits the ROOT level (WARNING) and those lines vanish.
+        "agent.voice_brain": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "agent.chat_agent_runtime": {
             "handlers": ["console"],
             "level": "INFO",

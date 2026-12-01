@@ -24,6 +24,7 @@ EDITION_LANGUAGE = "en"
 FRAME_MAGIC = b"TV"
 FRAME_VERSION = 1
 KIND_MIC_PCM = 1
+KIND_SPEECH_PCM = 2            # her voice to the browser: sequence = sentence id, media ms = piece
 HEADER = struct.Struct("<2sBBIII")
 HEADER_SIZE = HEADER.size
 SAMPLE_RATE = 16000
@@ -52,6 +53,22 @@ def pack_audio_frame(seq, media_ms, turn_id, pcm):
     """The browser's frame layout, for tests and fixtures."""
     return HEADER.pack(FRAME_MAGIC, FRAME_VERSION, KIND_MIC_PCM, seq & 0xFFFFFFFF,
                        media_ms & 0xFFFFFFFF, turn_id & 0xFFFFFFFF) + bytes(pcm)
+
+
+def pack_speech_frame(sentence_id, piece, turn_id, pcm):
+    """One piece of her voice for the browser: 16-bit mono PCM at the rate of its sentence."""
+    return HEADER.pack(FRAME_MAGIC, FRAME_VERSION, KIND_SPEECH_PCM, sentence_id & 0xFFFFFFFF,
+                       piece & 0xFFFFFFFF, turn_id & 0xFFFFFFFF) + bytes(pcm)
+
+
+def parse_speech_frame(data):
+    """Return (sentence_id, piece, turn_id, pcm) for one speech frame, or raise ValueError."""
+    if not isinstance(data, (bytes, bytearray)) or len(data) < HEADER_SIZE:
+        raise ValueError("Speech frame too short.")
+    magic, version, kind, sentence_id, piece, turn_id = HEADER.unpack_from(data)
+    if magic != FRAME_MAGIC or version != FRAME_VERSION or kind != KIND_SPEECH_PCM:
+        raise ValueError("Not a Tlamatini speech frame.")
+    return sentence_id, piece, turn_id, bytes(data[HEADER_SIZE:])
 
 
 # ------------------------------------------------- web process <-> Ear framing

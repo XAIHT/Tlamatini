@@ -531,7 +531,9 @@ document.getElementById('chat-form').onsubmit = function (e) {
             'exec_report_enabled': isExecReportEnabled(),
             'acpx_enabled': isAcpxEnabled(),
             'ask_execs_enabled': isAskExecsEnabled(),
-            'step_by_step_enabled': isStepByStepEnabled()
+            'step_by_step_enabled': isStepByStepEnabled(),
+            // Voice Mode delivered these words: the answer is spoken as it is written.
+            'voice_mode': this.dataset.voiceMode === 'true'
         }));
         if (!messageSent) {
             return;
