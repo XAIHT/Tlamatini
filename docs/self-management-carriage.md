@@ -1,6 +1,6 @@
 # Self-modify and self-update carriage review
 
-> Latest released version: **[v1.99.0](changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](changes/2026-12-01-v1.100.0.md)**.
 
 ## Multi-document Canvas carriage
 

@@ -1,12 +1,76 @@
 # Tlamatini Author Banner — Angela López Mendoza · @angelahack1
-"""Private local setup transcripts, including for windowed executables."""
+"""Application-owned setup transcripts, including for windowed executables."""
 from datetime import datetime
 import os
 from pathlib import Path
+import re
 import sys
 import threading
+import uuid
 
 LOG_PATH = None
+PRODUCT_NAME = "Tlamatini"
+
+
+def outside_user_profiles(path):
+    """Resolve links before accepting setup storage outside Windows profiles."""
+    try:
+        candidate = Path(path)
+        if not candidate.is_absolute():
+            return False
+        candidate = candidate.resolve()
+        roots = [Path.home(), Path(os.environ.get("SystemDrive", "C:") + "/Users")]
+        if os.environ.get("USERPROFILE"):
+            roots.append(Path(os.environ["USERPROFILE"]))
+        if sys.platform == "win32":
+            import winreg
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                    r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList") as key:
+                    profile_root = winreg.QueryValueEx(key, "ProfilesDirectory")[0]
+                    roots.append(Path(os.path.expandvars(profile_root)))
+                    for index in range(winreg.QueryInfoKey(key)[0]):
+                        try:
+                            with winreg.OpenKey(key, winreg.EnumKey(key, index)) as profile:
+                                image = winreg.QueryValueEx(profile, "ProfileImagePath")[0]
+                                roots.append(Path(os.path.expandvars(image)))
+                        except OSError:
+                            continue
+            except OSError:
+                pass
+        return not any(candidate.is_relative_to(root.resolve()) for root in roots
+                       if root.is_absolute())
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def _log_directories():
+    common = Path(os.environ.get("PROGRAMDATA") or
+                  os.environ.get("SystemDrive", "C:") + "/ProgramData")
+    yield common / "XAIHT" / PRODUCT_NAME / "SetupLogs"
+    if getattr(sys, "frozen", False):
+        # Keep a removal log outside the installation tree being removed.
+        yield Path(sys.executable).parent.parent / (PRODUCT_NAME + "-SetupLogs")
+    else:
+        yield Path(__file__).parent / "artifacts" / "setup-logs"
+
+
+def _open_log(operation):
+    label = re.sub(r"[^A-Za-z0-9_-]", "_", str(operation))[:48] or "setup"
+    filename = (f"{datetime.now():%Y%m%d-%H%M%S-%f}-{label}-"
+                f"{os.getpid()}-{uuid.uuid4().hex[:8]}.log")
+    for folder in _log_directories():
+        if not outside_user_profiles(folder):
+            continue
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            if not outside_user_profiles(folder):
+                continue
+            path = folder / filename
+            return path, path.open("x", encoding="utf-8", buffering=1)
+        except OSError:
+            continue
+    return None, None  # Logging must never prevent recovery or removal.
 
 
 def registry_context(phase):
@@ -56,13 +120,10 @@ def registry_context(phase):
 
 def configure(operation):
     global LOG_PATH
-    folder = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Tlamatini/SetupLogs"
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / f"{datetime.now():%Y%m%d-%H%M%S}-{operation}-{os.getpid()}.log"
-        stream = path.open("a", encoding="utf-8", buffering=1)
-    except OSError:
-        return  # Logging must never prevent recovery or removal.
+    path, stream = _open_log(operation)
+    LOG_PATH = path
+    if stream is None:
+        return
     lock = threading.RLock()
 
     class Transcript:

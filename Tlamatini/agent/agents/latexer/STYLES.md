@@ -1,6 +1,6 @@
 # LaTeXer: the signature collection
 
-> Latest released version: **[v1.99.0](../../../../docs/changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../../../../docs/changes/2026-12-01-v1.100.0.md)**.
 
 
 30 explicit visual identities, independent of the eight document templates.

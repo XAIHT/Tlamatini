@@ -9,6 +9,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+
+from setup_logging import outside_user_profiles
 
 
 def file_lock_description(path):
@@ -221,22 +224,38 @@ def run_powershell(script, *, env=None, timeout=120):
     """
     script = Path(script).resolve(strict=True)
     executable = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    job = HelperJob()
+    scratch_root = (script.parent / "Temp" / ".setup-helpers").resolve()
+    if not outside_user_profiles(scratch_root):
+        raise RuntimeError("Setup helper scratch must be outside Windows user profiles: " + str(scratch_root))
+    scratch_root.mkdir(parents=True, exist_ok=True)
+    scratch = tempfile.TemporaryDirectory(prefix="helper-", dir=scratch_root)
+    child_env = dict(os.environ if env is None else env)
+    for name in ("TEMP", "TMP", "TMPDIR", "TLAMATINI_TEMP"):
+        child_env[name] = scratch.name
+    child_env["PSModuleAnalysisCachePath"] = str(Path(scratch.name) / "ModuleAnalysisCache")
+    job = None
     process = None
     try:
+        job = HelperJob()
         # The helper cannot start its script (or spawn descendants) before it
         # belongs to the job. Quoting is PowerShell literal-string quoting.
         quoted = str(script).replace("'", "''")
         gate = ("if ([Console]::ReadLine() -ne 'TLAMATINI_SETUP_READY') { exit 125 }; "
-                "$ErrorActionPreference = 'Stop'; try { & '" + quoted + "'; "
+                "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; "
+                "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
+                "$global:LASTEXITCODE = 0; try { & '" + quoted + "'; "
                 "if (-not $?) { exit 1 }; exit $LASTEXITCODE } catch { "
                 "[Console]::Error.WriteLine($_.Exception.Message); exit 1 }")
-        encoded = base64.b64encode(gate.encode("utf-16le")).decode("ascii")
+        # -EncodedCommand serializes Write-Host records as CLIXML on stderr
+        # even with -OutputFormat Text. A private -File launcher uses plain text.
+        launcher = Path(scratch.name) / "invoke.ps1"
+        launcher.write_text(gate, encoding="utf-8-sig")
         process = subprocess.Popen(
             [str(executable), "-NoLogo", "-NoProfile", "-NonInteractive",
-             "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-            cwd=script.parent, env=env, stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
+             "-ExecutionPolicy", "Bypass", "-InputFormat", "Text", "-OutputFormat", "Text",
+             "-File", str(launcher)],
+            cwd=script.parent, env=child_env, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
             close_fds=True,
             creationflags=(subprocess.CREATE_NO_WINDOW
                            if getattr(sys, "frozen", False) and not ctypes.windll.kernel32.GetConsoleWindow()
@@ -264,8 +283,18 @@ def run_powershell(script, *, env=None, timeout=120):
             print(output.strip(), flush=True)
         return output
     finally:
-        job.close()
+        if job is not None:
+            job.close()
         if process is not None:
             for stream in (process.stdin, process.stdout, process.stderr):
                 if stream is not None:
                     stream.close()
+        try:
+            scratch.cleanup()
+            try:
+                scratch_root.rmdir()  # Do not leave a new empty directory after removal.
+            except OSError:
+                pass  # Another owned helper may still be using the parent.
+        except OSError as exc:
+            # Preserve the original helper result; retained scratch is app-owned.
+            print(f"Setup helper scratch cleanup deferred: {scratch.name}: {exc}", flush=True)

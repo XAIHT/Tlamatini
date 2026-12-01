@@ -8,9 +8,23 @@
 -->
 # Tlamatini — Multi-Turn Mode, Create Flow, Parametrizer Sections
 
-> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../changes/2026-12-01-v1.100.0.md)**.
 
-## v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
+## v1.100.0 — Steering and Voice Mode answers sentence by sentence
+
+While a chat request runs, the message box stays open: Enter queues a steer in
+`agent/steering.py`, and the Multi-Turn executor reads it at its next step (see
+[Steering](../steering.md)). In Voice Mode with Multi-Turn off, a spoken turn takes the
+conversation lane (`agent/voice_brain.py`): the answer streams through
+`agent/voice_speakable.py` (sentence chunker and speakable sanitizer) to the resident
+Mouth (`agents/talker/voice_mouth_worker.py`), which speaks each sentence with Kokoro on
+the graphics card, else Supertonic on the processor; otherwise the page uses the browser
+voice. Speech frames reach the page over `/ws/voice-mode/` and play through Web Audio.
+Installed builds speak with the browser voice until the voice files are packaged. With
+Multi-Turn on, a spoken turn still runs the full chain. See [Voice Mode](../voice-mode.md)
+and the [v1.100.0 release record](../changes/2026-12-01-v1.100.0.md).
+
+## Carried from v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
 
 **Talk** (between Mic and Send, or Ctrl+Alt+V) runs a hands-free conversation over
 `/ws/voice-mode/`: the browser streams 16 kHz frames only on the user's turn, the
@@ -23,7 +37,7 @@ name to the bound tool before Ask Execs, the live-tutorial block, dedup and quot
 judge it. See [Voice Mode](../voice-mode.md) and the
 [v1.99.0 release record](../changes/2026-11-30-v1.99.0.md).
 
-## Steering — messages typed while she works (1 December 2026, on `main` after v1.99.0)
+## Steering — messages typed while she works (v1.100.0)
 
 While a chat request runs, the page keeps the message box open and sends what the user types
 as `steer` frames; `AgentConsumer` queues them in the account's `steering.SteerBox`.

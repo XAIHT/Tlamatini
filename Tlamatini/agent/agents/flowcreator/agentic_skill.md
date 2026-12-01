@@ -8,7 +8,7 @@
 -->
 # Tlamatini Flow Creation Skill
 
-> Latest released version: **[v1.99.0](../../../../docs/changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../../../../docs/changes/2026-12-01-v1.100.0.md)**.
 
 
 You are an expert flow designer for the Tlamatini platform. Your task is to design an agent flow (a directed graph of connected agents) that accomplishes a user-specified objective.

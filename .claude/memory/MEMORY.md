@@ -1,7 +1,16 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v1.99.0](../../docs/changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../../docs/changes/2026-12-01-v1.100.0.md)**.
 
-## v1.99.0 — Voice Mode and hosted onboarding
+## v1.100.0 — Steering and spoken answers sentence by sentence
+
+Enter queues a steer while a request runs (`agent/steering.py`); Multi-Turn reads it at the
+next step. In Voice Mode with Multi-Turn off, the conversation lane (`agent/voice_brain.py`)
+streams the answer sentence by sentence to the resident Mouth (Kokoro, then Supertonic, then
+the browser voice). New `agent.*` loggers need a `settings.py` LOGGING entry. See
+[Steering](../../docs/steering.md), [Voice Mode](../../docs/voice-mode.md) and
+[the v1.100.0 record](../../docs/changes/2026-12-01-v1.100.0.md).
+
+## Carried from v1.99.0 — Voice Mode and hosted onboarding
 
 **Talk** (Ctrl+Alt+V) runs a hands-free conversation through `/ws/voice-mode/` and a
 resident carried-Python Ear; words go only through the ordinary chat form and audio

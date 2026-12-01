@@ -13,7 +13,7 @@ description: Use when asked to create or update a complete project PDF dossier, 
 
 # Full Project PDF Dossier
 
-> Latest released version: **[v1.99.0](../../../docs/changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../../../docs/changes/2026-12-01-v1.100.0.md)**.
 
 ## Mandatory release-version rule — every project and session, 2026-11-04
 

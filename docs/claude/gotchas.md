@@ -8,7 +8,19 @@
 -->
 # Tlamatini — Gotchas, Build/Lint, Roadmap, Work Style
 
-> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../changes/2026-12-01-v1.100.0.md)**.
+
+## Voice Mode: failures to avoid (v1.100.0)
+
+- A new `agent.*` module that logs at INFO needs its own entry in `settings.py` LOGGING;
+  the root level is WARNING, so `[VOICE-BRAIN]` lines vanished until one was added.
+- Her greeting is turn 0. The Mouth's "nothing skipped yet" value is −1; storing 0
+  silently dropped the greeting.
+- In a source checkout the Mouth uses the Phase 0 voice environment under
+  `Temp/voice_mode_phase0`; an installed build speaks with the browser voice until the voice
+  files are packaged. A browser voice in an installed test is not a lane failure.
+- The conversation lane runs only with Multi-Turn off; with Multi-Turn on a spoken turn
+  takes the full chain and its tools.
 
 ## Voice Mode: failures to avoid (v1.99.0)
 

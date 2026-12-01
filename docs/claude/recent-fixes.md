@@ -8,9 +8,23 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../changes/2026-12-01-v1.100.0.md)**.
 
-## v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
+## v1.100.0 — Steering and Voice Mode answers sentence by sentence
+
+While a chat request runs, the message box stays open: Enter queues a steer in
+`agent/steering.py`, and the Multi-Turn executor reads it at its next step (see
+[Steering](../steering.md)). In Voice Mode with Multi-Turn off, a spoken turn takes the
+conversation lane (`agent/voice_brain.py`): the answer streams through
+`agent/voice_speakable.py` (sentence chunker and speakable sanitizer) to the resident
+Mouth (`agents/talker/voice_mouth_worker.py`), which speaks each sentence with Kokoro on
+the graphics card, else Supertonic on the processor; otherwise the page uses the browser
+voice. Speech frames reach the page over `/ws/voice-mode/` and play through Web Audio.
+Installed builds speak with the browser voice until the voice files are packaged. With
+Multi-Turn on, a spoken turn still runs the full chain. See [Voice Mode](../voice-mode.md)
+and the [v1.100.0 release record](../changes/2026-12-01-v1.100.0.md).
+
+## Carried from v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
 
 **Talk** (between Mic and Send, or Ctrl+Alt+V) runs a hands-free conversation over
 `/ws/voice-mode/`: the browser streams 16 kHz frames only on the user's turn, the
@@ -33,6 +47,20 @@ transport, but the website handles content; this route is not end-to-end or
 post-quantum encrypted. A physical English-account phone prompt, reload and approval
 display were confirmed; denial and cancellation remain pending. See the
 [usage, limits and evidence](../changes/2026-11-23-hosted-remote-prompts.md).
+
+## 2026-12-01 — Fixes carried into v1.100.0
+
+- **The greeting was never spoken.** The Mouth stored "no turn skipped yet" as 0, and her
+  greeting is turn 0, so it was dropped as skipped. It is −1 now
+  (`test_her_greeting_is_turn_zero_and_is_spoken_unless_it_was_skipped`), and the page falls
+  back to the browser voice when a sentence brings no sound within 10 s.
+- **`[VOICE-BRAIN]` lines never reached `tlamatini.log`.** `agent.voice_brain` had no LOGGING
+  entry and the root level is WARNING. It has one now, in both editions; the visible suite
+  checks the line.
+- **A list read as one run-on sentence.** The speakable sanitizer ends each list item like a
+  sentence, so she pauses between items.
+- **Native libraries wrote wide characters into the log.** The Mouth sets onnxruntime's log
+  level to errors, and the runtime strips NUL characters from relayed lines.
 
 ## 2026-11-24 to 2026-11-29 — Fixes carried into v1.99.0
 

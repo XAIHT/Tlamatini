@@ -6,9 +6,23 @@ Tlamatini Author Banner — do not remove
 
 # Tlamatini instructions for Codex and every coding agent
 
-> Latest released version: **[v1.99.0](docs/changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](docs/changes/2026-12-01-v1.100.0.md)**.
 
-## v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
+## v1.100.0 — Steering and Voice Mode answers sentence by sentence
+
+While a chat request runs, the message box stays open: Enter queues a steer in
+`agent/steering.py`, and the Multi-Turn executor reads it at its next step (see
+[Steering](docs/steering.md)). In Voice Mode with Multi-Turn off, a spoken turn takes the
+conversation lane (`agent/voice_brain.py`): the answer streams through
+`agent/voice_speakable.py` (sentence chunker and speakable sanitizer) to the resident
+Mouth (`agents/talker/voice_mouth_worker.py`), which speaks each sentence with Kokoro on
+the graphics card, else Supertonic on the processor; otherwise the page uses the browser
+voice. Speech frames reach the page over `/ws/voice-mode/` and play through Web Audio.
+Installed builds speak with the browser voice until the voice files are packaged. With
+Multi-Turn on, a spoken turn still runs the full chain. See [Voice Mode](docs/voice-mode.md)
+and the [v1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md).
+
+## Carried from v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
 
 **Talk** (between Mic and Send, or Ctrl+Alt+V) runs a hands-free conversation over
 `/ws/voice-mode/`: the browser streams 16 kHz frames only on the user's turn, the
@@ -382,7 +396,7 @@ Contract: [CLAUDE.md](CLAUDE.md) → *Self-modify*,
 for every page: each dropped file is recognised by its bytes and sent to its own mechanism, so an MCP
 .json imports everywhere and never errors, opens as text or navigates away."* It was published on GitHub
 on 2026-10-14 ("Tlamatini Release v1.83.0 Win11x64", marked Latest), so self-update delivered `v1.83.0` then;
-that historical runtime version was `1.83.0`. The current release is `v1.99.0`. `v1.83.0` carried everything in `v1.82.0` plus the three
+that historical runtime version was `1.83.0`. The current release is `v1.100.0`. `v1.83.0` carried everything in `v1.82.0` plus the three
 changes below. `v1.83.0` added no migration after 0213 (0214 arrived in v1.87.0); the frontend has 60 JS modules and 26
 stylesheets, and the live `STATIC_VERSION` cache suffix is now `-agent-catalog-1-quality-cleanup-1-usage-status-2`.
 

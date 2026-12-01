@@ -8,7 +8,23 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../changes/2026-12-01-v1.100.0.md)**.
+
+## Voice Mode — the conversation lane and the Mouth (v1.100.0)
+
+| Piece | Where | Role |
+|---|---|---|
+| Lane | `voice_brain.py` | With Multi-Turn off, a spoken turn streams the model's answer (BrainChatOllama, the last 8 history messages and optional context passages) instead of running the full chain |
+| Speakable | `voice_speakable.py` | Cuts the stream into sentences and removes what should not be read (code, tables, links, markup); list items end like sentences |
+| Mouth | `agents/talker/voice_mouth_worker.py` | Resident worker: Kokoro (fp16) on the graphics card, else Supertonic on the processor; female voices only (Bella, Dora); 24 kHz PCM per sentence |
+| Runtime | `voice_mode_runtime.py` | Starts the Mouth beside the Ear; a source checkout uses the Phase 0 voice environment, an installed build Tlamatini's Python and `%LOCALAPPDATA%\Tlamatini\voice_models` |
+| Socket | `voice_mode_consumer.py` | `answer_start`, `sentence` and `answer_done` events, and speech frames (`KIND_SPEECH_PCM = 2`) with the 16-byte `TV` header |
+
+Each sentence is spoken as soon as it is complete; the page plays the frames through Web
+Audio in order and falls back to the browser voice when a sentence brings no sound within
+10 s or the Mouth is lost. `agent.voice_brain` logs `[VOICE-BRAIN]` lines at INFO, so it
+has its own entry in `settings.py` LOGGING. Nothing is downloaded at run time. See
+[Voice Mode](../voice-mode.md) and the [v1.100.0 release record](../changes/2026-12-01-v1.100.0.md).
 
 ## Voice Mode — `/ws/voice-mode/` and the resident Ear (v1.99.0)
 

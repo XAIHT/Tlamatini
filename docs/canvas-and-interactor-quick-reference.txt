@@ -1,6 +1,6 @@
 TLAMATINI - CANVAS EDITOR AND INTERACTOR QUICK REFERENCE
 Created by Angela López Mendoza - @angelahack1
-Latest released version: v1.99.0. Updated for Canvas document tabs: 2026-11-21.
+Latest released version: v1.100.0. Updated for Canvas document tabs: 2026-11-21.
 Historical verification below retains its original dates and source scope.
 
 EDIT A FILE

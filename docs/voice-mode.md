@@ -1,10 +1,10 @@
 # Voice Mode — talk with Tlamatini hands-free
 
-> Latest released version: **[v1.99.0](changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](changes/2026-12-01-v1.100.0.md)**.
 
 > **Phase 1 (Talk & Listen), 2026-11-29.** The visible suite (checkpoints 1–4 and 9 of the
 > design) passed 28 of 28 in both editions, and 35 of 35 on an injected modest computer
-> (V1). The end-of-turn fix that the V1 run showed is written; its visible run is pending.
+> (V1). The end-of-turn fix that the V1 run showed passed its visible rerun, 37 of 37 in both editions.
 
 ## Using it
 
@@ -14,7 +14,7 @@
 3. Your words are sent as an ordinary chat message: they are saved in the history and use
    the toolbar choices you already have (Multi-Turn, ACPX, Ask Execs, Step-by-Step...).
    While the page is open, your bubble shows a small **🎙 spoken** badge.
-4. She reads her whole answer aloud with her usual browser voice (female only). Code and
+4. She reads her answer aloud, sentence by sentence with Multi-Turn off (see below). Code and
    tables stay on the screen and are not read. Then she listens again.
 
 | Key / words | What happens |
@@ -26,6 +26,19 @@
 | *"Goodbye, Tlamatini"* / *"Adiós, Tlamatini"* | Ends Voice Mode with a goodbye |
 
 It also ends by itself after **five quiet minutes** or **one hour**.
+
+## Spoken answers, sentence by sentence (v1.100.0)
+
+With **Multi-Turn off**, a spoken question takes a short conversation lane: she starts
+speaking as soon as her first sentence is written and keeps going sentence by sentence.
+Her own neural voice (Bella in English, Dora in Spanish; Kokoro on the graphics card, or
+Supertonic on the processor) speaks where it is installed. Otherwise the browser voice
+reads each sentence, and the page switches to it by itself if her voice stops answering.
+A source checkout takes her voice from the Phase 0 voice environment; installed builds use
+the browser voice until the voice files are packaged. With **Multi-Turn on**, the question
+runs through the full chain and its tools, and she reads the whole answer when it is done.
+Visible suite, 2026-12-01: 36 of 36 in each edition; her voice began about 3.6 s after a
+question ended.
 
 ## Where it works
 

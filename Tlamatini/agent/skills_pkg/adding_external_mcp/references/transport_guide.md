@@ -1,6 +1,6 @@
 # Transport Configuration Reference
 
-> Latest released version: **[v1.99.0](../../../../../docs/changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../../../../../docs/changes/2026-12-01-v1.100.0.md)**.
 
 
 ## Supported Transports

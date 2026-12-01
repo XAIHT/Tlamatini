@@ -282,6 +282,39 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release11000_steering", f"RELEASED · v{facts['version']}", "Steer her while she works",
+                "The message box stays open during a request, and Multi-Turn reads each message at its next step.",
+                body=[
+                    "While a chat request runs, Enter queues a message in the account's steering box. With "
+                    "Multi-Turn on, the executor hands waiting messages to the model at its next step and once "
+                    "more before the final answer, so a late message is never lost; without Multi-Turn the "
+                    "message runs as the next request. A message that is only \"stop\" works like Cancel, and "
+                    "Cancel gives waiting messages back. Phone requests keep steering off.",
+                    "Verified on December 1, 2026: the visible steering suite passed 22 of 22 checks in each edition.",
+                ], deck_points=[
+                    ("Type", "The message box stays open while she works."),
+                    ("Read", "Multi-Turn reads each message at its next step."),
+                    ("Stop", "A message that is only \"stop\" works like Cancel."),
+                    ("Evidence", "22/22 visible checks per edition."),
+                ]),
+        section("release11000_voice", f"RELEASED · v{facts['version']}", "Spoken answers, sentence by sentence",
+                "With Multi-Turn off, Voice Mode speaks each sentence as soon as it is written.",
+                body=[
+                    "A spoken turn with Multi-Turn off takes a conversation lane: the model's answer streams "
+                    "through a sentence chunker and a speakable sanitizer to a resident Mouth, which speaks each "
+                    "sentence with Kokoro on the graphics card, else Supertonic on the processor, with female "
+                    "voices only. The page plays the speech frames through Web Audio and switches to the browser "
+                    "voice when a sentence brings no sound within 10 s or the Mouth is lost.",
+                    "A source checkout uses the Phase 0 voice environment; installed builds speak with the browser "
+                    "voice until the voice files are packaged. Verified on December 1, 2026: the visible Voice Mode "
+                    "suite passed 36 of 36 checks in each edition, and her voice began about 3.6 s after a "
+                    "question ended.",
+                ], deck_points=[
+                    ("Lane", "Multi-Turn off: the answer streams sentence by sentence."),
+                    ("Voice", "Kokoro on the GPU, Supertonic on the CPU, else the browser voice."),
+                    ("Installed", "Browser voice until the voice files are packaged."),
+                    ("Evidence", "36/36 per edition; her voice in about 3.6 s."),
+                ]),
         section("release1990_voice", f"RELEASED · v{facts['version']}", "Talk with her, hands-free",
                 "Voice Mode turns the chat into a spoken conversation that still uses the ordinary chat path.",
                 body=[

@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Installation and removal windows
 
-> Latest released version: **[v1.99.0](changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](changes/2026-12-01-v1.100.0.md)**.
 
 
 **Status: shipped in the published `v1.82.0` release (tag at `880a335e`, 2026-10-12).**
@@ -66,8 +66,13 @@ reachable at large font scales.
 Errors remain in the window with Retry and Change folder actions. A missing
 package can be restored beside Installer.exe and checked again without restarting
 the client. Windows registration warnings appear in the completion details.
-Each executable writes a private local transcript under
-`%LOCALAPPDATA%/Tlamatini/SetupLogs`; the result page shows its exact path.
+Each executable writes an application-owned transcript under
+`%ProgramData%/XAIHT/Tlamatini/SetupLogs`; the result page shows its exact path.
+If that location is unavailable, setup tries a location outside Windows profiles
+and the installation removal tree; it never falls back to AppData. Helper scratch
+and PowerShell's module cache stay in the installation's `Temp/.setup-helpers`.
+Explorer notification no longer compiles temporary C# files. Helper errors remain
+plain text and still trigger recovery. See the [repair and verification record](changes/2026-11-30-setup-registration.md).
 Long destination inventories report their file count. Parent-directory existence
 checks are deduplicated within the inventory, while every file retains its own
 redirection check. Progress diagnostics are throttled to one line per ten seconds.

@@ -29,6 +29,35 @@ $definitions = @{
     '.flw' = @{ ProgId = 'Tlamatini.FlowFile'; Name = 'Tlamatini Agent Flow' }
     '.fpmt' = @{ ProgId = 'Tlamatini.PromptFlowFile'; Name = 'Tlamatini Prompting Flow' }
 }
+function Send-FlowAssociationChange {
+    # Emit the native declaration in memory. Windows PowerShell Add-Type compiles
+    # through TEMP; shell notification must not depend on a disposable .cs file.
+    $nativeType = 'Tlamatini.FlowAssociationNotify' -as [type]
+    if (-not $nativeType) {
+        $assemblyName = [Reflection.AssemblyName]::new('Tlamatini.FlowAssociationNotify.Dynamic')
+        if ($PSVersionTable.PSEdition -eq 'Core') {
+            $assembly = [Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly(
+                $assemblyName, [Reflection.Emit.AssemblyBuilderAccess]::Run)
+        } else {
+            $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
+                $assemblyName, [Reflection.Emit.AssemblyBuilderAccess]::Run)
+        }
+        $module = $assembly.DefineDynamicModule('Native')
+        $builder = $module.DefineType('Tlamatini.FlowAssociationNotify',
+            [Reflection.TypeAttributes]'Public, Abstract, Sealed')
+        $method = $builder.DefinePInvokeMethod(
+            'SHChangeNotify', 'shell32.dll', 'SHChangeNotify',
+            [Reflection.MethodAttributes]'Public, Static, PinvokeImpl',
+            [Reflection.CallingConventions]::Standard, [void],
+            [type[]]@([uint32], [uint32], [IntPtr], [IntPtr]),
+            [Runtime.InteropServices.CallingConvention]::Winapi,
+            [Runtime.InteropServices.CharSet]::Auto)
+        $method.SetImplementationFlags([Reflection.MethodImplAttributes]::PreserveSig)
+        $nativeType = $builder.CreateType()
+    }
+    $nativeType.GetMethod('SHChangeNotify').Invoke($null,
+        [object[]]@([uint32]0x08000000, [uint32]0, [IntPtr]::Zero, [IntPtr]::Zero)) | Out-Null
+}
 function Read-Value([string]$Path, [string]$Name = '') {
     if (Test-Path -LiteralPath $Path) { return (Get-Item -LiteralPath $Path).GetValue($Name, $null) }
     return $null
@@ -166,16 +195,5 @@ if ($Action -in @('Register', 'Repair')) {
     return
 }
 if ($RegistryRoot -eq 'HKCU:\Software') {
-    if (-not ('Tlamatini.FlowAssociationNotify' -as [type])) {
-        Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-namespace Tlamatini {
-    public static class FlowAssociationNotify {
-        [DllImport("shell32.dll")] public static extern void SHChangeNotify(uint e, uint f, IntPtr a, IntPtr b);
-    }
-}
-'@
-    }
-    [Tlamatini.FlowAssociationNotify]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+    Send-FlowAssociationChange
 }

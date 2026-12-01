@@ -8,7 +8,16 @@
 -->
 # Tlamatini — Frontend Architecture
 
-> Latest released version: **[v1.99.0](../changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](../changes/2026-12-01-v1.100.0.md)**.
+
+## Voice Mode — spoken answers, sentence by sentence (v1.100.0)
+
+`voice_mode.js` plays her answers from the speech frames the Mouth sends: each `sentence`
+event becomes one item, and `pumpReply` plays the items in order through Web Audio with a
+180 ms gap. A sentence that brings no sound within 10 s (`AUDIO_WAIT_MS`) is read by the
+browser voice instead, and `useBrowserVoice()` hands every waiting sentence to the browser
+voice when the Mouth is lost or unavailable. The captions show each sentence as it is
+spoken. Run `collectstatic` after editing the script. See [Voice Mode](../voice-mode.md).
 
 ## Voice Mode — the Talk button and stage (v1.99.0)
 
@@ -21,7 +30,7 @@ stays quiet while Voice Mode speaks for itself. Answers use the shared browser v
 code and tables are not read. Keys: Esc ends, M mutes, Space skips. See
 [Voice Mode](../voice-mode.md).
 
-## Steering — the message box stays open while she works (1 December 2026)
+## Steering — the message box stays open while she works (v1.100.0)
 
 `chat_steering.js` (`window.TlamatiniSteering`) opens the composer when a request starts
 (`openComposer()` in the request branches of `agent_page_chat.js` and in

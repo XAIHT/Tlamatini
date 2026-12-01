@@ -8,9 +8,23 @@
 -->
 # Tlamatini — Change Pivot / Rollback Log
 
-> Latest released version: **[v1.99.0](docs/changes/2026-11-30-v1.99.0.md)**.
+> Latest released version: **[v1.100.0](docs/changes/2026-12-01-v1.100.0.md)**.
 
-## v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
+## v1.100.0 — Steering and Voice Mode answers sentence by sentence
+
+While a chat request runs, the message box stays open: Enter queues a steer in
+`agent/steering.py`, and the Multi-Turn executor reads it at its next step (see
+[Steering](docs/steering.md)). In Voice Mode with Multi-Turn off, a spoken turn takes the
+conversation lane (`agent/voice_brain.py`): the answer streams through
+`agent/voice_speakable.py` (sentence chunker and speakable sanitizer) to the resident
+Mouth (`agents/talker/voice_mouth_worker.py`), which speaks each sentence with Kokoro on
+the graphics card, else Supertonic on the processor; otherwise the page uses the browser
+voice. Speech frames reach the page over `/ws/voice-mode/` and play through Web Audio.
+Installed builds speak with the browser voice until the voice files are packaged. With
+Multi-Turn on, a spoken turn still runs the full chain. See [Voice Mode](docs/voice-mode.md)
+and the [v1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md).
+
+## Carried from v1.99.0 — Voice Mode, hosted onboarding and canonical tool names
 
 **Talk** (between Mic and Send, or Ctrl+Alt+V) runs a hands-free conversation over
 `/ws/voice-mode/`: the browser streams 16 kHz frames only on the user's turn, the
@@ -65,6 +79,19 @@ removed with it. It now begins clean with only the change that survived a real,
 evidence-backed diagnosis.)
 
 ---
+
+## 2026-12-01 — Released v1.100.0 documentation
+
+Verbatim requests: "Bump docs now", then, while it ran: "better bump both versions to
+1.100.0" and "update all the … documentation everywhere". Earlier that afternoon the same
+changes had been tagged **v1.99.1** in both editions with one tag text; Angela then chose
+**1.100.0** as their release number. This pass adds the
+[v1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md), moves every current-version
+header, `package.json`, the self-knowledge marker, README, Book, VERSIONING and the PDF, PPTX
+and atlas inputs to 1.100.0, and documents steering and Voice Mode's sentence-by-sentence
+answers. To roll back, return the headers and `package.json` to 1.99.0 and delete the new
+record. Historical records, dated evidence, dependency pins, Git history and the existing
+v1.99.1 tag keep their identities.
 
 ## 2026-11-30 — Released v1.99.0 documentation (Tlachihuani v1.2.0)
 

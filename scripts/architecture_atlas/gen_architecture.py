@@ -2264,58 +2264,34 @@ def sheet_torrenter():
 
 
 def sheet_current_release():
-    sh = new_sheet("Canvas, speech and execution",
+    sh = new_sheet('Steering and spoken answers',
                    f"Latest released version {TAG}", "presentation")
     cards = [
-    [
-        "Explain selection",
-        "Lpresentation",
-        [
-            "The button captures fresh unsaved selection ranges. No chat checkbox combination disables this explanation request.",
-            "A small selection excludes the rest of a large document. The request preserves the chat draft and editor selection."
-        ]
-    ],
-    [
-        "Executer output capture",
-        "Lplatform",
-        [
-            "The blocking script captures stdout/stderr in unique regular files and waits for the direct script process.",
-            "Detached START children may keep running. Direct commands still block. The returned snapshot is fixed; retained files accept late writes."
-        ]
-    ],
-    [
-        "Voice while minimized",
-        "Ltransport",
-        [
-            "Browser speech continues when the page is covered or minimized; Windows receives remaining text if the browser fails.",
-            "Stop and mute cancel the account queue. Closing a page hands off pending chat speech, not interactive narration."
-        ]
-    ],
-    [
-        "Download state and delivery",
-        "Lintegration",
-        [
-            "Jobs expose sorting, current progress and verified destination paths. A reconnect follows the existing job.",
-            "Pausing/stopping the download ends its completion wait. Timeouts end only the wait; credentials and transient failures can recover."
-        ]
-    ],
-    [
-        "Directories and account setup",
-        "Lintelligence",
-        [
-            "A pure available-directory question returns the current allowed roots without scanning disk or calling a classifier.",
-            "The known card opens createuserconsole in this instance; DONE verifies the newly persisted administrative account."
-        ]
-    ],
-    [
-        "Recorded verification",
-        "Lquality",
-        [
-            "November 12: 58 canvas tests and 256 checkbox combinations per edition; 65 Executer-related tests per edition.",
-            "Same Rust executable: capture returned in about 5 seconds while the cube ran. The separate final-response stall remains unresolved."
-        ]
+        ['Steering while she works', 'Lpresentation', [
+            "The message box stays open during a chat request; Enter queues the text in the account's steering box.",
+            'Waiting messages show as chips; Cancel gives them back, and phone requests keep steering off.',
+        ]],
+        ['Multi-Turn reads every steer', 'Lintelligence', [
+            'The executor reads queued steers at each step and once more before the final answer, so none is lost.',
+            'Without Multi-Turn a steer runs as the next request; a bare stop message works like Cancel.',
+        ]],
+        ['Conversation lane', 'Ltransport', [
+            "With Multi-Turn off, a spoken turn streams the model's answer with the last 8 history messages.",
+            'A speakable filter cuts it into sentences and removes code, tables, links and markup before speech.',
+        ]],
+        ['Her own voice', 'Lplatform', [
+            'The resident Mouth speaks each sentence with Kokoro on the graphics card, else Supertonic on the processor.',
+            'Female voices only (Bella, Dora); 24 kHz frames reach the page over the Voice Mode socket and play through Web Audio.',
+        ]],
+        ['Browser voice fallback', 'Lintegration', [
+            'A sentence with no sound within 10 s, or a lost Mouth, is read by the browser voice instead.',
+            'Installed builds use the browser voice until the voice files are packaged; a source checkout uses the Phase 0 voices.',
+        ]],
+        ['Recorded verification', 'Lquality', [
+            'December 1: the visible steering suite passed 22/22 checks and the Voice Mode suite 36/36, per edition.',
+            'Her voice began about 3.6 s after a question ended; Kokoro on CUDA answered in 3.4-4.7 s once warm.',
+        ]],
     ]
-]
     for i, (title, color, lines) in enumerate(cards):
         box(sh.body, 12 if i % 2 == 0 else 215, TOP - 82 * (i // 2),
             193, color, title, lines, h=72, size=14, tsize=14)
