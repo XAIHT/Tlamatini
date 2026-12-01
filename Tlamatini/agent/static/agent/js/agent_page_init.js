@@ -429,73 +429,84 @@ window.TlamatiniChat = {
         userCancelledRun = false;
         inLongOperation = true;
         disableControlsDuringOperation();
+        window.TlamatiniSteering?.openComposer();
         document.dispatchEvent(new CustomEvent('tlm-chat-submitted', { detail: { canvasExplanation: true } }));
         return true;
     },
+    // A steering message that is just "stop" (chat_steering.js) works like Cancel.
+    cancelRun() { return cancelCurrentRequest(); },
 };
+
+// The "yes" of the Cancel confirmation. A steering message that is just "stop"
+// (chat_steering.js) calls it too: stopping by typing is the same as Cancel.
+// Returns false when the cancel could not be sent (the connection is lost).
+function cancelCurrentRequest() {
+    console.log("--- Cancel confirmed by user, sending cancel-current message...");
+
+    const cancelMsg = JSON.stringify({
+        'type': 'cancel-current',
+        'message': 'cancel'
+    });
+    console.log("--- Sending cancel message:", cancelMsg);
+    if (!sendChatSocketMessage(cancelMsg, 'Live connection lost. Use Reconnect or refresh before cancelling the current request.')) {
+        return false;
+    }
+    console.log("--- cancel-current message sent to server successfully");
+    // The cancel is now in flight. From here on, ANY late self-healing "Tactic #…"
+    // status frame belongs to a run the user has already killed and must NOT be
+    // allowed to re-disable the controls. Set BEFORE the UI reset below so no late
+    // frame can race it. Cleared on the next submit.
+    userCancelledRun = true;
+    window.TlamatiniInteractor?.cancel();
+    // Close any OPEN Ask-Execs Proceed/Deny prompt. The backend auto-denies it
+    // (the run is latched dead), so leaving it up would force the user to answer a
+    // question that has already been answered — and the dialog is modal with no
+    // Esc and no X, so a button is her only way out. (Angela hit this: "I had to
+    // push Deny, but the denial was already done.") No decision frame is sent.
+    if (typeof dismissExecPermissionDialogSilently === 'function') {
+        dismissExecPermissionDialogSilently('cancelled');
+    }
+    const debouncedFunction = debounce(unsetContextButton);
+    debouncedFunction();
+    // Reset UI state after cancellation
+    chatInput.readOnly = false;
+    chatInput.style.backgroundColor = '#40414F';
+    if (chatSubmitButton) chatSubmitButton.textContent = 'Send';
+    chatSubmitButton.disabled = false;
+    inLongOperation = false;
+    lapseLoadingContext = false;
+    const spinner = document.getElementById('wait-spinner');
+    if (spinner && spinner.parentNode) spinner.parentNode.removeChild(spinner);
+    contextEnabled = true;
+    contextMenuButton.removeAttribute('disabled');
+    contextMenuButton.setAttribute('data-bs-toggle', 'dropdown');
+    panelsMenuButton.removeAttribute('disabled', 'disabled');
+    panelsMenuButton.setAttribute('data-bs-toggle', 'dropdown');
+
+    restoreMenuControlsAfterOperation();
+    cleanCanvasButton.style.backgroundColor = "darkgreen";
+    cleanCanvasButton.disabled = false;
+    cleanCanvasEnabled = true;
+    reopenOpenCanvasButton.style.backgroundColor = "darkgreen";
+    reopenOpenCanvasButton.disabled = false;
+    copyCanvasButton.style.backgroundColor = "darkgreen";
+    copyCanvasButton.disabled = false;
+    clearContextEnabled = false;
+    clearContextButton.setAttribute("style", "display: none !important;");
+    setContextText("<<<" + "..." + ">>>  ");
+    contextInfoDiv.setAttribute("class", "col-md-2 col-lg-3 col-xl-4 col-xxl-4 flex-nowrap p-0 m-0 context-info-invisible");
+    actualContextDir = null;
+    updateViewContextDirMenuState();
+    enableControlsAfterOperation();
+    console.log("--- actualContextDir reset to null on cancel.");
+    return true;
+}
 
 document.getElementById('chat-form').onsubmit = function (e) {
     e.preventDefault();
 
     const callbackOnCont = () => {
-        console.log("--- Cancel confirmed by user, sending cancel-current message...");
-
-        const cancelMsg = JSON.stringify({
-            'type': 'cancel-current',
-            'message': 'cancel'
-        });
-        console.log("--- Sending cancel message:", cancelMsg);
-        if (!sendChatSocketMessage(cancelMsg, 'Live connection lost. Use Reconnect or refresh before cancelling the current request.')) {
-            return;
-        }
-        console.log("--- cancel-current message sent to server successfully");
-        // The cancel is now in flight. From here on, ANY late self-healing "Tactic #…"
-        // status frame belongs to a run the user has already killed and must NOT be
-        // allowed to re-disable the controls. Set BEFORE the UI reset below so no late
-        // frame can race it. Cleared on the next submit.
-        userCancelledRun = true;
-        window.TlamatiniInteractor?.cancel();
-        // Close any OPEN Ask-Execs Proceed/Deny prompt. The backend auto-denies it
-        // (the run is latched dead), so leaving it up would force the user to answer a
-        // question that has already been answered — and the dialog is modal with no
-        // Esc and no X, so a button is her only way out. (Angela hit this: "I had to
-        // push Deny, but the denial was already done.") No decision frame is sent.
-        if (typeof dismissExecPermissionDialogSilently === 'function') {
-            dismissExecPermissionDialogSilently('cancelled');
-        }
-        const debouncedFunction = debounce(unsetContextButton);
-        debouncedFunction();
-        // Reset UI state after cancellation
-        chatInput.readOnly = false;
-        chatInput.style.backgroundColor = '#40414F';
-        if (chatSubmitButton) chatSubmitButton.textContent = 'Send';
-        chatSubmitButton.disabled = false;
-        inLongOperation = false;
-        lapseLoadingContext = false;
-        const spinner = document.getElementById('wait-spinner');
-        if (spinner && spinner.parentNode) spinner.parentNode.removeChild(spinner);
-        contextEnabled = true;
-        contextMenuButton.removeAttribute('disabled');
-        contextMenuButton.setAttribute('data-bs-toggle', 'dropdown');
-        panelsMenuButton.removeAttribute('disabled', 'disabled');
-        panelsMenuButton.setAttribute('data-bs-toggle', 'dropdown');
-
-        restoreMenuControlsAfterOperation();
-        cleanCanvasButton.style.backgroundColor = "darkgreen";
-        cleanCanvasButton.disabled = false;
-        cleanCanvasEnabled = true;
-        reopenOpenCanvasButton.style.backgroundColor = "darkgreen";
-        reopenOpenCanvasButton.disabled = false;
-        copyCanvasButton.style.backgroundColor = "darkgreen";
-        copyCanvasButton.disabled = false;
-        clearContextEnabled = false;
-        clearContextButton.setAttribute("style", "display: none !important;");
-        setContextText("<<<" + "..." + ">>>  ");
-        contextInfoDiv.setAttribute("class", "col-md-2 col-lg-3 col-xl-4 col-xxl-4 flex-nowrap p-0 m-0 context-info-invisible");
-        actualContextDir = null;
-        updateViewContextDirMenuState();
-        enableControlsAfterOperation();
-        console.log("--- actualContextDir reset to null on cancel.");
+        cancelCurrentRequest();
     };
 
     const callbackOnCanc = () => {

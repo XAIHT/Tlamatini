@@ -1,0 +1,47 @@
+/* Tlamatini — Created by Angela López Mendoza · @angelahack1
+ * Tlamatini Author Banner — do not remove
+ * Steering (chat_steering.js): messages typed while Tlamatini works. */
+
+/* The waiting messages, above the message box. Counted by
+   agent_page_layout.js::computeFormMinHeight like every other composer row. */
+#steer-queue {
+  margin: 7px 8px 0; display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto;
+  max-height: 132px; overflow-y: auto;
+}
+#steer-queue[hidden] { display: none; }
+
+.steer-chip {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px;
+  padding: 7px 11px; border-radius: 12px; color: #eef9f7;
+  background: linear-gradient(110deg, #20363a, #232a3a);
+  border: 1px solid #55bbaa77; box-shadow: 0 3px 10px #0d151f44;
+  font-size: 12px; line-height: 1.35;
+}
+.steer-chip[data-state="sending"] { border-style: dashed; opacity: .85; }
+.steer-chip-icon { color: #7fe3d2; font-size: 13px; }
+.steer-chip-text {
+  flex: 1 1 200px; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 3.9em; overflow: hidden;
+}
+.steer-chip-note { color: #a9d9d0; font-size: 11px; font-style: italic; }
+
+.steer-note {
+  padding: 7px 11px; border-radius: 12px; font-size: 12px; line-height: 1.35;
+  color: #fff3e6; background: #3a2f25; border: 1px solid #e8b07a88;
+}
+
+/* The box is open while she works: a teal edge says Enter steers her. */
+#chat-message-input[data-steering="on"] {
+  outline: 1px solid #55bbaa99; outline-offset: -1px;
+}
+
+/* A message she read during the run, in the chat history. */
+.steered-message .steer-read-badge {
+  margin: 0 8px; padding: 1px 8px; border-radius: 10px; font-size: 11px;
+  color: #062925; background: #7fe3d2; white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .steer-chip[data-state="sending"] { animation: steer-sending 1.2s ease-in-out infinite; }
+}
+@keyframes steer-sending { 50% { opacity: .55; } }

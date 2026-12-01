@@ -276,7 +276,7 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
             formChrome = px(style.marginTop) + px(style.marginBottom) + verticalEdges(style);
             form.style.minHeight = Math.ceil(formAreaPx) + 'px';
         }
-        const rowsHeight = ['tools-div', 'chat-image-chips', 'context-gauge-row', 'dictation-status', 'voice-stage']
+        const rowsHeight = ['tools-div', 'chat-image-chips', 'steer-queue', 'context-gauge-row', 'dictation-status', 'voice-stage']
             .reduce((sum, id) => sum + outerHeight(document.getElementById(id)), 0);
         const chrome = rowsHeight + formChrome + verticalEdges(getComputedStyle(toolsContainer));
         return { minimum: Math.ceil(chrome + formAreaPx), natural: Math.ceil(chrome + naturalFormAreaPx) };
@@ -356,7 +356,7 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
     // or disappears, for exactly the same reason.
     if (typeof ResizeObserver !== 'undefined') {
         const ro = new ResizeObserver(scheduleLayout);
-        ['subchat-container', 'tools-div', 'chat-image-chips', 'context-gauge-row', 'dictation-status', 'voice-stage', 'chat-form'].forEach((id) => {
+        ['subchat-container', 'tools-div', 'chat-image-chips', 'steer-queue', 'context-gauge-row', 'dictation-status', 'voice-stage', 'chat-form'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) ro.observe(el);
         });

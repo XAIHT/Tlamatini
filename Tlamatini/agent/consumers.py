@@ -976,6 +976,11 @@ class AgentConsumer(AsyncWebsocketConsumer):
         print(f"--- [AskExecs] broker registered for user {user_id}")
         return broker
 
+    # Steering (agent/steering.py, 2026-12-01): the desktop chat lets the user
+    # type while a request runs. Remote-Controller sessions turn it off, so a
+    # phone request runs exactly as it did before.
+    STEERING = True
+
     async def queue_llm_retrieval(self, message, conversation_user, *args, **options):
         # Desktop and Remote-Controller share one account-owned execution lane.
         from .remote_controller_guard import claim_chat, release_chat
@@ -988,10 +993,173 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 'username': 'Tlamatini', 'message': self._say(constants.MSG_ACCOUNT_BUSY),
             })
             return
+        # The steering box lives as long as the claim, so a message typed in
+        # the gap between two requests still finds it: it is never lost.
+        box = self._open_steer_box(conversation_user, options)
         try:
-            return await self._queue_llm_retrieval_owned(message, conversation_user, *args, **options)
+            result = await self._queue_llm_retrieval_owned(message, conversation_user, *args, **options)
+            if box is not None:
+                await self._run_steer_followups(box, conversation_user)
+            return result
         finally:
-            release_chat(conversation_user.id, self)
+            try:
+                if box is not None:
+                    await self._close_steer_box(box, conversation_user)
+            finally:
+                release_chat(conversation_user.id, self)
+
+    # ── Steering (agent/steering.py) ─────────────────────────────────────
+    # Angela (2026-11-29): type into the message box while Tlamatini works, to
+    # correct what she is doing or to tell her "stop".
+    def _open_steer_box(self, conversation_user, options):
+        """Open this request's steering box, or None (steering is off here)."""
+        if not getattr(self, 'STEERING', False) or not getattr(self, 'room_group_name', None):
+            return None
+        try:
+            from . import steering
+            box = steering.open_box(conversation_user.id, owner=self,
+                                    on_read=self._steer_read_notice(conversation_user))
+            box.set_mode(bool(options.get('multi_turn_enabled'))
+                         and options.get('canvas_explanation') is None)
+            return box
+        except Exception as exc:  # noqa: BLE001 - steering must never cost the request
+            print(f"--- [STEER] box not opened ({exc}); messages typed now take the ordinary path")
+            return None
+
+    def _steer_read_notice(self, conversation_user):
+        """The box's on_read: it runs on the executor's worker thread."""
+        loop = asyncio.get_running_loop()
+
+        def on_read(steers, step):
+            asyncio.run_coroutine_threadsafe(self._steers_read(conversation_user, steers, step), loop)
+        return on_read
+
+    async def _send_steer_update(self, detail):
+        try:
+            await self.channel_layer.group_send(   # type: ignore
+                self.room_group_name, {'type': 'steer_update', 'detail': detail})
+        except Exception as exc:  # noqa: BLE001
+            print(f"--- [STEER] update not delivered ({exc})")
+
+    async def _steers_read(self, user, steers, step):
+        """She read these at step N. They join the conversation now, where she
+        read them, so the history the next request reads is truthful."""
+        for steer in steers:
+            message_id = None
+            try:
+                message_id = await self.save_message(user, steer.text, conversation_user=user)
+            except Exception as exc:  # noqa: BLE001
+                print(f"--- [STEER] message not saved to the history ({exc})")
+            await self._send_steer_update({
+                'state': 'read', 'steer_id': steer.steer_id, 'text': steer.text,
+                'step': step, 'message_id': message_id, 'username': user.username,
+            })
+
+    async def _run_steer_followups(self, box, user):
+        """Messages no step read go next, as ONE request per round."""
+        from . import steering
+        while not box.cancelled:
+            steers = box.take_unread()
+            if not steers:
+                if box.close_if_empty():
+                    return
+                continue
+            text, flags = steering.merge_for_next_request(steers)
+            print(f"--- [STEER] {len(steers)} message(s) were not read during the request - "
+                  "they go next, as one request")
+            message_id = await self.save_message(user, text, conversation_user=user)
+            await self._send_steer_update({'state': 'next', 'steer_ids': [s.steer_id for s in steers]})
+            await self.channel_layer.group_send(   # type: ignore
+                self.room_group_name,
+                {'type': 'agent_message', 'message': text, 'username': user.username,
+                 'message_id': message_id})
+            await self.channel_layer.group_send(   # type: ignore
+                self.room_group_name,
+                {'type': 'agent_message', 'message': self._say(constants.MSG_PROCESSING_REQUEST),
+                 'username': 'Tlamatini'})
+            box.set_mode(bool(flags.get('multi_turn_enabled')))
+            await self._queue_llm_retrieval_owned(text, user, **flags)
+
+    async def _close_steer_box(self, box, user):
+        """Close the box. Anything still in it (only after an error) goes back
+        to the message box instead of being lost."""
+        from . import steering
+        leftovers = steering.close_box(user.id, box)
+        if leftovers:
+            print(f"--- [STEER] {len(leftovers)} message(s) not sent - back to the message box")
+            await self._send_steer_update({
+                'state': 'returned',
+                'steers': [{'steer_id': s.steer_id, 'text': s.text} for s in leftovers],
+            })
+
+    async def _drop_steers(self, user_id):
+        """Cancel stops everything: what she typed for this run is not sent, and
+        the page puts the words back in her message box."""
+        try:
+            from . import steering
+            dropped = steering.cancel(user_id)
+        except Exception as exc:  # noqa: BLE001
+            print(f"--- [STEER] queued messages not dropped ({exc})")
+            return
+        if dropped:
+            print(f"--- [CANCEL] {len(dropped)} message(s) typed during the run were not sent - "
+                  "back to the message box")
+            await self._send_steer_update({
+                'state': 'dropped',
+                'steers': [{'steer_id': s.steer_id, 'text': s.text} for s in dropped],
+            })
+
+    @staticmethod
+    def _prompt_flags(payload):
+        """The toolbar settings a prompt frame carries, gated like receive() does."""
+        multi_turn = bool(payload.get('multi_turn_enabled', False))
+        return {
+            'multi_turn_enabled': multi_turn,
+            'exec_report_enabled': bool(payload.get('exec_report_enabled', False)) and multi_turn,
+            'acpx_enabled': bool(payload.get('acpx_enabled', False)),
+            'ask_execs_enabled': bool(payload.get('ask_execs_enabled', False)) and multi_turn,
+            'step_by_step_enabled': bool(payload.get('step_by_step_enabled', False)),
+            'interactor_client_id': str(payload.get('interactor_client_id', '') or '')[:200],
+        }
+
+    async def _route_steer(self, user, message, payload):
+        """Queue a prompt for the request this account is running.
+
+        Returns 'queued' (queued, or refused and handed back), 'cancel' (the
+        whole message is "stop": the caller treats it as Cancel), or None
+        (nothing is running: it is an ordinary prompt)."""
+        from . import steering
+        box = steering.get_box(getattr(user, 'id', None))
+        if box is None or not str(message or '').strip():
+            return None
+        if steering.is_stop_request(message):
+            print(f"--- [STEER] {str(message).strip()[:20]!r} while a request runs - it works like Cancel")
+            return 'cancel'
+        steer = box.submit(message, payload.get('steer_id') or '', self._prompt_flags(payload))
+        if steer is None:
+            if box.closed:
+                return None     # the request has just ended: an ordinary prompt
+            # The queue is full: give the words back instead of losing them.
+            await self.send(text_data=json.dumps({'type': 'steer-update', 'detail': {
+                'state': 'refused', 'reason': self._say(constants.MSG_STEER_QUEUE_FULL),
+                'steers': [{'steer_id': str(payload.get('steer_id') or ''), 'text': message}],
+            }}))
+            return 'queued'
+        reads_at_steps = box.reads_at_steps
+        print(f"--- [STEER] queued for user {user.id} "
+              f"({'read at the next step' if reads_at_steps else 'goes next'}): {message[:80]!r}")
+        await self._send_steer_update({
+            'state': 'queued', 'steer_id': steer.steer_id, 'text': steer.text,
+            'when': 'step' if reads_at_steps else 'next',
+        })
+        return 'queued'
+
+    async def steer_update(self, event):
+        """Group handler: tell every tab of this account what happened to a
+        message typed while a request ran."""
+        await self.send(text_data=json.dumps({
+            'type': 'steer-update', 'detail': event.get('detail') or {},
+        }))
 
     async def _queue_llm_retrieval_owned(self, message, conversation_user, multi_turn_enabled=False, exec_report_enabled=False, acpx_enabled=False, ask_execs_enabled=False, step_by_step_enabled=False, interactor_client_id="", canvas_explanation=None):
         if canvas_explanation is not None:
@@ -1563,6 +1731,13 @@ class AgentConsumer(AsyncWebsocketConsumer):
             else:
                 type = None
             user = self.scope['user']
+            if type == 'steer':
+                # A steer for a request that has already ended is an ordinary
+                # prompt (agent/steering.py). Decided here, before the
+                # prompt-only steps below (magnets, turn numbers) read `type`.
+                from . import steering
+                if steering.get_box(getattr(user, 'id', None)) is None:
+                    type = None
             if type is None and isinstance(message, str) and "magnet:?" in message.lower():
                 from .torrenter_bridge import stage_chat_magnets
                 from .agents.torrenter.contract import TorrentError
@@ -1612,6 +1787,22 @@ class AgentConsumer(AsyncWebsocketConsumer):
                     return
                 message = PROMPT
                 multi_turn_enabled = exec_report_enabled = acpx_enabled = ask_execs_enabled = step_by_step_enabled = False
+
+            # ── Steering (agent/steering.py, Angela 2026-11-29) ──
+            # A prompt typed while this account's request still runs goes to THAT
+            # request instead of starting a second, competing one: Multi-Turn
+            # reads it at its next step, otherwise it goes next. A message that
+            # is just "stop" works like Cancel.
+            if type in (None, 'steer') and canvas_explanation is None:
+                steer_outcome = await self._route_steer(user, message, text_data_json)
+                if steer_outcome == 'queued':
+                    return
+                if steer_outcome is None and text_data_json.get('steer_id'):
+                    # The request ended as she pressed Enter: the page shows the
+                    # message as waiting, and it is an ordinary prompt now.
+                    await self.send(text_data=json.dumps({'type': 'steer-update', 'detail': {
+                        'state': 'next', 'steer_ids': [str(text_data_json.get('steer_id'))]}}))
+                type = 'cancel-current' if steer_outcome == 'cancel' else None
 
             if type == 'exec-permission-response':
                 # The browser answered an Ask-Execs Proceed/Deny prompt. Route
@@ -1863,6 +2054,9 @@ class AgentConsumer(AsyncWebsocketConsumer):
                     )
                     request_cancel_generation(_cancel_key)
                     print(f"--- [CANCEL] Run latched cancelled for {_cancel_key} ---")
+                    # Steering: what she typed for this run is not sent - Cancel
+                    # stops everything; the page puts her words back in the box.
+                    await self._drop_steers(_cancel_key)
 
                     # Revoke the self-healing status emitter IMMEDIATELY. Even a single
                     # late "🔁 Tactic #…" frame from the dying executor puts the browser
@@ -2052,6 +2246,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
                         else (user.id if user and user.is_authenticated else 'anonymous')
                     )
                     request_cancel_generation(_cancel_key)
+                    await self._drop_steers(_cancel_key)
                     if getattr(self, '_status_emit', None):
                         from .self_healing import unregister_status_broadcaster
                         unregister_status_broadcaster(_cancel_key, self._status_emit)

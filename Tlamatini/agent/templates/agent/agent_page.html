@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="{% static 'agent/css/context_gauge.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/chat_dictation.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/voice_mode.css' %}?v={{ STATIC_VERSION }}">
+  <link rel="stylesheet" href="{% static 'agent/css/chat_steering.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/model_capacity.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/model_brain_tuning.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/usage_dashboard.css' %}?v={{ STATIC_VERSION }}">
@@ -299,6 +300,9 @@
                page that never measures is byte-for-byte what it was. -->
           <div id="context-gauge-row" aria-live="off"></div>
           <div id="chat-image-chips" aria-live="polite"></div>
+          <!-- Steering (chat_steering.js): messages typed while Tlamatini works,
+               waiting for her next step. Hidden while there are none. -->
+          <div id="steer-queue" aria-live="polite" aria-label="Messages waiting for Tlamatini" hidden></div>
           <div id="dictation-status" data-state="preparing">
             <span id="dictation-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
             <span class="dictation-copy">
@@ -975,6 +979,7 @@
 <script src="{% static 'agent/js/mic_settings.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'agent/js/chat_dictation.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'agent/js/voice_mode.js' %}?v={{ STATIC_VERSION }}"></script>
+<script src="{% static 'agent/js/chat_steering.js' %}?v={{ STATIC_VERSION }}"></script>
 <!-- TLM_AVATAR_PHASE1_END -->
 {% include 'agent/usage_dialog.html' %}
 <script src="{% static 'agent/js/usage_dashboard.js' %}?v={{ STATIC_VERSION }}"></script>

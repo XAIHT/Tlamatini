@@ -74,6 +74,8 @@ MSG_AGENT_FALLBACK = "I ran into a problem, {name}, so I switched to my Basic Pr
 MSG_OVERSIZED_DOCS_WARNING = "I'm ready, {name}! But some of your documents are too large, so I might not be able to load them completely."
 MSG_PROCESSING_REQUEST = "I'm working on your request, {name}. Please wait a moment."
 MSG_ACCOUNT_BUSY = "I'm still answering another request for you, {name}. Please wait for it to finish, or cancel it first."
+# Steering (agent/steering.py): too many messages are already waiting for this run.
+MSG_STEER_QUEUE_FULL = "I already have many messages from you waiting, {name}. I put this one back in your message box: send it again once I've read the others."
 MSG_LLM_CANCELLED = "Okay, {name}, you cancelled it, so I stopped generating. I won't send that answer, and I've erased the context."
 MSG_LLM_CONNECTION_DESTROYED = "✓ I've closed my connection to Ollama, so Ollama is free now."
 MSG_LLM_REBUILDING = "⏳ I'm rebuilding myself with a fresh connection..."

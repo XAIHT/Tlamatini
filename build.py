@@ -549,6 +549,7 @@ _FROZEN_REQUIRED_AGENT_MODULES = (
     "agent.voice_mode_consumer",   # Voice Mode: the hands-free conversation socket
     "agent.voice_mode_runtime",    # Voice Mode: launches the resident Ear worker
     "agent.voice_mode_settings",   # Voice Mode: frames, settings and word rules
+    "agent.steering",              # Steering: messages typed while a request runs
     "agent.agents.model_settings",  # compiled registry, independent of data paths
     "agent.services.flow_knowledge",  # new/existing pool helper refresh
     "agent.management.commands.check_agent_runtimes",  # executed release gate
@@ -1619,6 +1620,8 @@ def main():
         '--hidden-import=agent.win_shim',
         '--hidden-import=agent.self_update',
         '--hidden-import=agent.sqlite_copy',
+        # Steering is imported lazily and fail-open, so name it (agent/steering.py).
+        '--hidden-import=agent.steering',
         '--hidden-import=daphne.server', '--hidden-import=channels',
         '--hidden-import=whitenoise.middleware', '--hidden-import=whitenoise.storage',
         '--hidden-import=django_bootstrap5',

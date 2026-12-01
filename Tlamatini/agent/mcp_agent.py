@@ -1715,6 +1715,32 @@ class MultiTurnToolAgentExecutor:
             self._degraded_answer_from_results(messages, None, reason="user_cancelled")
         )
 
+    def _read_steers(self, messages, step: int, *, final: bool = False) -> bool:
+        """Hand the model what the user typed while she worked (agent/steering.py).
+
+        Called at the start of every step, and once more when she is about to
+        give her final answer, so a message that arrives during that last step
+        gets one more step instead of being lost. True when something was read.
+        Never raises: steering must never cost the run.
+        """
+        try:
+            from . import steering
+            box = steering.get_box(getattr(self, "_run_user_id", None))
+            if box is None:
+                return False
+            steers = box.take_for_step(step)
+            if not steers:
+                return False
+            messages.append(HumanMessage(content=steering.text_for_model(steers, final=final)))
+        except Exception as exc:  # noqa: BLE001 - steering must never cost the run
+            print(f"--- [STEER] could not read the user's message(s) at step {step}: {exc}")
+            return False
+        print(
+            f"--- [STEER] read {len(steers)} message(s) the user typed while I worked "
+            f"(step {step}{', before my final answer' if final else ''})"
+        )
+        return True
+
     def _degraded_answer_from_results(self, messages, step=None, *, reason: str = "") -> str:
         """Build a TRUTHFUL final answer from the tool results already collected,
         used when a model step could not be reached (the user cancelled, or every
@@ -2204,6 +2230,9 @@ class MultiTurnToolAgentExecutor:
             # Exec report + Create-Flow log survive. (Angela, 2026-07-14)
             if self._run_cancelled():
                 return self._cancelled_result(messages)
+            # ── Steering: what the user typed while I worked (2026-12-01) ──
+            # Read at the start of every step, so the model adjusts right away.
+            self._read_steers(messages, iteration + 1)
             try:
                 response = self._model_step(
                     self.bound_llm, messages, label=f"working on step {iteration + 1}"
@@ -2403,6 +2432,10 @@ class MultiTurnToolAgentExecutor:
                 # _build_result_dict, so EVERY terminal exit path preserves it —
                 # not just this clean-finish return (the repetition-breaker,
                 # iteration-limit and degraded paths dropped it). (2026-07-11 audit #3)
+                # ── Steering: a message that arrived while I wrote this answer gets
+                # one more step, so it is never lost (2026-12-01).
+                if self._read_steers(messages, iteration + 1, final=True):
+                    continue
                 return self._build_result_dict(str(answer))
 
             # --- Repetition detection ---

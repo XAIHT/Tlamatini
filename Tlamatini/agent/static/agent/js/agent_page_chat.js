@@ -233,6 +233,8 @@ function appendChatMessage(username, message, addedContent = null, timestampStr 
     } else if (isBusyMessageRequest(message)) {
         setTitleBusy(true);
         disableControlsDuringOperation();
+        // Steering: a REQUEST keeps the message box open (chat_steering.js).
+        window.TlamatiniSteering?.openComposer();
     } else if (isBusyMessageContext(message)) {
         setTitleBusy(true);
         disableControlsDuringOperation();
@@ -291,6 +293,7 @@ function appendChatMessage(username, message, addedContent = null, timestampStr 
         // guarded), so re-asserting is safe.
         setTitleBusy(true);
         disableControlsDuringOperation();
+        window.TlamatiniSteering?.openComposer();
         console.log("--- Self-healing status line - keeping controls disabled; the run is still in progress.");
     } else {
         enableControlsAfterOperation();
@@ -433,6 +436,23 @@ function appendChatMessage(username, message, addedContent = null, timestampStr 
         });
     });
 }
+
+// A message typed while Tlamatini worked, read at one of her steps
+// (chat_steering.js). It is drawn like any saved prompt, but it must NOT drive
+// the busy state: the run is still going, and the catch-all branch of
+// appendChatMessage would flip Cancel back to Send. History replay uses the
+// same render-only path. Returns the new card.
+window.TlamatiniSteeredCard = function (username, text, messageId) {
+    const wasBuilding = buildingInitial;
+    buildingInitial = true;
+    try {
+        appendChatMessage(username, text, null, null, null, false, messageId);
+    } finally {
+        buildingInitial = wasBuilding;
+    }
+    chatLog.scrollTop = chatLog.scrollHeight;
+    return chatLog.lastElementChild;
+};
 
 // ============================================================
 // Drop a message - from the chat AND from the history the LLM reads
@@ -2525,6 +2545,11 @@ chatSocket.onmessage = function (e) {
         handleMessageDropped(data);
         return;
     }
+    // Steering: what happened to a message typed while she worked.
+    if (data.type === 'steer-update') {
+        window.TlamatiniSteering?.onUpdate(data.detail || {});
+        return;
+    }
     if (data.type === 'context-gauge') {
         try {
             document.dispatchEvent(new CustomEvent('tlm:context-gauge', {
@@ -2782,6 +2807,12 @@ const handleHistoryKeydown = (e) => {
     const isDown = key === 'ArrowDown' || code === 40;
     if (key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
+        // Steering (chat_steering.js): while she works, Enter sends what you
+        // typed to the running request. The Cancel button is unchanged.
+        if (window.TlamatiniSteering?.canSteer()) {
+            window.TlamatiniSteering.sendFromInput();
+            return;
+        }
         document.getElementById('chat-form').dispatchEvent(new Event('submit'));
         return;
     }

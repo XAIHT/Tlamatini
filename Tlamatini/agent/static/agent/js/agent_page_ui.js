@@ -425,6 +425,8 @@ function restoreMenuControlsAfterOperation() {
  */
 function enableControlsAfterOperation() {
     setTitleBusy(false);
+    // Steering (chat_steering.js): the request is over, Enter sends again.
+    window.TlamatiniSteering?.closeComposer();
     contextEnabled = true;
     contextButton.style.backgroundColor = "darkgreen";
     contextButton.disabled = false;

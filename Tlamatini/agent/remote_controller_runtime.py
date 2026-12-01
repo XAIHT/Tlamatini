@@ -186,6 +186,10 @@ def _consumer_type():
     from .consumers import AgentConsumer
 
     class RemoteConsumer(AgentConsumer):
+        # Steering (agent/steering.py) belongs to the desktop chat. A phone
+        # request keeps its single question and its single answer.
+        STEERING = False
+
         async def send(self, text_data=None, bytes_data=None, close=False):
             # Catalog setup normally writes directly to the browser; it is not
             # an RC reply. Actual reply/permission frames travel through the
