@@ -21,6 +21,21 @@ stays quiet while Voice Mode speaks for itself. Answers use the shared browser v
 code and tables are not read. Keys: Esc ends, M mutes, Space skips. See
 [Voice Mode](../voice-mode.md).
 
+## Steering — the message box stays open while she works (1 December 2026)
+
+`chat_steering.js` (`window.TlamatiniSteering`) opens the composer when a request starts
+(`openComposer()` in the request branches of `agent_page_chat.js` and in
+`TlamatiniChat.explainCanvas`; never for context loading) and closes it in
+`enableControlsAfterOperation()`. Enter goes to `sendFromInput()` only when `canSteer()`
+holds: the socket is open, a long operation runs, no context is loading, the run was not
+cancelled, and the button says Cancel. A bare stop word calls `TlamatiniChat.cancelRun()`,
+which runs `cancelCurrentRequest()` (the Cancel body, moved out of `onsubmit`) without the
+dialog. `onmessage` handles `steer-update` frames on their own and returns. The card of a
+read message is drawn by `TlamatiniSteeredCard` with `buildingInitial = true` (render-only),
+so the catch-all branch cannot turn Cancel into Send. `#steer-queue` holds the chips and
+counts in `computeFormMinHeight()` and the composer's ResizeObserver; `chat_steering.css`
+loads before `dialog_theme.css`. See [Steering](../steering.md).
+
 ## Canvas document ownership
 
 `agent_page_canvas_tabs.js` and `canvas_tabs.css` add a tab strip inside the

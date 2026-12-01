@@ -27,6 +27,16 @@ name to the bound tool before Ask Execs, the live-tutorial block, dedup and quot
 judge it. See [Voice Mode](docs/voice-mode.md) and the
 [v1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md).
 
+## Steering — type while she works (1 December 2026, on `main` after v1.99.0)
+
+While a chat request runs, the message box stays open. Enter queues a message in the
+account's `agent/steering.py` box: with Multi-Turn, `_read_steers()` hands it to the model at
+the next step (and once more before the final answer); without Multi-Turn it runs as the next
+request. A bare "stop" works like Cancel, and Cancel gives waiting words back. Phone requests
+keep steering off (`RemoteConsumer.STEERING = False`). Keep the read card render-only, so
+Cancel never turns into Send early, and run `collectstatic` after chat-script edits. See
+[Steering](docs/steering.md) and the [change record](docs/changes/2026-12-01-steering.md).
+
 ## Phone conversations · 23 November documentation review
 
 **xaiht.org → Tlamatini-RC** sends prompts to an explicitly approved, ready local

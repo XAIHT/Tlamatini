@@ -23,6 +23,20 @@ name to the bound tool before Ask Execs, the live-tutorial block, dedup and quot
 judge it. See [Voice Mode](../voice-mode.md) and the
 [v1.99.0 release record](../changes/2026-11-30-v1.99.0.md).
 
+## Steering — messages typed while she works (1 December 2026, on `main` after v1.99.0)
+
+While a chat request runs, the page keeps the message box open and sends what the user types
+as `steer` frames; `AgentConsumer` queues them in the account's `steering.SteerBox`.
+`MultiTurnToolAgentExecutor._read_steers()` takes the queue at the start of every step and
+once more before returning the final answer (a late message gets one more step), and appends
+one `HumanMessage` built by `steering.text_for_model()`. The read is saved to the history and
+reported to the page (`steer-update`, state `read`). Without Multi-Turn, and during Explain
+selection, there are no steps: `_run_steer_followups()` sends the waiting messages as one next
+request with the toolbar flags of the last one. A message that is only a stop word becomes
+`cancel-current`, and Cancel gives waiting messages back. Phone requests
+(`RemoteConsumer.STEERING = False`) never open a box. Keep the final-step read and the atomic
+`close_if_empty()`: both exist so that no message is lost. See [Steering](../steering.md).
+
 ## Phone conversations · 23 November documentation review
 
 **xaiht.org → Tlamatini-RC** sends prompts to an explicitly approved, ready local
