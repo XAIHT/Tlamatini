@@ -1021,13 +1021,15 @@ class AgentConsumer(AsyncWebsocketConsumer):
             print(f"--- [VOICE-MODE] no voice session for this answer ({exc})")
             return None
 
-    async def _voice_answer(self, message, conversation_user, chat_history, run_epoch):
+    async def _voice_answer(self, message, conversation_user, chat_history, run_epoch, speaker=None):
         """Voice Mode's conversation lane: stream the answer to the voice, return the text."""
         from . import voice_brain
+        if speaker is None:
+            speaker = self._voice_speaker(conversation_user.id)
         return await sync_to_async(voice_brain.answer, thread_sensitive=False)(
             message, user_id=conversation_user.id, name=constants.display_name(conversation_user),
             chat_history=chat_history, run_epoch=run_epoch,
-            speaker=self._voice_speaker(conversation_user.id), rag_chain=self.rag_chain)
+            speaker=speaker, rag_chain=self.rag_chain)
 
     def _open_steer_box(self, conversation_user, options):
         """Open this request's steering box, or None (steering is off here)."""
@@ -1352,6 +1354,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
             if ask_execs_enabled and broker is None:
                 broker = self._register_exec_permission_broker(broker_key, run_epoch)
 
+            voice_speaker = None
             if canvas_explanation is not None:
                 from .interactor.explanation import explain
                 llm_response = await sync_to_async(explain, thread_sensitive=False)(
@@ -1361,8 +1364,12 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 # Voice Mode's conversation lane (agent/voice_brain.py): her answer
                 # streams sentence by sentence to the live Voice Mode session; the
                 # written answer comes back here and is saved and shown as usual.
+                # If the user talks over her, the session shortens the saved answer
+                # to what was really heard (it is told the saved message below).
                 chat_history = await self.load_recent_chat_history(conversation_user, limit=8)
-                llm_response = await self._voice_answer(message, conversation_user, chat_history, run_epoch)
+                voice_speaker = self._voice_speaker(conversation_user.id)
+                llm_response = await self._voice_answer(message, conversation_user, chat_history, run_epoch,
+                                                        speaker=voice_speaker)
             else:
                 ask_rag_async = sync_to_async(ask_rag, thread_sensitive=False)
                 chat_history = await self.load_recent_chat_history(conversation_user, limit=8)
@@ -1445,6 +1452,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 exec_report_entries=exec_report_entries,
                 exec_report_denied=exec_report_denied,
                 persist_artifacts=canvas_explanation is None,
+                on_saved=getattr(voice_speaker, "saved", None),
             )
             # With no chat page open, she still tells the user the answer is ready.
             try:
@@ -1463,8 +1471,13 @@ class AgentConsumer(AsyncWebsocketConsumer):
             # AFTER process_llm_response so the main answer reaches
             # the browser without being held up by the sweep (~100ms
             # on a busy host).
+            # A spoken answer from Voice Mode's conversation lane runs no tools, so this
+            # turn left nothing to clean up. The sweep (a scan of every process) is skipped
+            # there: on a 4-core computer it kept the server from reading the microphone
+            # for over 12 s while she was still speaking (measured 2026-12-02).
+            spoken_without_tools = voice_speaker is not None and not tool_calls_log and not tier1_orphans
             try:
-                if canvas_explanation is None:
+                if canvas_explanation is None and not spoken_without_tools:
                     await self._tier2_orphan_sweep(tier1_orphans)
             except Exception as sweep_err:  # noqa: BLE001 — never block on cleanup
                 print(f"--- [Tier-2 reaper] sweep raised (non-fatal): {sweep_err}")

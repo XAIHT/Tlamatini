@@ -97,6 +97,30 @@ def voice_models_dir():
     return candidates[0] if candidates else None
 
 
+SMART_TURN_FILE = Path("smart-turn") / "smart-turn-v3.2-cpu.onnx"
+
+
+def smart_turn_model():
+    """Smart Turn's model file for the Ear, or None (the pause and the words then decide the
+    end of a turn, as in Phase 1). Like the voices, it is never downloaded here."""
+    explicit = os.environ.get("TLAMATINI_SMART_TURN", "").strip()
+    if explicit:
+        return Path(explicit) if os.path.isfile(explicit) else None
+    candidates = []
+    models = os.environ.get("TLAMATINI_VOICE_MODELS", "").strip()
+    if models:
+        candidates.append(Path(models) / SMART_TURN_FILE)
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    if local:
+        candidates.append(Path(local) / "Tlamatini" / "voice_models" / SMART_TURN_FILE)
+    if not getattr(sys, "frozen", False):
+        candidates.append(_phase0_root() / "models" / SMART_TURN_FILE)
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
 def mouth_launch():
     executable, origin = voice_python()
     if getattr(sys, "frozen", False) and not os.path.isfile(executable):
@@ -353,7 +377,12 @@ class EarRuntime(_Worker):
 
     def _launch(self):
         executable, script = worker_launch()
-        return executable, script, {}
+        env = {}
+        model = smart_turn_model()
+        if model is not None:
+            env["TLAMATINI_SMART_TURN"] = str(model)
+        log.info("[VOICE-MODE] Smart Turn model: %s.", model or "not found (the pause and the words decide)")
+        return executable, script, env
 
     def _ready(self, info):
         log.info("[VOICE-MODE] Ear worker ready (%s, %s on %s).", info.get("vad"),
@@ -392,6 +421,21 @@ class EarRuntime(_Worker):
     def pause(self, session_id):
         if self._owns(session_id):
             self._send(vms.WIRE_JSON, {"action": "pause", "session_id": session_id})
+
+    def watch(self, session_id, turn_id):
+        """Her answer to ``turn_id`` is playing in her own voice: listen for talking over her."""
+        if self._owns(session_id):
+            self._send(vms.WIRE_JSON, {"action": "watch", "session_id": session_id, "turn_id": int(turn_id)})
+
+    def barge_resume(self, session_id, token):
+        """That short sound was only "mm-hm" (or her own echo): she goes on."""
+        if self._owns(session_id):
+            self._send(vms.WIRE_JSON, {"action": "barge_resume", "session_id": session_id, "token": int(token)})
+
+    def barge_take(self, session_id, token):
+        """That short sound was a real interruption: it is the user's turn now."""
+        if self._owns(session_id):
+            self._send(vms.WIRE_JSON, {"action": "barge_take", "session_id": session_id, "token": int(token)})
 
     def audio(self, session_id, payload):
         """Non-blocking: called for every 20 ms frame on the event loop."""

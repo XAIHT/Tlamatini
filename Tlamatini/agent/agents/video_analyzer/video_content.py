@@ -229,6 +229,29 @@ def cpu_threads(config):
     return threads, f'{physical} physical cores, one left for the desktop'
 
 
+def _local_model_source(model_name):
+    """The model's folder when it is already on this computer, else its name.
+
+    faster-whisper asks Hugging Face for the newest copy on every load by name,
+    even when the model is on the disk; without internet, or with a broken IPv6
+    path, it first waits for every address to time out (170 s measured on
+    2026-12-03). The disk copy is used first. Same rule as Whisperer's
+    local_model_source; this agent runs on its own, so it keeps its own copy.
+    """
+    name = str(model_name or '').strip()
+    if not name or os.path.isdir(name):
+        return model_name
+    try:
+        import faster_whisper
+        download = getattr(faster_whisper, 'download_model', None)
+        folder = download(name, local_files_only=True) if download else None
+    except Exception:
+        folder = None
+    if folder and os.path.isfile(os.path.join(folder, 'model.bin')):
+        return folder
+    return model_name
+
+
 class Transcriber:
     """Recover device failures using the same configured transcription model."""
     def __init__(self, config, on_error=None):
@@ -256,9 +279,12 @@ class Transcriber:
 
         def run():
             if self.model is None:
-                logging.info('AUDIO: loading faster-whisper %s on %s (%s); first use may download weights',
-                             self.model_name, self.device, self.compute)
-                self.model = WhisperModel(self.model_name, device=self.device,
+                source = _local_model_source(self.model_name)
+                logging.info('AUDIO: loading faster-whisper %s on %s (%s); %s',
+                             self.model_name, self.device, self.compute,
+                             'from this computer' if source != self.model_name
+                             else 'first use may download weights')
+                self.model = WhisperModel(source, device=self.device,
                                           compute_type=self.compute, cpu_threads=self.threads)
             # First word only, so prose glued to the value by a chat request
             # ("transcribe'. I need the full ...") still selects the task.

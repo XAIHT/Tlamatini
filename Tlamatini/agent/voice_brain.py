@@ -53,8 +53,8 @@ PROMPTS = {
         "7. In this spoken conversation you have no tools. If the user asks you to act on the computer "
         "(files, commands, agents, the web), say in one short sentence that the Multi-Turn box must "
         "be on for that.\n"
-        "8. If the previous assistant message ends with [interrupted by the user], do not repeat what "
-        "was already heard unless the user asks.\n"
+        "8. If the user cut your last answer short, a note at the end says what they heard; do not "
+        "repeat it unless they ask.\n"
         "9. Reply in the language the user is speaking. {speaking}"
     ),
     "es": (
@@ -77,8 +77,8 @@ PROMPTS = {
         "7. En esta conversación hablada no tienes herramientas. Si la persona te pide actuar en la "
         "computadora (archivos, comandos, agentes, la web), di en una oración corta que para eso debe "
         "estar activada la casilla Multi-Turn.\n"
-        "8. Si el mensaje anterior de la asistente termina con [interrumpida por la persona], no "
-        "repitas lo que ya se escuchó, salvo que te lo pida.\n"
+        "8. Si la persona cortó tu última respuesta, una nota al final dice qué alcanzó a escuchar; "
+        "no lo repitas, salvo que te lo pida.\n"
         "9. Responde en el idioma en que te habla la persona. {speaking}"
     ),
 }
@@ -95,6 +95,14 @@ CONTEXT_HEADER = {
 EMPTY = {"en": "I'm sorry, {name}, I couldn't find the words for that. Could you say it again?",
          "es": "Perdón, {name}, no encontré las palabras para eso. ¿Me lo dices otra vez?"}
 STOPPED = {"en": "I stopped there, {name}.", "es": "Me detuve ahí, {name}."}
+# An answer the user cut short is saved with the interruption mark, and the chat shows it,
+# but the model never reads the mark: copied from her cut answers, it began ending new
+# answers itself, mid-sentence (measured 2026-12-02). Rule 8 and this note say it instead.
+CUT_NOTE = {"en": "\n\nThe user cut your last answer short. They heard it up to: \"{tail}\"",
+            "es": "\n\nLa persona cortó tu última respuesta. La escuchó hasta: \"{tail}\""}
+CUT_BEFORE_WORDS = {"en": "\n\nThe user cut your last answer short before hearing any of it.",
+                    "es": "\n\nLa persona cortó tu última respuesta antes de escuchar algo de ella."}
+CUT_TAIL_WORDS = 12
 
 
 def _say(template, name):
@@ -107,8 +115,9 @@ def _now(language, now=None):
     return "%s %s" % (_WEEKDAYS[language][moment.tm_wday], time.strftime("%Y-%m-%d %H:%M", moment))
 
 
-def system_prompt(name="", language=vs.EDITION_LANGUAGE, passages=(), heard=None, now=None):
-    """The lean voice prompt: who she is, the spoken-style contract, and the loaded context."""
+def system_prompt(name="", language=vs.EDITION_LANGUAGE, passages=(), heard=None, now=None, cut=None):
+    """The lean voice prompt: who she is, the spoken-style contract, the loaded context and,
+    when the user cut her last answer short, what they heard of it (``cut``)."""
     lang = vs.language_of(language)
     with_name, without = WHO[lang]
     who = with_name.format(name=name) if name else without
@@ -118,6 +127,12 @@ def system_prompt(name="", language=vs.EDITION_LANGUAGE, passages=(), heard=None
         lines = "\n".join("[%d] %s%s" % (index, ("%s: " % source) if source else "", body)
                           for index, (source, body) in enumerate(passages, 1))
         text += CONTEXT_HEADER[lang].format(passages=lines)
+    if cut is not None:
+        words = str(cut).split()
+        tail = " ".join(words[-CUT_TAIL_WORDS:])
+        if len(words) > CUT_TAIL_WORDS:
+            tail = "…" + tail
+        text += CUT_NOTE[lang].format(tail=tail) if words else CUT_BEFORE_WORDS[lang]
     return text
 
 
@@ -137,6 +152,15 @@ def _is_assistant(message):
     return kind in ("ai", "assistant")
 
 
+def _without_mark(text):
+    """Her saved answer without the interruption mark, and whether the user cut it."""
+    from .voice_mode_settings import INTERRUPTED_MARK
+    for mark in INTERRUPTED_MARK.values():
+        if text.endswith(mark):
+            return text[:-len(mark)].rstrip(), True
+    return text, False
+
+
 def build_messages(question, *, name="", language=vs.EDITION_LANGUAGE, history=(), passages=(),
                    heard=None, now=None):
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -144,13 +168,18 @@ def build_messages(question, *, name="", language=vs.EDITION_LANGUAGE, history=(
     earlier = list(history or [])
     if earlier and not _is_assistant(earlier[-1]) and _content(earlier[-1]).strip() == question:
         earlier = earlier[:-1]          # the question is already saved: never send it twice
-    messages = [SystemMessage(content=system_prompt(name, language, passages, heard, now))]
+    turns, cut = [], None
     for message in earlier[-HISTORY_MESSAGES:]:
-        content = _content(message).strip()[:HISTORY_CHARS]
-        if content:
-            messages.append(AIMessage(content=content) if _is_assistant(message) else HumanMessage(content=content))
-    messages.append(HumanMessage(content=question))
-    return messages
+        content = _content(message).strip()
+        if _is_assistant(message):
+            content, was_cut = _without_mark(content)       # the model never reads the mark
+            cut = content if was_cut else None              # her last answer decides the note
+            if content:
+                turns.append(AIMessage(content=content[:HISTORY_CHARS]))
+        elif content:
+            turns.append(HumanMessage(content=content[:HISTORY_CHARS]))
+    prompt = system_prompt(name, language, passages, heard, now, cut=cut)
+    return [SystemMessage(content=prompt), *turns, HumanMessage(content=question)]
 
 
 def passages_from(rag_chain, question, k=PASSAGES):
@@ -266,6 +295,30 @@ def _text_of(chunk):
     return str(content or "")
 
 
+HEARD_WAIT_SECONDS = 1.5    # the page says where the user cut her: never wait longer
+
+
+def _interrupted(speaker):
+    """True once the user talked over this answer (Voice Mode barge-in)."""
+    try:
+        return bool(speaker is not None and speaker.interrupted())
+    except Exception:  # noqa: BLE001 - an older speaker without the method: never interrupted
+        return False
+
+
+def _heard(speaker, written, language):
+    """The user talked over this answer: it is saved as what they really heard, then the
+    interruption mark. If the page never says where she was cut, what was written is kept."""
+    from .voice_mode_settings import INTERRUPTED_MARK
+    try:
+        heard = speaker.heard_text(HEARD_WAIT_SECONDS)
+    except Exception:  # noqa: BLE001
+        heard = None
+    if heard:
+        return heard
+    return ("%s %s" % (written, INTERRUPTED_MARK.get(language, INTERRUPTED_MARK["en"]))).strip()
+
+
 def _tell(speaker, method, *args):
     """A speaker problem never costs the written answer."""
     if speaker is None:
@@ -304,6 +357,9 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
                 if run_epoch is not None and is_run_cancelled(user_id, run_epoch):
                     stopped = True
                     break
+                if _interrupted(speaker):
+                    stopped = True         # the user talked over her: stop writing
+                    break
                 piece = _text_of(chunk)
                 if not piece:
                     continue
@@ -328,13 +384,18 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
                     first_sentence = time.monotonic() - started
                 _tell(speaker, "say", sentence)
         text = "".join(parts).strip()
-        if not text:
+        interrupted = _interrupted(speaker)
+        if interrupted:
+            stopped = True
+            text = _heard(speaker, text, language)     # saved as what was really heard
+        elif not text:
             text = _say((STOPPED if stopped else EMPTY)[language], name)
             if not stopped:
                 _tell(speaker, "say", vs.Sentence(text, vs.pronounce(text, language)))
         log.info("[VOICE-BRAIN] Answer%s: model %s, thinking %s, %d passages, first word %s, first sentence %s, "
                  "%d sentences, %d characters in %.1f s.",
-                 " (stopped)" if stopped else "", model or "given", think, len(passages),
+                 " (interrupted)" if interrupted else " (stopped)" if stopped else "", model or "given", think,
+                 len(passages),
                  "%.2f s" % first_token if first_token is not None else "-",
                  "%.2f s" % first_sentence if first_sentence is not None else "-",
                  sentences, len(text), time.monotonic() - started)

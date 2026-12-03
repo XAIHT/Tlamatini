@@ -121,11 +121,33 @@ def read_wire(stream):
 # writes down what was said and looks at its last words; "cap": the longest pause
 # before she answers anyway. A sentence that ends on "and", "the", "que", ... waits
 # for the cap, so a pause in the middle of a sentence does not cut the user off.
+# "turn" (Phase 2): after this pause Smart Turn listens to HOW the user spoke; when it
+# is sure the sentence is finished the words check runs at once instead of at "check".
+# "barge" (Phase 2): how long the user must talk over her before her voice pauses.
+# Measured 2026-12-02 on the visible test's recordings: "balanced" pauses her about
+# 230 ms after the first word in English and in Spanish (0.24 s took 330-500 ms).
 PRESETS = {
-    "snappy": {"check": 0.6, "cap": 1.6},
-    "balanced": {"check": 0.9, "cap": 2.6},
-    "patient": {"check": 1.4, "cap": 4.0},
+    "snappy": {"check": 0.6, "cap": 1.6, "turn": 0.20, "barge": 0.12},
+    "balanced": {"check": 0.9, "cap": 2.6, "turn": 0.25, "barge": 0.16},
+    "patient": {"check": 1.4, "cap": 4.0, "turn": 0.30, "barge": 0.32},
 }
+# Smart Turn v3.2 (Phase 0, RESULTS.md section 9): the best rule measured answers at
+# once only when it is at least this sure; asking it again later only made it worse.
+SMART_TURN_SURE = 0.93
+# Talking over her (design 6.8): Silero at least BARGE_PROB for the preset's "barge"
+# time, louder than what is left of her echo, pauses her voice. Speech that goes on
+# past BACKCHANNEL_MAX_S interrupts her; a shorter sound made only of "mm-hm",
+# "yeah", "ajá"... lets her go on where she paused.
+BARGE_PROB = 0.6
+BACKCHANNEL_MAX_S = 0.8
+BACKCHANNEL_MAX_WORDS = 4
+# What she said in the last seconds: words heard that are mostly hers are an echo.
+SELF_ECHO_SECONDS = 8.0
+SELF_ECHO_SHARE = 0.6
+# Her answer cut by the user is saved as what was really heard, then this mark. The chat
+# shows it; the model never reads it (voice_brain takes it off, and a note under rule 8
+# says where she was cut): copied from her history, the mark began ending her answers.
+INTERRUPTED_MARK = {"en": "[interrupted by the user]", "es": "[interrumpida por la persona]"}
 LANGUAGES = ("auto", "en", "es")
 DEFAULTS = {"preset": "balanced", "language": EDITION_LANGUAGE}
 
@@ -223,6 +245,69 @@ def phantom_reason(text, stats=()):
                and float(s.get("avg_logprob", 0) or 0) < -1.0 for s in stats):
             return "no_speech"
     return None
+
+
+_BACKCHANNEL_WORDS = {
+    "en": {"mm", "mmm", "mhm", "hm", "hmm", "uh", "huh", "uhhuh", "yeah", "yep", "yes", "right",
+           "okay", "ok", "sure", "alright"},
+    "es": {"aja", "aha", "ajam", "mhm", "mm", "mmm", "hmm", "si", "ok", "okay", "okey", "claro",
+           "andale", "orale"},
+}
+_ALL_BACKCHANNEL_WORDS = frozenset().union(*_BACKCHANNEL_WORDS.values())
+# A short sound over her answer is written down with these words in front of it: it is
+# most often one of them, and a quick "yeah" once came out as "yet" and stopped her.
+BACKCHANNEL_HINT = {"en": "Okay. Yeah. Right. Sure. Alright. Mm-hmm.", "es": "Ajá. Sí. Claro. Okey. Ándale."}
+
+
+def is_backchannel(text, language=None):
+    """A short sound of agreement made while she speaks ("mm-hm", "yeah", "ajá", "claro"):
+    she goes on. "No", "stop", "wait" or any other word is a real interruption. Every
+    language is accepted: an "mm-hm" means the same in both. "All right" counts as one word:
+    a quick "alright" is often written that way (measured 2026-12-02)."""
+    words = re.sub(r"\ball right\b", "alright", " ".join(normalize(text))).split()
+    return 0 < len(words) <= BACKCHANNEL_MAX_WORDS and all(w in _ALL_BACKCHANNEL_WORDS for w in words)
+
+
+def _pairs(words):
+    return {(a, b) for a, b in zip(words, words[1:])}
+
+
+def is_self_echo(text, said):
+    """True when what the microphone heard is mostly her own recent words (an echo the
+    canceller let through). Word PAIRS are compared, so a user who repeats a common word
+    of hers ("the", "is") is never mistaken for her. Needs three words or more."""
+    heard = normalize(text)
+    if len(heard) < 3:
+        return False
+    hers = set()
+    for piece in said or ():
+        hers |= _pairs(normalize(piece))
+    pairs = list(zip(heard, heard[1:]))
+    return bool(hers) and sum(1 for pair in pairs if pair in hers) / len(pairs) >= SELF_ECHO_SHARE
+
+
+def heard_text(texts, played, cut=None, language=None):
+    """What the user really heard of an answer they cut short: every sentence that
+    played to its end, the cut sentence up to its last whole word, then the mark.
+
+    ``texts``: {sentence_id: caption}; ``played``: ids that played to the end; ``cut``:
+    (sentence_id, share of it played, 0..1), or None when the cut fell between two."""
+    parts = [texts[i] for i in sorted(texts) if i in played and texts[i]]
+    if cut:
+        sentence_id, share = cut
+        text = str(texts.get(sentence_id) or "")
+        if text and sentence_id not in played:
+            share = max(0.0, min(1.0, float(share or 0)))
+            words, kept, end = text.split(), [], 0
+            for word in words:
+                end += len(word) + 1
+                if end - 1 > share * len(text):
+                    break           # a word she had not finished saying was not heard
+                kept.append(word)
+            if kept:
+                parts.append(" ".join(kept))
+    mark = INTERRUPTED_MARK.get(language) or INTERRUPTED_MARK[EDITION_LANGUAGE]
+    return " ".join(parts + [mark])
 
 
 _GOODBYES = {

@@ -460,7 +460,7 @@ def _render_exec_denied_banner(exec_report_denied):
     return "".join(parts)
 
 
-async def process_llm_response(llm_response, rag_chain, channel_layer, room_group_name, conversation_user=None, tool_calls_log=None, multi_turn_used=None, exec_report_enabled=False, exec_report_entries=None, exec_report_denied=None, persist_artifacts=True):
+async def process_llm_response(llm_response, rag_chain, channel_layer, room_group_name, conversation_user=None, tool_calls_log=None, multi_turn_used=None, exec_report_enabled=False, exec_report_entries=None, exec_report_denied=None, persist_artifacts=True, on_saved=None):
     """
     Process the LLM response: extract snippets/programs, save to DB, clean response, and broadcast.
     """
@@ -690,6 +690,12 @@ async def process_llm_response(llm_response, rag_chain, channel_layer, room_grou
             generated_artifacts.extend(tool_call.get("response_files") or [])
     answer_message_id = await save_message(bot_user, llm_response, conversation_user=conversation_user,
                                            response_files=generated_artifacts)
+    # Voice Mode: a spoken answer the user talks over is shortened to what was heard.
+    if on_saved is not None:
+        try:
+            on_saved(answer_message_id)
+        except Exception as saved_err:  # noqa: BLE001 - a listener must never cost the answer
+            print(f"--- [VOICE-MODE] saved-answer listener skipped: {saved_err}")
 
     if channel_layer:
         # The owned RC transport displays inert text. Give it the original

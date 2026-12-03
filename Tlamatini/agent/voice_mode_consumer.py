@@ -15,17 +15,28 @@ goes to the page in binary speech frames (``voice_mode_settings.pack_speech_fram
 Without a neural voice the page speaks each sentence with the browser voice. With the
 Multi-Turn box on, the page speaks the whole answer when it arrives, as in Phase 1.
 
+Talking over her (Phase 2, barge-in): while she speaks in her own voice the page keeps
+the microphone open (the browser's echo canceller removes her voice) and the Ear
+watches. Speech louder than her echo pauses her voice; speech that goes on, or a
+short word that is not "mm-hm", interrupts her: her voice stops, nothing more of that
+answer is spoken or written, the user's words become the next turn, and the saved
+answer is shortened to what was really heard (the page reports where she was cut).
+A short "mm-hm", her own echo or a cough lets her go on where she paused.
+
 One live session per web process. A second tab, or a second account, that starts
 Voice Mode takes it over and the first tab is closed with 4409.
 Close codes: 4401 not signed in · 4403 another site · 4409 taken over by another
 tab · 4413 frame too large · 4429 too many frames.
 """
 import asyncio
+from collections import deque
 import json
 import logging
+import threading
 import time
 import uuid
 
+from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
 from . import voice_mode_settings as vms
@@ -36,10 +47,27 @@ from .voice_mode_runtime import ear, mouth
 log = logging.getLogger(__name__)
 
 _LIVE = {"consumer": None}
-# A tab that stalled for a moment delivers its waiting frames at once; three
-# seconds of frames is a stall, a sustained excess is a flood.
-FRAME_BURST = 3 * vms.MAX_FRAMES_PER_SECOND
+# A tab may not send audio faster than real time. It may get FRAME_AHEAD_S ahead of the
+# clock (frames a tab or the network held a moment), and a server that stops reading
+# keeps the time it lost, up to FRAME_CREDIT_S, to pay for the frames it then reads at
+# once. Measured 2026-12-02: right after the chat finished an answer the server stopped
+# reading for 3.6 s on this computer and for more than 12 s on a 4-core one, while she
+# spoke and the page sent the microphone; a fixed allowance (3 s, then 10 s) closed
+# those sessions as floods. A tab that really sends too fast gets ahead and is closed.
+FRAME_AHEAD_S = 10.0
+FRAME_CREDIT_S = 60.0
 VOICE_WAIT_SECONDS = 25     # after the Ear is ready: how long the page waits for her neural voice
+
+
+class FramePace:
+    """Is a tab sending audio faster than real time? Each frame costs 1/MAX_FRAMES_PER_SECOND s."""
+
+    def __init__(self, now):
+        self.due = now
+
+    def allow(self, now):
+        self.due = max(self.due, now - FRAME_CREDIT_S) + 1.0 / vms.MAX_FRAMES_PER_SECOND
+        return self.due - now <= FRAME_AHEAD_S
 
 
 class VoiceAnswer:
@@ -50,15 +78,31 @@ class VoiceAnswer:
         self._consumer = consumer
         self.turn_id = consumer.turn_id
         self.language = consumer.heard_language
+        self.heard = None
+        self._interrupted = threading.Event()
+        self._heard = threading.Event()
 
     def start(self):
-        self._consumer.post(("answer_start", self.turn_id))
+        self._consumer.post(("answer_start", self.turn_id, self))
 
     def say(self, sentence):
         self._consumer.post(("sentence", self.turn_id, sentence.text, sentence.spoken))
 
     def done(self, stopped=False):
         self._consumer.post(("answer_done", self.turn_id, bool(stopped)))
+
+    def interrupted(self):
+        """True once the user talked over this answer: stop writing it."""
+        return self._interrupted.is_set()
+
+    def heard_text(self, timeout=1.5):
+        """What the user really heard of this cut answer, once the page said where it was cut."""
+        self._heard.wait(timeout)
+        return self.heard
+
+    def saved(self, message_id):
+        """The chat saved this answer: if the user cuts it, that message is shortened."""
+        self._consumer.post(("saved", self.turn_id, message_id))
 
 
 def speaker_for(user_id):
@@ -68,6 +112,28 @@ def speaker_for(user_id):
             or getattr(consumer, "user_id", None) != user_id):
         return None
     return VoiceAnswer(consumer)
+
+
+def barge_reason(text, stats, said):
+    """Why a short sound made over her answer must NOT interrupt her, or None (it must)."""
+    reason = vms.phantom_reason(text, stats)
+    if reason:
+        return reason              # nothing was said: a cough, a click, one of Whisper's phantoms
+    if vms.is_backchannel(text):
+        return "backchannel"       # "mm-hm", "yeah", "ajá": she goes on
+    if vms.is_self_echo(text, said):
+        return "self_echo"         # her own voice, let through by the echo canceller
+    return None
+
+
+def _shorten_saved(user_id, message_id, text):
+    """This account's saved answer becomes what was really heard. True when a row changed."""
+    from .models import AgentMessage
+    try:
+        message_id = int(message_id)
+    except (TypeError, ValueError):
+        return False
+    return AgentMessage.objects.filter(pk=message_id, conversation_user_id=user_id).update(message=text) > 0
 
 
 class VoiceModeConsumer(AsyncWebsocketConsumer):
@@ -83,8 +149,11 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         self.heard_language = vms.EDITION_LANGUAGE
         self.neural = False
         self.answer = None
-        self.tokens = float(FRAME_BURST)
-        self.refilled = time.monotonic()
+        self.watching = False        # her answer is playing: the Ear listens for talking over her
+        self.barge_from = None       # the answer just cut: its last frames still count
+        self.said = deque(maxlen=12)  # (time, sentence) as she said them: for the self-echo guard
+        self.records = {}            # turn -> her answer (sentences, what played, saved message)
+        self.pace = FramePace(time.monotonic())
         self.pump = None
         self.out_pump = None
         user = self.scope.get("user")
@@ -138,6 +207,10 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
                 await self._pause()
             elif action == "skip":
                 await self._skip(message.get("turn_id"))
+            elif action == "watch":
+                await self._watch(message.get("turn_id"))
+            elif action == "mark":
+                await self._mark(message)
             elif action == "end":
                 await self._release()
                 await self.emit({"event": "ended", "reason": "user"})
@@ -152,22 +225,19 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         if len(data) > vms.MAX_AUDIO_FRAME:
             await self._shut(4413)
             return
-        now = time.monotonic()
-        self.tokens = min(float(FRAME_BURST),
-                          self.tokens + (now - self.refilled) * vms.MAX_FRAMES_PER_SECOND)
-        self.refilled = now
-        if self.tokens < 1:
+        if not self.pace.allow(time.monotonic()):
             log.warning("[VOICE-MODE] Too many audio frames from one tab; closing its session.")
             await self._shut(4429)
             return
-        self.tokens -= 1
-        if not (self.session_id and self.listening and not self.starting):
+        if not (self.session_id and (self.listening or self.watching) and not self.starting):
             return
         try:
             _seq, _media_ms, turn_id, pcm = vms.parse_audio_frame(data)
         except ValueError:
             return
-        if turn_id == self.turn_id:
+        # Right after the user cut her answer the page still tags a few frames with that
+        # answer's turn: they are the first words of the new one.
+        if turn_id == self.turn_id or (self.listening and turn_id == self.barge_from):
             ear.audio(self.session_id, pcm)   # a queue put: never blocks the event loop
 
     async def _hello(self, message):
@@ -182,6 +252,8 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         session_id = uuid.uuid4().hex
         self.session_id, self.starting, self.cancelled = session_id, True, False
         self.turn_id, self.listening, self.answer, self.neural = 0, False, None, False
+        self.watching, self.barge_from, self.records = False, None, {}
+        self.said.clear()
         fixed = settings["language"]
         self.language = vms.EDITION_LANGUAGE if fixed == "auto" else fixed
         self.heard_language = self.language
@@ -256,13 +328,28 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
             raise ValueError("Invalid turn.")
         self.turn_id = turn_id
         self.listening = True
+        self.watching, self.barge_from = False, None
         try:
             ear.listen(self.session_id, turn_id)
         except RuntimeError:
             await self._lost()
 
+    async def _watch(self, turn_id):
+        """Her answer began playing in her own voice: listen for the user talking over her."""
+        answer = self.answer
+        if (not self.session_id or self.starting or type(turn_id) is not int or turn_id != self.turn_id
+                or self.listening or not answer or answer["turn"] != turn_id or not answer["neural"]
+                or answer["skipped"]):
+            return
+        self.watching = True
+        try:
+            ear.watch(self.session_id, turn_id)
+        except RuntimeError:
+            await self._lost()
+
     async def _pause(self):
         self.listening = False
+        self.watching = False
         if self.session_id and not self.starting:
             try:
                 ear.pause(self.session_id)
@@ -298,6 +385,7 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         session_id, self.session_id = self.session_id, None
         self.cancelled = True
         self.listening = False
+        self.watching = False
         self.answer = None
         if _LIVE["consumer"] is self:
             _LIVE["consumer"] = None
@@ -312,6 +400,7 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
     async def _lost(self):
         self.session_id = None
         self.listening = False
+        self.watching = False
         if _LIVE["consumer"] is self:
             _LIVE["consumer"] = None
         await self.emit({"event": "error", "code": "ear_lost"})
@@ -346,11 +435,48 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         elif kind == "dropped":
             if turn == self.turn_id:
                 await self.emit({"event": "dropped", "turn_id": turn, "reason": str(event.get("reason", ""))})
+        elif kind == "barge_start":
+            if self.watching and turn == self.turn_id:
+                log.info("[VOICE-MODE] Turn %s: the user is talking over her; her voice pauses.", turn)
+                await self.emit({"event": "barge", "phase": "pause", "turn_id": turn})
+        elif kind == "barge_short":
+            if not self.watching or turn != self.turn_id:
+                return
+            reason = barge_reason(str(event.get("text") or ""), event.get("stats"), self._recent_said())
+            try:
+                if reason:
+                    ear.barge_resume(self.session_id, event.get("token") or 0)
+                else:
+                    ear.barge_take(self.session_id, event.get("token") or 0)
+            except RuntimeError:
+                await self._lost()
+                return
+            if reason:
+                log.info("[VOICE-MODE] Turn %s: a short sound over her answer was ignored (%s); she goes on.",
+                         turn, reason)
+                await self.emit({"event": "barge", "phase": "resume", "turn_id": turn, "reason": reason})
+            else:
+                await self._interrupt(turn, "short")
+        elif kind == "barge_in":
+            if self.watching and turn == self.turn_id:
+                await self._interrupt(turn, str(event.get("reason") or "long"))
         elif kind == "final":
             if turn != self.turn_id:
                 return
             self.listening = False
             text = str(event.get("text") or "").strip()
+            if (self.barge_from is not None and turn == self.barge_from + 1
+                    and vms.is_self_echo(text, self._recent_said())):
+                # A turn begun over her answer that is only her own words: an echo leak.
+                log.info("[VOICE-MODE] Turn %s: only her own voice was heard (self-echo); dropped.", turn)
+                self.listening = True
+                try:
+                    ear.listen(self.session_id, turn)
+                except RuntimeError:
+                    await self._lost()
+                    return
+                await self.emit({"event": "dropped", "turn_id": turn, "reason": "self_echo"})
+                return
             language = event.get("language") or self.language
             if language in ("en", "es"):
                 self.heard_language = language
@@ -369,6 +495,80 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
                 await self._lost()
             else:
                 await self.emit({"event": "error", "code": code})
+
+    # ------------------------------------------------------ talking over her
+    async def _interrupt(self, turn, reason):
+        """The user talked over her: her voice stops, nothing more of this answer is spoken
+        or written, and their words become the next turn (the Ear already moved on)."""
+        answer = self.answer
+        self.watching = False
+        self.barge_from = turn
+        self.turn_id = turn + 1
+        self.listening = True
+        if answer and answer["turn"] == turn:
+            answer["skipped"] = True
+            answer["interrupted"] = True
+            speaker = answer.get("speaker")
+            if speaker is not None:
+                speaker._interrupted.set()       # the conversation lane stops writing it
+        try:
+            mouth.cancel(self.session_id, turn)
+        except RuntimeError:
+            pass
+        log.info("[VOICE-MODE] Turn %s: interrupted by the user (%s); listening to turn %s.", turn, reason, turn + 1)
+        await self.emit({"event": "interrupt", "turn_id": turn, "new_turn_id": turn + 1, "reason": reason})
+
+    async def _mark(self, message):
+        """Where the page really is in her answer: a sentence started, ended, or was cut by
+        the user. Used to save what was really heard, and by the self-echo guard."""
+        turn, sentence_id, event = message.get("turn_id"), message.get("sentence_id"), message.get("event")
+        record = self.records.get(turn) if type(turn) is int else None
+        if record is None or type(sentence_id) is not int or event not in ("start", "end", "cut"):
+            return
+        text = record["texts"].get(sentence_id, "")
+        if event == "start":
+            if text:
+                self.said.append((time.monotonic(), text))
+        elif event == "end":
+            record["played"].add(sentence_id)
+        elif record.get("interrupted") and record.get("heard") is None:
+            try:
+                share = float(message.get("media_ms") or 0) / max(1.0, float(message.get("duration_ms") or 0))
+            except (TypeError, ValueError):
+                share = 0.0
+            cut = (sentence_id, share) if sentence_id in record["texts"] else None
+            record["heard"] = vms.heard_text(record["texts"], record["played"], cut, self.heard_language)
+            speaker = record.get("speaker")
+            if speaker is not None:
+                speaker.heard = record["heard"]
+                speaker._heard.set()
+            await self._apply_cut(record)
+
+    async def _apply_cut(self, record):
+        """The cut answer is saved as what was heard once both are known, in either order:
+        where the page cut it, and the chat's saved message."""
+        heard, message_id = record.get("heard"), record.get("message_id")
+        if not heard or not message_id or record.get("applied"):
+            return
+        record["applied"] = True
+        try:
+            changed = await database_sync_to_async(_shorten_saved)(self.user_id, message_id, heard)
+        except Exception:
+            log.exception("[VOICE-MODE] Could not save the cut answer.")
+            return
+        if changed:
+            log.info("[VOICE-MODE] Turn %s: her cut answer is saved as heard (%s characters).",
+                     record["turn"], len(heard))
+            await self.emit({"event": "truncated", "turn_id": record["turn"], "message_id": message_id,
+                             "text": heard})
+
+    def _recent_said(self):
+        """Her sentences of the last seconds (and the one she is saying)."""
+        now = time.monotonic()
+        recent = [text for at, text in self.said if now - at <= vms.SELF_ECHO_SECONDS]
+        if self.said and self.said[-1][1] not in recent:
+            recent.append(self.said[-1][1])
+        return recent
 
     # ----------------------------------------------- the answer and the Mouth
     def _mouth_event(self, event):
@@ -399,9 +599,20 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
             turn = item[1]
             if turn != self.turn_id:
                 return
-            self.answer = {"turn": turn, "count": 0, "neural": self.neural, "pieces": {}, "skipped": False}
+            self.answer = {"turn": turn, "count": 0, "neural": self.neural, "pieces": {}, "skipped": False,
+                           "speaker": item[2] if len(item) > 2 else None, "texts": {}, "played": set(),
+                           "heard": None, "message_id": None, "interrupted": False, "applied": False}
+            self.records[turn] = self.answer
+            for old in [t for t in self.records if t < turn - 3]:
+                del self.records[old]
             await self.emit({"event": "answer_start", "turn_id": turn,
                              "voice": "neural" if self.neural else "browser"})
+        elif kind == "saved":
+            _kind, turn, message_id = item
+            record = self.records.get(turn)
+            if record is not None and not record.get("message_id"):
+                record["message_id"] = message_id
+                await self._apply_cut(record)
         elif kind == "sentence":
             await self._sentence(*item[1:])
         elif kind == "answer_done":
@@ -430,6 +641,7 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
             return
         answer["count"] += 1
         sentence_id = answer["count"]
+        answer["texts"][sentence_id] = text
         audio = bool(answer["neural"]) and not answer["skipped"]
         await self.emit({"event": "sentence", "turn_id": turn, "sentence_id": sentence_id, "text": text,
                          "audio": audio})

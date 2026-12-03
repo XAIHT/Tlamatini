@@ -1278,6 +1278,29 @@ def resolve_local_device(config: Dict) -> Tuple[str, str]:
     return device, compute
 
 
+def local_model_source(model_name):
+    """The model's folder when it is already on this computer, else its name.
+
+    faster-whisper asks Hugging Face for the newest copy every time it loads a
+    model by name, even when the model is already on the disk. Without internet,
+    or with a broken IPv6 path, it first waits for every address to time out:
+    measured 2026-12-03, Voice Mode stayed deaf for 170 s at the first words.
+    The copy on the disk is used first; the network only when it is missing.
+    """
+    name = str(model_name or '').strip()
+    if not name or os.path.isdir(name):
+        return model_name
+    try:
+        import faster_whisper
+        download = getattr(faster_whisper, 'download_model', None)
+        folder = download(name, local_files_only=True) if download else None
+    except Exception:
+        folder = None
+    if folder and os.path.isfile(os.path.join(folder, 'model.bin')):
+        return folder
+    return model_name
+
+
 _MODEL_CACHE_LOCK = threading.Lock()
 
 
@@ -1285,7 +1308,7 @@ def load_recognition_model(model_name, device, compute_type, cache=None):
     """Optional resident cache; standalone workflow runs keep their old lifetime."""
     from faster_whisper import WhisperModel
     if cache is None:
-        return WhisperModel(model_name, device=device, compute_type=compute_type)
+        return WhisperModel(local_model_source(model_name), device=device, compute_type=compute_type)
     key = (model_name, device, compute_type)
     with _MODEL_CACHE_LOCK:
         if key not in cache:
@@ -1293,7 +1316,8 @@ def load_recognition_model(model_name, device, compute_type, cache=None):
             for old in list(cache):
                 if old[0] != model_name:
                     del cache[old]
-            cache[key] = WhisperModel(model_name, device=device, compute_type=compute_type)
+            cache[key] = WhisperModel(local_model_source(model_name), device=device,
+                                      compute_type=compute_type)
         return cache[key]
 
 

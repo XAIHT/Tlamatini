@@ -2,15 +2,21 @@
  * Tlamatini Author Banner — do not remove
  * Voice Mode: a hands-free conversation in the chat.
  *
- * Your turn and her turn never overlap (half-duplex). While you talk, this page
- * streams 20 ms microphone frames to /ws/voice-mode/; the Ear decides when you
- * have really finished and sends back your words. They go through the ordinary
- * chat form, so they are saved in the chat history exactly like typed messages.
+ * While you talk, this page streams 20 ms microphone frames to /ws/voice-mode/;
+ * the Ear decides when you have really finished and sends back your words. They go
+ * through the ordinary chat form, so they are saved in the chat history exactly
+ * like typed messages.
  * Phase 2: with the Multi-Turn box off her answer arrives sentence by sentence
  * while it is still being written, each with its audio (Kokoro or Supertonic),
  * and plays at once through Web Audio; without a neural voice each sentence is
  * read by the browser voice. With Multi-Turn on, the browser voice reads the whole
  * answer when it arrives. Then the microphone opens again.
+ * Talking over her (barge-in): while she speaks in her own voice the microphone
+ * stays open (the browser's echo canceller removes her voice) and the Ear watches.
+ * Talking over her pauses her voice within 300 ms; if you go on, she stops and
+ * listens, and the chat keeps only what she really said. A short "mm-hm" lets her
+ * go on where she paused. Her lips follow the loudness of her real voice. With the
+ * browser voice the turns never overlap (half-duplex): Space skips.
  *   Esc ends Voice Mode · M mutes · Space skips.
  */
 /* global isChatSocketOpen, inLongOperation, lapseLoadingContext, chatSocket */
@@ -70,11 +76,14 @@
     spokenTitle: 'Sent by voice in Voice Mode',
     browserVoice: 'Speaking with the browser voice: her own voice is not available on this computer.',
     voiceLost: 'Her own voice stopped; the browser voice speaks for now.',
+    cut: 'interrupted',
+    cutTitle: 'You talked over her: the chat keeps only what she really said.',
   };
 
   const TAIL_MS = 300;                  // after she speaks, before the microphone opens
   const GAP_MS = 180;                   // the pause between two of her sentences
   const AUDIO_WAIT_MS = 10000;          // her voice this late for a sentence: the browser voice says it
+  const FADE_MS = 30;                   // her voice fades this fast when you talk over her
   const IDLE_MS = 5 * 60 * 1000;        // listening this long with nobody talking ends it
   const LIMIT_MS = 60 * 60 * 1000;      // one session lasts at most an hour
   const MAX_SPOKEN = 8000;              // characters of one answer read aloud
@@ -91,7 +100,10 @@
   let skippedAt = 0;
   // Phase 2: the answer being spoken sentence by sentence, and her voice's own player.
   let reply = null, player = null, playing = null, neural = false, finalAt = 0;
-  const stats = { answers: 0, sentences: 0, neuralSentences: 0, firstSoundMs: null, engine: '' };
+  // Talking over her: the Ear watches while she speaks; her voice can pause and go on.
+  let watching = false, paused = false, pauseTimer = null, playerGain = null, lipRaf = 0;
+  const stats = { answers: 0, sentences: 0, neuralSentences: 0, firstSoundMs: null, engine: '',
+    watches: 0, pauses: 0, resumes: 0, interruptions: 0, pauseMs: null, cuts: 0, lipFrames: 0, lipMax: 0 };
 
   // ------------------------------------------------------------------ helpers
   function isLive() { return state !== 'off'; }
@@ -316,6 +328,16 @@
       case 'answer_done':
         endReply(data);
         break;
+      case 'barge':                      // you are talking over her
+        if (data.phase === 'pause') pauseVoice(data);
+        else if (data.phase === 'resume') resumeVoice(data);
+        break;
+      case 'interrupt':                  // ...and it was not just "mm-hm": she stops
+        interrupted(data);
+        break;
+      case 'truncated':                  // the chat now keeps only what she really said
+        showTruncated(data);
+        break;
       case 'speech_start':
         if (data.turn_id === turnId && state === 'listening') { paint('hearing', T.hearing); armIdle(); }
         break;
@@ -360,6 +382,8 @@
     if (!isLive() || ending || !socket || socket.readyState !== WebSocket.OPEN) return;
     clearTimeout(retryTimer);
     if (muted) { paint('muted', T.muted); armIdle(); return; }
+    watching = false;
+    paused = false;
     turnId += 1;
     streaming = true;
     transmit({ action: 'listen', turn_id: turnId });
@@ -518,8 +542,13 @@
     if (!Context) return null;
     if (!player || player.state === 'closed') {
       try { player = new Context({ latencyHint: 'interactive' }); } catch (e) { player = null; }
+      playerGain = null;
     }
-    if (player && player.state === 'suspended') player.resume().catch(() => { /* Resumed on the next gesture. */ });
+    if (player && !playerGain) {
+      // Every sentence plays through one gain, so talking over her can fade her voice.
+      try { playerGain = player.createGain(); playerGain.connect(player.destination); } catch (e) { playerGain = null; }
+    }
+    if (player && player.state === 'suspended' && !paused) player.resume().catch(() => { /* Resumed on the next gesture. */ });
     return player;
   }
   function stopPlaying() {
@@ -531,12 +560,15 @@
   }
   function closePlayer() {
     stopPlaying();
+    stopLips();
     try { player?.close()?.catch?.(() => { /* Already closed. */ }); } catch (e) { /* Already closed. */ }
     player = null;
+    playerGain = null;
   }
   function beginReply(data) {
     if (data.turn_id !== turnId) return;
     stopPlaying();
+    paused = false;
     reply = { turn: data.turn_id, items: new Map(), next: 1, total: null, done: false, busy: false,
       first: true, neural: data.voice === 'neural' };
     if (awaiting) awaiting.streamed = true;
@@ -556,7 +588,11 @@
   }
   function speechHeader(data) {
     const item = replyItem(data);
-    if (item) { item.rate = Number(data.rate) || 24000; item.engine = String(data.engine || ''); }
+    if (!item) return;
+    item.rate = Number(data.rate) || 24000;
+    item.engine = String(data.engine || '');
+    item.envelope = Array.isArray(data.envelope) ? data.envelope : [];     // her loudness, for her lips
+    item.envelopeMs = Number(data.envelope_ms) || 20;
   }
   function speechEnd(data, failed) {
     const item = replyItem(data);
@@ -613,6 +649,7 @@
     r.busy = true;
     const after = () => {
       if (reply !== r) return;
+      mark(r.turn, item.id, 'end');      // you heard all of it
       r.busy = false;
       r.next += 1;
       setTimeout(pumpReply, GAP_MS);
@@ -624,9 +661,11 @@
       if (finalAt) stats.firstSoundMs = Math.round(performance.now() - finalAt);
     }
     stats.sentences += 1;
+    mark(r.turn, item.id, 'start');
     if (item.audio && item.chunks.length && playPcm(item, after)) {
       stats.neuralSentences += 1;
       stats.engine = item.engine;
+      startWatch(r);                     // her own voice: you may talk over her
       return;
     }
     speakSentence(item.text, after);
@@ -647,11 +686,19 @@
     });
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(context.destination);
-    const current = { source };
+    if (playerGain && !paused) {
+      try {
+        playerGain.gain.cancelScheduledValues(context.currentTime);
+        playerGain.gain.setValueAtTime(1, context.currentTime);
+      } catch (e) { /* It plays at full volume anyway. */ }
+    }
+    source.connect(playerGain || context.destination);
+    const current = { source, item, startedAt: context.currentTime, duration: buffer.duration };
     playing = current;
-    source.onended = () => { if (playing === current) playing = null; after(); };
+    source.onended = () => { if (playing === current) { playing = null; stopLips(); } after(); };
     try { source.start(); } catch (e) { playing = null; return false; }
+    current.startedAt = context.currentTime;
+    startLips(current);
     return true;
   }
   function speakSentence(text, after) {
@@ -670,6 +717,168 @@
     setTimeout(() => {
       if (isLive() && !ending && !reply && !speech && ['speaking', 'thinking', 'starting'].includes(state)) listen();
     }, TAIL_MS);
+  }
+  // ------------------------------------------------------- talking over her
+  function mark(turn, sentenceId, event, extra) {
+    transmit(Object.assign({ action: 'mark', turn_id: turn, sentence_id: sentenceId, event }, extra || {}));
+  }
+  // While she speaks in her own voice the microphone stays open: the browser's echo
+  // canceller removes her voice (Phase 0, path B), so the Ear hears only you.
+  function startWatch(r) {
+    if (watching || !r || reply !== r || !isLive() || muted || !stream || !node) return;
+    watching = true;
+    streaming = true;
+    stats.watches += 1;
+    transmit({ action: 'watch', turn_id: r.turn });
+  }
+  function fadeTo(value, context) {
+    if (!context || !playerGain) return;
+    try {
+      const now = context.currentTime;
+      playerGain.gain.cancelScheduledValues(now);
+      playerGain.gain.setValueAtTime(playerGain.gain.value, now);
+      playerGain.gain.linearRampToValueAtTime(value, now + FADE_MS / 1000);
+    } catch (e) { /* No fade: the change is immediate. */ }
+  }
+  // You began talking over her: her voice fades out and waits.
+  function pauseVoice(data) {
+    const r = reply;
+    if (!r || data.turn_id !== r.turn || paused) return;
+    paused = true;
+    stats.pauses += 1;
+    const context = player;
+    const began = performance.now();
+    fadeTo(0, context);
+    clearTimeout(pauseTimer);
+    pauseTimer = setTimeout(() => {
+      if (!paused || !context || player !== context) return;
+      context.suspend().then(() => { stats.pauseMs = Math.round(performance.now() - began); })
+        .catch(() => { /* Faded out anyway. */ });
+    }, FADE_MS + 10);
+    paint('hearing', T.hearing);
+  }
+  // It was only "mm-hm" (or a cough): she goes on from where she paused.
+  function resumeVoice(data) {
+    const r = reply;
+    if (!r) {
+      // Her answer ended while you said it: your turn, as after any answer.
+      const wasPaused = paused;
+      paused = false;
+      clearTimeout(pauseTimer);
+      if (wasPaused && player && player.state === 'suspended') player.resume().catch(() => { /* Next answer. */ });
+      if (isLive() && !ending && !speech && state === 'hearing') listen();
+      return;
+    }
+    if (!paused || data.turn_id !== r.turn) return;
+    paused = false;
+    clearTimeout(pauseTimer);
+    stats.resumes += 1;
+    const context = player;
+    if (context) {
+      context.resume().then(() => { if (!paused && player === context) fadeTo(1, context); })
+        .catch(() => { /* It resumes with the next sentence. */ });
+    }
+    paint('speaking', T.speaking);
+  }
+  // You went on talking: she stops, and what you are saying becomes your next turn.
+  // The page tells the server where she was, so the chat keeps only what you heard.
+  function interrupted(data) {
+    const r = reply;
+    if (r && data.turn_id === r.turn) {
+      const current = playing;
+      let sentenceId = 0, mediaMs = 0, durationMs = 0;
+      if (current && current.item && player) {
+        sentenceId = current.item.id;
+        mediaMs = Math.max(0, Math.round((heardTime(player) - current.startedAt) * 1000));
+        durationMs = Math.round((current.duration || 0) * 1000);
+      }
+      mark(r.turn, sentenceId, 'cut', { media_ms: mediaMs, duration_ms: durationMs });
+      stats.cuts += 1;
+      reply = null;
+    }
+    stats.interruptions += 1;
+    silenceVoice();
+    watching = false;
+    if (Number.isInteger(data.new_turn_id) && data.new_turn_id > turnId) turnId = data.new_turn_id;
+    streaming = true;
+    if (caption) caption.textContent = '';
+    paint('hearing', T.hearing);
+    armIdle();
+  }
+  function silenceVoice() {
+    const context = player;
+    const current = playing;
+    playing = null;
+    paused = false;
+    clearTimeout(pauseTimer);
+    stopLips();
+    const suspended = !!context && context.state === 'suspended';
+    if (!suspended) fadeTo(0, context);
+    setTimeout(() => {
+      try { current?.source?.stop(); } catch (e) { /* Already stopped. */ }
+      try { current?.speech?.abort(); } catch (e) { /* Already done. */ }
+      if (!context || player !== context) return;
+      (context.state === 'suspended' ? context.resume() : Promise.resolve()).then(() => {
+        try {
+          playerGain?.gain.cancelScheduledValues(context.currentTime);
+          playerGain?.gain.setValueAtTime(1, context.currentTime);
+        } catch (e) { /* The next sentence sets it. */ }
+      }).catch(() => { /* The next answer resumes it. */ });
+    }, suspended ? 0 : FADE_MS + 10);
+  }
+  // The chat card of her cut answer shows what she really said, marked "interrupted".
+  function showTruncated(data) {
+    try {
+      const id = Number(data.message_id);
+      const card = id > 0 && chatLog ? chatLog.querySelector('.message[data-message-id="' + id + '"]') : null;
+      const body = card && card.querySelector('.automated-message');
+      if (!body) return;
+      body.textContent = String(data.text || '');
+      if (!card.querySelector('.voice-mode-cut')) {
+        const badge = document.createElement('span');
+        badge.className = 'voice-mode-badge voice-mode-cut';
+        badge.title = T.cutTitle;
+        badge.textContent = '✂ ' + T.cut;
+        (card.querySelector('.username') || card).appendChild(badge);
+      }
+    } catch (e) { /* The saved answer is already shortened; the card only shows it. */ }
+  }
+  // Her lips follow the loudness of her real voice (the Mouth's 20 ms envelope).
+  function startLips(current) {
+    stopLips();
+    const presence = window.TlamatiniPresence;
+    const envelope = current && current.item && current.item.envelope;
+    if (!presence || typeof presence.setMouthLevel !== 'function' || !envelope || !envelope.length) return;
+    const step = Math.max(5, Number(current.item.envelopeMs) || 20) / 1000;
+    const tick = () => {
+      if (playing !== current || !player) {
+        lipRaf = 0;
+        try { presence.setMouthLevel(0); } catch (e) { /* Optional. */ }
+        return;
+      }
+      const index = Math.floor(Math.max(0, heardTime(player) - current.startedAt) / step);
+      const level = paused || index >= envelope.length ? 0 : Number(envelope[index]) || 0;
+      try { presence.setMouthLevel(level); } catch (e) { /* Optional. */ }
+      stats.lipFrames += 1;
+      if (level > stats.lipMax) stats.lipMax = level;
+      lipRaf = requestAnimationFrame(tick);
+    };
+    lipRaf = requestAnimationFrame(tick);
+  }
+  function stopLips() {
+    if (!lipRaf) return;
+    try { cancelAnimationFrame(lipRaf); } catch (e) { /* Already stopped. */ }
+    lipRaf = 0;
+    try { window.TlamatiniPresence?.setMouthLevel?.(0); } catch (e) { /* Optional. */ }
+  }
+  // The player's time of the sound you HEAR now: the speakers lag the render clock
+  // by the device's latency, so her lips (and a cut) follow what reached your ears.
+  function heardTime(context) {
+    try {
+      const stamp = context.getOutputTimestamp && context.getOutputTimestamp();
+      if (stamp && stamp.contextTime > 0) return stamp.contextTime;
+    } catch (e) { /* Use the render clock. */ }
+    return Math.max(0, context.currentTime - (context.outputLatency || context.baseLatency || 0));
   }
   function skip() {
     if (state !== 'speaking') return;
@@ -743,8 +952,9 @@
   }
   // Stop now: no more listening, speaking or waiting, and the socket closes.
   function stop(message) {
-    clearTimeout(retryTimer); clearTimeout(idleTimer); clearTimeout(limitTimer);
+    clearTimeout(retryTimer); clearTimeout(idleTimer); clearTimeout(limitTimer); clearTimeout(pauseTimer);
     streaming = false; awaiting = null; badgeText = ''; ending = false; muted = false;
+    watching = false; paused = false;
     if (speech) { const old = speech; speech = null; try { old.abort(); } catch (e) { /* Already done. */ } }
     reply = null;
     closePlayer();

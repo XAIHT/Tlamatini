@@ -1017,10 +1017,16 @@ def run_two(pw, wav, lead):
         collect_frames(page, 2)
         judge_frames(2)
         stage = page.evaluate(STAGE_JS)
-        page.wait_for_timeout(1500)
-        ended = re.search(r"\[VOICE-MODE\] Session \w+ ended", server_log_from(offset)) is not None
+        # The server can be busy for a moment after an answer (the context gauge), so its
+        # end is waited for, and how long it took is reported.
+        pressed, ended = time.time(), False
+        while not ended and time.time() - pressed < 10:
+            ended = re.search(r"\[VOICE-MODE\] Session \w+ ended", server_log_from(offset)) is not None
+            if not ended:
+                page.wait_for_timeout(200)
         check("9 Esc ends the session (and the server ends it too)", off == "off" and stage["hidden"] and ended,
-              "state %s, server says ended: %s" % (stage.get("state"), ended))
+              "state %s, server says ended: %s%s" % (stage.get("state"), ended,
+                                                     " (after %.1f s)" % (time.time() - pressed) if ended else ""))
         shot(page, "09a_esc_ends_the_session")
         reload_chat(page)
         after = {c["id"] for c in cards(page) if c["id"]}

@@ -15,6 +15,12 @@ window at a time. End of turn: a pause, then the words so far are written down; 
 they end like an unfinished sentence ("and", "the", "que", "se llama"...) the Ear
 keeps listening until the preset's cap. Recognition: faster-whisper with the model
 chosen in Config -> Models, on the graphics card when it works, else the processor.
+
+Phase 2: Smart Turn v3.2 hears HOW the user spoke after a short pause; when it is
+sure the sentence is finished, the words are written down at once. While she speaks
+in her own voice the Ear also watches for the user talking over her (barge-in):
+speech louder than her echo pauses her voice; speech that goes on interrupts her and
+becomes the user's next turn (no word is lost); a short "mm-hm" lets her go on.
 """
 from collections import deque
 import json
@@ -42,6 +48,13 @@ PREROLL_WINDOWS = 10              # ~0.3 s kept so the first syllable is never c
 MAX_UTTERANCE_S = 60.0            # then she takes the turn
 LEVEL_EVERY_S = 0.1               # at most ten level events a second
 QUEUE_FRAMES = 3000               # 60 s of audio waiting while a decode runs
+BARGE_END_S = 0.3                 # silence that ends a short sound made over her voice
+BARGE_GAP_S = 0.064               # a break this short inside the words (the "p" of "Espera") is forgiven
+ECHO_FLOOR_DB = -70.0             # what is left of her voice after the echo canceller...
+ECHO_MARGIN_DB = 6.0              # ...and how much louder a person talking over her must be
+BARGE_MIN_DB = -55.0              # quieter than this never interrupts her
+SMART_TURN_SECONDS = 8            # Smart Turn listens to the last 8 s of the turn
+SMART_TURN_WINDOWS = math.ceil(SMART_TURN_SECONDS / WINDOW_S)
 
 
 class Endpointer:
@@ -54,15 +67,21 @@ class Endpointer:
     windows when the words check started: new speech makes an old check stale.
     At the limit the words check of the same words is the final; one still being
     decoded is waited for, never decoded again ("decode" is the one-minute limit).
+
+    Smart Turn (Phase 2): after ``turn_s`` of silence ``sure(windows)`` says whether
+    the user has finished. When it is sure, the words check runs at once and a
+    finished sentence ends the turn without waiting for ``check``.
     """
 
-    def __init__(self, check_s, cap_s, unfinished, window_s=WINDOW_S):
+    def __init__(self, check_s, cap_s, unfinished, window_s=WINDOW_S, turn_s=None, sure=None):
         self.window_s = window_s
         self.check = max(1, math.ceil(check_s / window_s))
         self.cap = max(self.check + 1, math.ceil(cap_s / window_s))
         self.limit = math.ceil(MAX_UTTERANCE_S / window_s)
         self.min_speech = max(1, math.ceil(MIN_SPEECH_S / window_s))
         self.unfinished = unfinished
+        self.turn = max(1, math.ceil(turn_s / window_s)) if (turn_s and sure) else None
+        self.sure_check = sure
         self.reset()
 
     def reset(self):
@@ -76,6 +95,25 @@ class Endpointer:
         self.trial = None      # (token, result) of the last finished words check
         self.pending = None    # token of the words check being decoded
         self.awaiting = None   # the limit came first: this words check becomes the final
+        self.sure = None       # token Smart Turn was sure about: its words may end the turn early
+
+    def adopt(self, windows, speech, silence, trial=None):
+        """Go on with a turn that began while she was speaking (barge-in): the user's first
+        words are already here, and maybe already written down (``trial``)."""
+        self.reset()
+        self.active = True
+        self.windows = list(windows)
+        self.speech, self.silence = max(speech, self.min_speech), silence
+        if trial is not None:
+            self.trial = (self.speech, trial)
+            self.pending = self.speech
+            if self.silence >= self.check and self._finished(trial):
+                return self._finish(trial)
+        return None
+
+    def _finished(self, result):
+        text = result.get("text", "")
+        return bool(text) and not self.unfinished(text, result.get("language"))
 
     def feed(self, window, prob):
         if self.closing:
@@ -104,9 +142,17 @@ class Endpointer:
                 self.reset()
                 return ("dropped", "too_short")
             return None
-        if self.silence == self.check and self.pending != self.speech:
-            self.pending = self.speech
-            return ("trial", self.speech, list(self.windows))
+        if (self.turn and self.silence == self.turn and self.turn < self.check
+                and self.pending != self.speech):
+            if self.sure_check(self.windows):
+                self.sure = self.pending = self.speech
+                return ("trial", self.speech, list(self.windows))
+        if self.silence == self.check:
+            if self.trial and self.trial[0] == self.speech and self._finished(self.trial[1]):
+                return self._finish(self.trial[1])   # these words are already written down
+            if self.pending != self.speech:
+                self.pending = self.speech
+                return ("trial", self.speech, list(self.windows))
         if self.silence >= self.cap:
             if self.trial and self.trial[0] == self.speech:
                 return self._finish(self.trial[1])
@@ -131,8 +177,7 @@ class Endpointer:
         if not self.active or self.closing or token != self.speech:
             return None   # the user spoke again: this words check is stale
         self.trial = (token, result)
-        text = result.get("text", "")
-        if self.silence >= self.check and text and not self.unfinished(text, result.get("language")):
+        if (self.silence >= self.check or self.sure == token) and self._finished(result):
             return self._finish(result)
         return None
 
@@ -140,6 +185,130 @@ class Endpointer:
         out = dict(result, speech_seconds=round(self.speech * self.window_s, 2))
         self.reset()
         return ("final", out)
+
+
+class BargeWatch:
+    """Her turn: is the user talking over her? (design 6.8, barge-in)
+
+    Pure logic like ``Endpointer``. ``feed(window, prob, loud)`` returns None or one
+    action: ("pause",) once speech louder than her echo has lasted the preset's barge
+    time (a break of up to BARGE_GAP_S inside the words, such as the closed lips of the
+    "p" in "Espera", is forgiven but not counted; measured 2026-12-02, one quiet 32 ms
+    window restarted the count and cost Spanish 200 ms); then ("long", windows, speech,
+    silence) when it goes on past
+    BACKCHANNEL_MAX_S (a real interruption), or ("short", windows, speech, silence)
+    when it stops before that (maybe only "mm-hm": the Ear writes it down and the
+    session decides). After "short" the audio is still kept, in case the user goes on.
+    """
+
+    def __init__(self, barge_s, window_s=WINDOW_S, backchannel_s=vms.BACKCHANNEL_MAX_S, end_s=BARGE_END_S,
+                 gap_s=BARGE_GAP_S):
+        self.window_s = window_s
+        self.confirm = max(1, math.ceil(barge_s / window_s))
+        self.long = max(self.confirm + 1, math.ceil(backchannel_s / window_s))
+        self.end = max(1, math.ceil(end_s / window_s))
+        self.gap = max(0, round(gap_s / window_s))
+        self.reset()
+
+    def reset(self):
+        self.state = "watch"
+        # The speech, its short breaks and ~0.3 s before it.
+        self.preroll = deque(maxlen=PREROLL_WINDOWS + self.confirm + 2 * self.gap)
+        self.windows = []
+        self.run = 0
+        self.missed = 0            # quiet or unsure windows in a row since the count began
+        self.speech = 0
+        self.silence = 0
+        self.short_speech = None   # the speech when the last short sound ended (sent to be written down)
+
+    def feed(self, window, prob, loud=True):
+        if self.state == "watch":
+            self.preroll.append(window)
+            if prob >= vms.BARGE_PROB and loud:
+                self.run += 1
+                self.missed = 0
+            elif self.run:
+                self.missed += 1
+                if self.missed > self.gap:        # a real pause: start the count again
+                    self.run = self.missed = 0
+            if self.run < self.confirm:
+                return None
+            self.state = "talking"
+            self.windows = list(self.preroll)
+            self.speech, self.silence = self.run, 0
+            return ("pause",)
+        if self.state == "long":
+            return None
+        self.windows.append(window)
+        if prob >= END_PROB:
+            self.speech += 1
+            self.silence = 0
+            if self.state == "short" and prob >= vms.BARGE_PROB:
+                self.state = "talking"   # the user went on: those words are written down again
+        else:
+            self.silence += 1
+        if self.speech >= self.long:
+            self.state = "long"
+            return ("long", list(self.windows), self.speech, self.silence)
+        if self.state == "talking" and self.silence >= self.end:
+            self.state = "short"
+            self.short_speech = self.speech
+            return ("short", list(self.windows), self.speech, self.silence)
+        return None
+
+
+class SmartTurn:
+    """Smart Turn v3.2 (Pipecat, BSD-2-Clause): from the last 8 s of the user's voice, the
+    probability that the sentence is finished, judged from HOW it was said. Its input
+    comes from faster-whisper's own NumPy feature extractor, which Phase 0 checked
+    against the reference (no Torch, no transformers)."""
+    name = "smart-turn"
+
+    def __init__(self, path, threads=1):
+        import numpy as np
+        import onnxruntime as ort
+        from faster_whisper.feature_extractor import FeatureExtractor
+        self.np = np
+        opts = ort.SessionOptions()
+        opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        opts.inter_op_num_threads = 1
+        opts.intra_op_num_threads = max(1, int(threads))
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        opts.enable_cpu_mem_arena = False
+        opts.log_severity_level = 4
+        self.session = ort.InferenceSession(str(path), sess_options=opts, providers=["CPUExecutionProvider"])
+        self.input = self.session.get_inputs()[0].name
+        self.features = FeatureExtractor(feature_size=80, chunk_length=SMART_TURN_SECONDS)
+
+    def probability(self, audio):
+        np = self.np
+        size = SMART_TURN_SECONDS * vms.SAMPLE_RATE
+        a = np.asarray(audio, dtype=np.float32)
+        a = a[-size:] if a.size > size else np.pad(a, (size - a.size, 0))   # padded at the START
+        a = ((a - a.mean()) / np.sqrt(a.var() + 1e-7)).astype(np.float32)
+        feats = self.features(a, padding=0)
+        out = self.session.run(None, {self.input: feats[np.newaxis].astype(np.float32)})
+        return float(np.asarray(out[0]).reshape(-1)[0])
+
+    @classmethod
+    def load(cls, profile):
+        """The model the runtime found (TLAMATINI_SMART_TURN), or None: the end of a turn is
+        then decided by the pause and the words alone, as in Phase 1."""
+        path = os.environ.get("TLAMATINI_SMART_TURN", "").strip()
+        if not path or not os.path.isfile(path):
+            print("VOICE-EAR Smart Turn model not found; the pause and the words decide the end of a turn.",
+                  flush=True)
+            return None
+        try:
+            started = time.monotonic()
+            model = cls(path, threads=min(2, int(profile.get("threads") or 1)))
+            model.probability(model.np.zeros(vms.SAMPLE_RATE, dtype=model.np.float32))   # warm it once
+            print(f"VOICE-EAR Smart Turn ready in {time.monotonic() - started:.2f}s", flush=True)
+            return model
+        except Exception as exc:
+            print(f"VOICE-EAR Smart Turn could not start ({type(exc).__name__}: {exc}); "
+                  "the pause and the words decide the end of a turn.", flush=True)
+            return None
 
 
 class SileroVAD:
@@ -300,10 +469,12 @@ class Recognizer:
             if device == "cpu":
                 options.update(cpu_threads=self.profile["threads"], num_workers=1)
             started = time.monotonic()
-            self.model = WhisperModel(name, **options)
+            source = self.w.local_model_source(name)     # the copy on the disk: no network wait
+            self.model = WhisperModel(source, **options)
             self.key = key
+            where = "from this computer" if source != name else "by name (may download)"
             print(f"VOICE-EAR model {name} loaded on {device} ({compute}) "
-                  f"in {time.monotonic() - started:.2f}s", flush=True)
+                  f"in {time.monotonic() - started:.2f}s, {where}", flush=True)
         return self.model, name, device
 
     def transcribe(self, audio, language=None, hint=""):
@@ -349,6 +520,7 @@ class Ear:
                   "using simple voice detection.", flush=True)
             self.vad = EnergyVAD()
         self.recognizer = Recognizer(whisperer, self.profile, self.notice)
+        self.smart = SmartTurn.load(self.profile)
         self.work = queue.Queue(maxsize=QUEUE_FRAMES)
         self.decodes = queue.Queue()
         self.session = None
@@ -358,6 +530,12 @@ class Ear:
         self.turn_id = 0
         self.turn_seq = 0
         self.listening = False
+        self.mode = "listen"          # "listen": the user's turn · "watch": hers (talking over her)
+        self.barge = None
+        self.watch_turn = 0
+        self.barge_token = 0
+        self.barge_result = None
+        self.echo_floor = ECHO_FLOOR_DB
         self.endpointer = self._endpointer()
         self.buffer = np.zeros(0, dtype=np.float32)
         self.last_level = 0.0
@@ -369,17 +547,46 @@ class Ear:
         p = self.profile
         print(f"VOICE-EAR profile{' (INJECTED for a test)' if p.get('injected') else ''}: "
               f"cores={p['cores']} ram={p['ram_gb']}GB gpu={'yes' if p['gpu'] else 'no'} "
-              f"-> vad={self.vad.name} stt={name} on {device} ({compute}), cpu_threads={p['threads']}, "
-              f"priority={p['priority']}", flush=True)
+              f"-> vad={self.vad.name} turn={'smart-turn' if self.smart else 'classic'} stt={name} on {device} "
+              f"({compute}), cpu_threads={p['threads']}, priority={p['priority']}", flush=True)
 
     def _endpointer(self):
         preset = vms.PRESETS[self.settings["preset"]]
-        return Endpointer(preset["check"], preset["cap"], vms.looks_unfinished)
+        return Endpointer(preset["check"], preset["cap"], vms.looks_unfinished,
+                          turn_s=preset["turn"] if self.smart else None,
+                          sure=self._smart_sure if self.smart else None)
+
+    def _barge(self):
+        return BargeWatch(vms.PRESETS[self.settings["preset"]]["barge"])
 
     def describe(self):
         name, device, compute = self.recognizer.describe()
-        return {"vad": self.vad.name, "turn": "classic+words", "stt": f"faster-whisper:{name}",
-                "device": device, "profile": self.profile}
+        return {"vad": self.vad.name, "turn": "smart-turn+words" if self.smart else "classic+words",
+                "stt": f"faster-whisper:{name}", "device": device, "profile": self.profile}
+
+    def _smart_sure(self, windows):
+        """Smart Turn on the last 8 s of this turn: is the user finished? (listen thread, ~50 ms)"""
+        np = self.np
+        started = time.monotonic()
+        try:
+            prob = self.smart.probability(np.concatenate(windows[-SMART_TURN_WINDOWS:]).astype(np.float32))
+        except Exception as exc:
+            print(f"VOICE-EAR Smart Turn failed ({type(exc).__name__}); the words decide.", flush=True)
+            return False
+        sure = prob >= vms.SMART_TURN_SURE
+        print(f"VOICE-EAR turn {self.turn_id}: Smart Turn {prob:.2f} in {(time.monotonic() - started) * 1000:.0f}ms"
+              f" -> {'finished: writing it down now' if sure else 'maybe a pause: waiting'}", flush=True)
+        return sure
+
+    def _louder_than_echo(self, window, prob):
+        """Whatever of her voice the echo canceller lets through is quieter than a person
+        talking next to the microphone: follow that rest, and ask for 6 dB more."""
+        rms = float(self.np.sqrt(self.np.mean(window * window)))
+        db = 20 * math.log10(max(rms, 1e-6))
+        if prob < 0.3:
+            # Falls at once, rises slowly: one loud moment never raises the bar much.
+            self.echo_floor = db if db < self.echo_floor else self.echo_floor + 0.05 * (db - self.echo_floor)
+        return db >= max(self.echo_floor + ECHO_MARGIN_DB, BARGE_MIN_DB)
 
     def notice(self, code):
         self.send({"event": "notice", "session_id": self.session, "code": code})
@@ -436,19 +643,49 @@ class Ear:
         elif action == "listen":
             if message.get("session_id") != self.session:
                 return
+            barge = self.barge if self.mode == "watch" else None
             self.turn_id = int(message.get("turn_id") or 0)
             self.turn_seq += 1
             self.listening = True
+            self.mode, self.barge, self.barge_result = "listen", None, None
             self.endpointer = self._endpointer()
+            self.buffer = self.np.zeros(0, dtype=self.np.float32)
+            if barge is not None and barge.state == "talking":
+                # She finished while the user was already talking: their first words stay.
+                print(f"VOICE-EAR turn {self.turn_id}: begun while she finished "
+                      f"({barge.speech * WINDOW_S:.2f}s of speech so far)", flush=True)
+                self._act(self.endpointer.adopt(barge.windows, barge.speech, barge.silence))
+            else:
+                self.vad.reset()
+        elif action == "watch":
+            # Her answer is playing in her own voice: listen for the user talking over her.
+            if message.get("session_id") != self.session:
+                return
+            self.watch_turn = self.turn_id = int(message.get("turn_id") or 0)
+            self.turn_seq += 1
+            self.listening = True
+            self.mode, self.barge, self.barge_result = "watch", self._barge(), None
+            self.echo_floor = ECHO_FLOOR_DB
             self.vad.reset()
             self.buffer = self.np.zeros(0, dtype=self.np.float32)
+        elif action in ("barge_resume", "barge_take"):
+            if (message.get("session_id") != self.session or self.mode != "watch" or self.barge is None
+                    or message.get("token") != self.barge_token):
+                return     # stale: she finished, or the user went on talking
+            if action == "barge_resume":
+                self.barge.reset()                       # only "mm-hm" (or her own echo): she goes on
+                self.barge_result = None
+            else:
+                self._take_turn(self.barge_result)       # a short real interruption: "stop", "wait"
         elif action == "pause":
             self.listening = False
+            self.mode, self.barge = "listen", None
             self.turn_seq += 1
         elif action == "end":
             print(f"VOICE-EAR session {self.session} ended; dropped frames={self.dropped_frames}", flush=True)
             self.session = None
             self.listening = False
+            self.mode, self.barge = "listen", None
             self.turn_seq += 1
 
     def _pcm(self, payload):
@@ -467,7 +704,11 @@ class Ear:
         self.buffer = np.concatenate([self.buffer, samples])
         while self.listening and self.buffer.size >= WINDOW:
             window, self.buffer = self.buffer[:WINDOW].copy(), self.buffer[WINDOW:]
-            self._act(self.endpointer.feed(window, self.vad(window)))
+            prob = self.vad(window)
+            if self.mode == "watch":
+                self._barge_act(self.barge.feed(window, prob, self._louder_than_echo(window, prob)))
+            else:
+                self._act(self.endpointer.feed(window, prob))
 
     def _act(self, action):
         if not action:
@@ -485,7 +726,55 @@ class Ear:
         elif kind == "final":
             self._final(action[1])
 
+    # ------------------------------------------------------ talking over her
+    def _barge_act(self, action):
+        if not action:
+            return
+        kind = action[0]
+        if kind == "pause":
+            print(f"VOICE-EAR turn {self.watch_turn}: the user is talking over her; her voice pauses", flush=True)
+            self.send({"event": "barge_start", "session_id": self.session, "turn_id": self.watch_turn})
+        elif kind == "long":
+            # Too long for "mm-hm": a real interruption. The words go on as the next turn.
+            self.send({"event": "barge_in", "session_id": self.session, "turn_id": self.watch_turn,
+                       "reason": "long"})
+            self._take_turn()
+        elif kind == "short":
+            # Short: maybe only "mm-hm". Write it down; the session decides.
+            self.barge_token += 1
+            self.decodes.put(("barge", self.turn_seq, self.barge_token, action[1]))
+
+    def _take_turn(self, trial=None):
+        """The user talked over her: what they are saying becomes their next turn, from its
+        first word (the audio heard while she spoke is kept)."""
+        barge = self.barge
+        if trial is not None and barge.short_speech != barge.speech:
+            trial = None   # the user said more after those words: write the whole turn down again
+        self.mode, self.barge, self.barge_result = "listen", None, None
+        self.turn_id = self.watch_turn + 1
+        self.turn_seq += 1
+        self.endpointer = self._endpointer()
+        print(f"VOICE-EAR turn {self.turn_id}: begun over her answer "
+              f"({barge.speech * WINDOW_S:.2f}s of speech so far)", flush=True)
+        self._act(self.endpointer.adopt(barge.windows, barge.speech, barge.silence, trial))
+
+    def _barge_decoded(self, seq, token, result):
+        barge = self.barge
+        if seq != self.turn_seq or self.mode != "watch" or barge is None or token != self.barge_token:
+            return    # she finished, or the user went on talking: this short sound is stale
+        if barge.state != "short":
+            return
+        if result.get("error"):
+            result = {"text": "", "stats": [], "language": ""}
+        self.barge_result = result
+        self.send({"event": "barge_short", "session_id": self.session, "turn_id": self.watch_turn,
+                   "token": token, "text": result.get("text", "")[:400], "language": result.get("language") or "",
+                   "stats": result.get("stats") or [], "decode_ms": result.get("decode_ms")})
+
     def _decoded(self, kind, seq, token, result):
+        if kind == "barge":
+            self._barge_decoded(seq, token, result)
+            return
         if seq != self.turn_seq or not self.listening:
             return    # an old turn, or the session moved on
         if result.get("error"):
@@ -532,7 +821,10 @@ class Ear:
                 if seq != self.turn_seq:
                     continue
                 audio = np.concatenate(windows).astype(np.float32)
-                result = self.recognizer.transcribe(audio, self.language, self.hint)
+                hint = self.hint
+                if kind == "barge":    # a short sound over her answer: most often "okay" or "yeah"
+                    hint = vms.BACKCHANNEL_HINT.get(self.language) or vms.BACKCHANNEL_HINT[vms.EDITION_LANGUAGE]
+                result = self.recognizer.transcribe(audio, self.language, hint)
                 result["decode_ms"] = round((time.monotonic() - started) * 1000)
                 print(f"VOICE-EAR decode {kind}: {audio.size / vms.SAMPLE_RATE:.2f}s of audio "
                       f"in {result['decode_ms']}ms", flush=True)

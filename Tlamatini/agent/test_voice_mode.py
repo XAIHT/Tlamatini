@@ -427,11 +427,14 @@ class VoiceModeSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("end", self.ear.names())
 
     async def test_a_flood_closes_4429(self):
-        socket, _ = await self.connect()
-        await self.ready(socket)
-        for _ in range(400):
-            await self.frame(socket, 1)
-        closed = await socket.receive_output(timeout=5)
+        # A three-second allowance keeps this quick and the same on any computer; the real,
+        # larger one is in test_voice_mode_barge (held frames are not a flood).
+        with patch.object(consumer, "FRAME_AHEAD_S", 3.0):
+            socket, _ = await self.connect()
+            await self.ready(socket)
+            for _ in range(400):
+                await self.frame(socket, 1)
+            closed = await socket.receive_output(timeout=5)
         self.assertEqual((closed["type"], closed["code"]), ("websocket.close", 4429))
 
     async def test_a_second_tab_takes_over(self):

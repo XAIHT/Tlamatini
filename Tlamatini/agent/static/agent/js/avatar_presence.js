@@ -183,6 +183,9 @@
   let blinkAt = 0, blinkPhase = null, blinkCount = 0;
 
   let speaking = false, track = null, trackLen = 0;
+  // Voice Mode (Phase 2): her real voice's loudness drives the mouth while it plays.
+  let voiceLevel = 0, voiceUntil = 0;
+  const VOICE_HOLD_MS = 150;   // no new level this long: that voice has stopped
   let anchorChar = 0, anchorT = 0, rate = CHARS_PER_SEC / 1000, rateKnown = false;
   let boundaryCount = 0, driver = 'idle', speechStart = 0;
 
@@ -328,7 +331,15 @@
 
   function stepMouth(t, dt) {
     let target = 0;
-    if (speaking && track) {
+    const voiceOn = t < voiceUntil;
+    if (voiceOn) {
+      // Her real voice (Voice Mode): its loudness, eased like the text track. The
+      // mouth can never open wider than her own open-mouth portrait (1).
+      target = lipShape(LIP_FLOOR + voiceLevel * (LIP_CEIL - LIP_FLOOR));
+    } else if (driver === 'voice') {
+      driver = 'idle';
+    }
+    if (!voiceOn && speaking && track) {
       let pos = anchorChar + (t - anchorT) * rate;
       if (pos >= trackLen) { pos = trackLen - 1; }
       target = lipShape(sampleTrack(pos));
@@ -544,7 +555,7 @@
         fps: Math.round(fpsEma), targetFps: TIERS[tier], tier: tier,
         frameCostMs: Math.round(lastFrameCost * 1000) / 1000,
         frames: frameCount, blinks: blinkCount,
-        boundaries: boundaryCount, driver: driver,
+        boundaries: boundaryCount, driver: driver, voiceLevel: voiceLevel,
         width: dispW, height: dispH,
         layers: Object.keys(layers).length
       };
@@ -563,6 +574,17 @@
     },
     endSimulation: function () {
       speaking = false; track = null; trackLen = 0; driver = 'idle';
+    },
+
+    // Voice Mode (Phase 2): her real voice's loudness, 0..1, on every animation frame
+    // while it plays (voice_mode.js reads the Mouth's 20 ms envelope at the playing
+    // time). No new level for 150 ms hands the mouth back to the other drivers.
+    setMouthLevel: function (v) {
+      const level = Number(v);
+      voiceLevel = clamp(isFinite(level) ? level : 0, 0, 1);
+      voiceUntil = now() + VOICE_HOLD_MS;
+      driver = 'voice';
+      ensureRunning();
     },
     opennessOf: function (ch) { return openness(String(ch || ' ').charAt(0)); }
   };
