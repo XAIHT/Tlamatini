@@ -8,7 +8,24 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v1.100.0](../changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../changes/2026-12-03-v1.101.0.md)**.
+
+## Voice Mode — talking over her and the speech model from disk (v1.101.0)
+
+| Piece | Where | Role |
+|---|---|---|
+| Talk-over watch | `agents/whisperer/voice_ear_worker.py` | While she speaks in her own voice the page keeps sending frames; Silero at least `BARGE_PROB` (0.6) and louder than her echo for the preset's `barge` time (balanced 0.16 s) pauses her |
+| Short sounds | `voice_mode_settings.is_backchannel` | Up to 4 words such as "okay", "mm-hm", "yeah" within `BACKCHANNEL_MAX_S` (0.8 s) let her go on; a short sound over her answer is decoded with `BACKCHANNEL_HINT` |
+| Echo | `voice_mode_settings.is_self_echo` | Heard word pairs that are mostly hers from the last 8 s are her echo and are dropped |
+| Truncation | `voice_mode_settings.heard_text`, `voice_brain.py` | A cut answer is saved as the sentences she finished plus the cut one up to its last whole word, then `INTERRUPTED_MARK`; the model never reads the mark (`CUT_NOTE` says where she was cut) |
+| Early end of turn | `voice_ear_worker.py` | Smart Turn v3.2 (Pipecat, BSD-2) on the last 8 s of the user's voice ends a turn at once when at least `SMART_TURN_SURE` (0.93) sure |
+| Pace | `voice_mode_consumer.FramePace` | A tab may run 10 s ahead of real time; a server that stopped reading keeps up to 60 s of credit, so a stall no longer closes the session (4429) |
+| Speech model | `whisperer.local_model_source` | faster-whisper loads the model folder already on this computer before asking Hugging Face by name |
+
+`consumers.py` skips the Tier-2 orphan sweep after a spoken answer that ran no tools: on a
+4-core computer the sweep kept the server from reading the microphone for over 12 s. With
+the browser voice the turns stay half-duplex. See [Voice Mode](../voice-mode.md) and the
+[v1.101.0 release record](../changes/2026-12-03-v1.101.0.md).
 
 ## Voice Mode — the conversation lane and the Mouth (v1.100.0)
 

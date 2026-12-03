@@ -2264,32 +2264,32 @@ def sheet_torrenter():
 
 
 def sheet_current_release():
-    sh = new_sheet('Steering and spoken answers',
+    sh = new_sheet('Talking over her in Voice Mode',
                    f"Latest released version {TAG}", "presentation")
     cards = [
-        ['Steering while she works', 'Lpresentation', [
-            "The message box stays open during a chat request; Enter queues the text in the account's steering box.",
-            'Waiting messages show as chips; Cancel gives them back, and phone requests keep steering off.',
+        ['Talk over her', 'Lpresentation', [
+            'While she speaks in her own voice the Ear keeps listening; your speech pauses her in about a quarter second.',
+            'Keep talking and she stops and listens; the chat keeps only what you heard of her answer.',
         ]],
-        ['Multi-Turn reads every steer', 'Lintelligence', [
-            'The executor reads queued steers at each step and once more before the final answer, so none is lost.',
-            'Without Multi-Turn a steer runs as the next request; a bare stop message works like Cancel.',
+        ['Short sounds and echo', 'Lintelligence', [
+            'A short "okay", "mm-hm" or "yeah" lets her go on where she paused.',
+            'Her own echo, her recent words and phantom sounds are dropped before they can stop her.',
         ]],
-        ['Conversation lane', 'Ltransport', [
-            "With Multi-Turn off, a spoken turn streams the model's answer with the last 8 history messages.",
-            'A speakable filter cuts it into sentences and removes code, tables, links and markup before speech.',
+        ['What the model reads', 'Ltransport', [
+            'A cut answer is saved as heard, plus the interruption mark the chat shows.',
+            'The conversation lane removes the mark and adds a note saying where she was cut.',
         ]],
-        ['Her own voice', 'Lplatform', [
-            'The resident Mouth speaks each sentence with Kokoro on the graphics card, else Supertonic on the processor.',
-            'Female voices only (Bella, Dora); 24 kHz frames reach the page over the Voice Mode socket and play through Web Audio.',
+        ['Turns and lips', 'Lplatform', [
+            'Smart Turn v3.2 ends a turn at once when it is sure you have finished speaking.',
+            'Her lips follow the 20 ms loudness envelope of her real voice.',
         ]],
-        ['Browser voice fallback', 'Lintegration', [
-            'A sentence with no sound within 10 s, or a lost Mouth, is read by the browser voice instead.',
-            'Installed builds use the browser voice until the voice files are packaged; a source checkout uses the Phase 0 voices.',
+        ['Speech model from disk', 'Lintegration', [
+            'The Ear, the Mic, Whisperer and Video-Analyzer load faster-whisper from this computer first.',
+            'On a broken IPv6 path the first words had waited 170 s; now the model loads in about half a second.',
         ]],
         ['Recorded verification', 'Lquality', [
-            'December 1: the visible steering suite passed 22/22 checks and the Voice Mode suite 36/36, per edition.',
-            'Her voice began about 3.6 s after a question ended; Kokoro on CUDA answered in 3.4-4.7 s once warm.',
+            'December 2: talk-over 16/16 per edition (she paused about 230 ms after the first word).',
+            '15 short sounds and 15 interruptions passed per edition; a 10-minute echo soak had no false pauses.',
         ]],
     ]
     for i, (title, color, lines) in enumerate(cards):

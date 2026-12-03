@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v1.100.0](../../docs/changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
 
 
 2026-05-12: Added `Tlamatini/agent/embedding_memory_guard.py` — emits a chat-bubble warning when the configured Ollama embedding model is predicted to occupy more than 80% of total GPU VRAM. Wired into `agent/consumers.py::setup_contextual_rag_chain` after the `MSG_AGENT_LOADING_CONTEXT` broadcast and before the `asyncio.to_thread(setup_llm_with_context, ...)` call.

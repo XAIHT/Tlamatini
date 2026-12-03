@@ -1,7 +1,16 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v1.100.0](../../docs/changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
 
-## v1.100.0 — Steering and spoken answers sentence by sentence
+## v1.101.0 — Talking over her and the speech model from disk
+
+In Voice Mode the Ear listens while she speaks in her own voice: louder speech pauses her
+(about 0.25 s), words that go on interrupt her, and a short "okay" or "mm-hm" lets her go on.
+A cut answer is saved as heard plus `[interrupted by the user]`; `voice_brain` hides the mark
+from the model. faster-whisper loads from disk first (`whisperer.local_model_source`). See
+[Voice Mode](../../docs/voice-mode.md) and
+[the v1.101.0 record](../../docs/changes/2026-12-03-v1.101.0.md).
+
+## Carried from v1.100.0 — Steering and spoken answers sentence by sentence
 
 Enter queues a steer while a request runs (`agent/steering.py`); Multi-Turn reads it at the
 next step. In Voice Mode with Multi-Turn off, the conversation lane (`agent/voice_brain.py`)

@@ -8,7 +8,22 @@
 -->
 # Tlamatini — Gotchas, Build/Lint, Roadmap, Work Style
 
-> Latest released version: **[v1.100.0](../changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../changes/2026-12-03-v1.101.0.md)**.
+
+## Voice Mode: failures to avoid (v1.101.0)
+
+- faster-whisper's `WhisperModel(name)` asks Hugging Face over the network on every load;
+  with a broken IPv6 path Python tried each dead address in turn and the first words waited
+  170 s. Load the folder already on disk first (`whisperer.local_model_source`), in every
+  loader.
+- The model copied `[interrupted by the user]` from cut answers in its history and began
+  ending its own answers mid-sentence. Keep the mark out of what the model reads.
+- A quick "yeah" over her voice was written down as "yet" and stopped her: a short sound is
+  decoded with `BACKCHANNEL_HINT` first.
+- Test echo with Windows "Audio enhancements" off on the microphone: the laptop's own echo
+  cancellation hides problems another computer would have.
+- After a chat answer the server can stop reading the microphone for seconds (12 s on a
+  4-core computer); a fixed frame allowance closed those sessions as floods (4429).
 
 ## Voice Mode: failures to avoid (v1.100.0)
 

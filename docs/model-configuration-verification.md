@@ -1,6 +1,6 @@
 # Runtime and model configuration verification — 2026-09-20
 
-> Latest released version: **[v1.100.0](changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](changes/2026-12-03-v1.101.0.md)**.
 
 
 Installed application: `C:\Tlamatini\Tlamatini.exe`, version **1.63.0**.

@@ -12,7 +12,7 @@ originSessionId: f7480c2f-defb-4ab7-86cc-1d5a60ff9c71
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v1.100.0](../../docs/changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
 
 
 2026-05-07: Added `chat_agent_mouser` so Multi-Turn can move the pointer and click — needed to focus a target window (e.g. Notepad) before chat_agent_keyboarder types into it.

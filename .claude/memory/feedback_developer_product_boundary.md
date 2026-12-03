@@ -1,6 +1,6 @@
 # Developer workflow is not product UX
 
-> Latest released version: **[v1.100.0](../../docs/changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
 
 
 Angela clarified this on 2026-09-27: she is the developer using this machine;

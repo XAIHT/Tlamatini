@@ -12,7 +12,7 @@ description: How to add a new MCP-backed context provider or unified-agent tool 
 
 # Create a New MCP or Tool in Tlamatini
 
-> Latest released version: **[v1.100.0](../../docs/changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
 
 
 Follow this guide when adding:

@@ -8,7 +8,7 @@
 -->
 # Claude Opus 4.5 Python Client
 
-> Latest released version: **[v1.100.0](../../../docs/changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../../../docs/changes/2026-12-03-v1.101.0.md)**.
 
 
 A comprehensive, production-ready Python client for interacting with Claude Opus 4.5 via the Anthropic API. Supports text, images, PDFs, tools/functions, streaming, and conversation management.

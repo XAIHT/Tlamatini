@@ -282,6 +282,25 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release11010_bargein", f"RELEASED · v{facts['version']}", "Talk over her in Voice Mode",
+                "While she speaks in her own voice, talking over her pauses her and going on stops her.",
+                body=[
+                    "While she answers in her own voice, the Ear keeps listening. Speech louder than what is left "
+                    "of her echo pauses her within about a quarter of a second, and words that go on interrupt "
+                    'her; a short "okay", "mm-hm" or "yeah" lets her go on where she paused. Her own echo, '
+                    "her recent words and phantom sounds are dropped. A cut answer is saved as what was heard, "
+                    "plus the interruption mark the chat shows, which the model never reads. Smart Turn v3.2 "
+                    "can end a turn early, and her lips follow the loudness of her real voice.",
+                    "The Ear, the Mic button, the Whisperer agent and Video-Analyzer now load the speech model "
+                    "from this computer first: on a broken IPv6 path the first words had waited 170 s. Verified "
+                    "on December 2, 2026: the visible talk-over suite passed 16 of 16 checks in each edition, "
+                    "and 15 short sounds and 15 interruptions passed in each edition.",
+                ], deck_points=[
+                    ("Pause", "Talking over her pauses her in about a quarter second."),
+                    ("Stop", "Words that go on interrupt her; the chat keeps what you heard."),
+                    ("Go on", 'A short "mm-hm" lets her continue.'),
+                    ("Evidence", "16/16 per edition; first words no longer wait 170 s."),
+                ]),
         section("release11000_steering", f"RELEASED · v{facts['version']}", "Steer her while she works",
                 "The message box stays open during a request, and Multi-Turn reads each message at its next step.",
                 body=[

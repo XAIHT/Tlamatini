@@ -1,6 +1,6 @@
 # Voice Mode — talk with Tlamatini hands-free
 
-> Latest released version: **[v1.100.0](changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](changes/2026-12-03-v1.101.0.md)**.
 
 > **Phase 1 (Talk & Listen), 2026-11-29.** The visible suite (checkpoints 1–4 and 9 of the
 > design) passed 28 of 28 in both editions, and 35 of 35 on an injected modest computer
@@ -22,6 +22,7 @@
 | **Esc** | Ends Voice Mode at once |
 | **M** | Mutes / unmutes the microphone |
 | **Space** | Skips the rest of what she is saying |
+| *Talking over her* | She pauses; keep talking and she stops, or a short "mm-hm" lets her go on |
 | **Ctrl+Alt+V** | Starts or ends Voice Mode |
 | *"Goodbye, Tlamatini"* / *"Adiós, Tlamatini"* | Ends Voice Mode with a goodbye |
 
@@ -39,6 +40,25 @@ the browser voice until the voice files are packaged. With **Multi-Turn on**, th
 runs through the full chain and its tools, and she reads the whole answer when it is done.
 Visible suite, 2026-12-01: 36 of 36 in each edition; her voice began about 3.6 s after a
 question ended.
+
+## Talking over her (v1.101.0)
+
+While she answers in her own voice, the microphone stays open (the browser's echo canceller
+removes her voice) and the Ear keeps listening:
+
+* Start talking and she pauses within about a quarter of a second.
+* Keep talking and she stops and listens. The chat keeps only what you heard of her answer,
+  followed by *[interrupted by the user]*; the model never reads that mark.
+* A short "okay", "mm-hm" or "yeah" lets her go on where she paused. Her own echo and stray
+  sounds are ignored.
+
+With the browser voice the turns do not overlap, and **Space** still skips. Smart Turn v3.2
+can end your turn early when it is sure you have finished, and her lips follow her real
+voice. The speech model loads from this computer, so the first words no longer wait for an
+internet lookup (on a broken IPv6 path they had waited 170 s). Visible suites, 2026-12-02:
+talking over her passed 16 of 16 in each edition (she paused about 230 ms after the first
+word); 15 short sounds and 15 interruptions passed in each edition, and a 10-minute echo
+soak had no false pauses.
 
 ## Where it works
 
@@ -80,6 +100,8 @@ browser → the ordinary chat form → the normal answer → TLM_VOICE.speak →
 | `static/agent/js/voice_mode_capture_worklet.js` | Microphone → 16 kHz 16-bit frames |
 | `static/agent/css/voice_mode.css` | Button and stage look |
 | `agent/test_voice_mode.py` | Settings, frames, end of turn, socket, runtime, carriage |
+| `agent/test_voice_mode_barge.py` | Talking over her, short sounds, echo, truncation, Smart Turn, pace |
+| `agent/test_speech_model_offline.py` | The speech model loaded from disk first |
 
 **End of turn.** After a short pause the Ear writes down what was said and looks at the
 last words. A sentence that ends like *"and"*, *"the"*, *"que"*, *"se llama"* waits for a
@@ -106,8 +128,10 @@ The preset and the language (`auto`, `en`, `es`) are read from browser storage
    its output goes to the main Tlamatini log as `[VoiceEar]`.
 2. Audio stays in memory and is never written to disk. The log records lengths and
    timings, never your words (the chat history stores them, as for typed messages).
-3. Frames go to the server only on your turn. While she speaks, the microphone stays
-   open but its frames are thrown away (half-duplex: no echo reaches the Ear).
+3. With the browser voice, frames go to the server only on your turn; while she speaks
+   the microphone stays open but its frames are thrown away (half-duplex). While she
+   speaks in her own voice, frames also reach the Ear so you can talk over her; the
+   browser's echo canceller removes her voice, and the Ear drops what is left of her echo.
 4. Your words are sent **only** through the ordinary chat form. There is no second
    send path.
 5. Whisper's inventions from silence (*"Thank you for watching"*) are dropped; a real
@@ -119,17 +143,21 @@ The preset and the language (`auto`, `en`, `es`) are read from browser storage
 
 ## Phase 1 limits
 
-* You cannot interrupt her by talking (no barge-in yet): use **Space** or **Esc**.
+* With the browser voice you cannot interrupt her by talking: use **Space** or **Esc**.
 * No settings screen; no live captions while you talk; she starts reading only when the
   answer is complete.
 * The **🎙 spoken** badge is not stored: after a reload the message looks like a typed one.
 
 ## Checks
 
-* Unit tests (visible console): `python Tlamatini/manage.py test agent.test_voice_mode`
+* Unit tests (visible console): `python Tlamatini/manage.py test agent.test_voice_mode agent.test_voice_mode_barge agent.test_speech_model_offline`
 * Visible suite (headed Chrome, Shoter photos), checkpoints 1–4 and 9:
   `python .claude/skills/tlamatini-daily-chat-test/harness/voice_mode_visible.py` —
   28 of 28 passed on 29 November 2026.
+* Talking over her (headed Chrome, Shoter photos):
+  `python .claude/skills/tlamatini-daily-chat-test/harness/voice_mode_barge_visible.py` —
+  16 of 16 passed on 2 December 2026; `voice_mode_soak_visible.py` runs the 10-minute echo
+  soak and the 30 talk-overs.
 * A modest computer (V1): add `--profile V1`. The Ear is told it has 4 cores, 8 GB and no
   graphics card through `TLAMATINI_VOICE_PROFILE` (a JSON object such as
   `{"cores": 4, "ram_gb": 8, "gpu": false}`, for tests only; anything unreadable is ignored

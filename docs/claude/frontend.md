@@ -8,7 +8,17 @@
 -->
 # Tlamatini — Frontend Architecture
 
-> Latest released version: **[v1.100.0](../changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../changes/2026-12-03-v1.101.0.md)**.
+
+## Voice Mode — talking over her and lips from her voice (v1.101.0)
+
+While she speaks in her own voice, `voice_mode.js` keeps the microphone open (the browser's
+echo canceller removes her voice) and handles the server's `barge` events: a pause fades her
+voice out, `resumeVoice()` brings it back after a short sound, and an interruption stops her
+and tells the server how much of the cut sentence was heard, so the chat keeps only what the
+user heard. Her lips follow the 20 ms loudness envelope that comes with each sentence
+(`avatar_presence.js`). With the browser voice the turns stay half-duplex and Space skips.
+Run `collectstatic` after editing the scripts. See [Voice Mode](../voice-mode.md).
 
 ## Voice Mode — spoken answers, sentence by sentence (v1.100.0)
 

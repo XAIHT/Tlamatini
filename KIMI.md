@@ -12,9 +12,26 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v1.100.0](docs/changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](docs/changes/2026-12-03-v1.101.0.md)**.
 
-## v1.100.0 — Steering and Voice Mode answers sentence by sentence
+## v1.101.0 — Talking over her in Voice Mode, and the speech model from disk
+
+While she speaks in her own voice, the Ear keeps listening: speech louder than what is left
+of her echo pauses her within about a quarter of a second (the `barge` time of the preset in
+`agent/voice_mode_settings.py`), and words that go on interrupt her. A short "okay",
+"mm-hm" or "yeah" (`is_backchannel`) lets her go on; her own echo (`is_self_echo`) and
+phantom sounds are dropped. A cut answer is saved as what was heard, plus the
+`[interrupted by the user]` mark, which `agent/voice_brain.py` removes from what the model
+reads (a note says where she was cut). Smart Turn v3.2 can end a turn early, her lips follow
+the Mouth's 20 ms loudness envelope, `FramePace` keeps a stalled server from closing the
+session, and spoken answers without tools skip the Tier-2 orphan sweep. With the browser
+voice the turns stay half-duplex. The Ear, the Mic button, the Whisperer agent and
+Video-Analyzer load the faster-whisper model from this computer first
+(`whisperer.local_model_source`); on a broken IPv6 path the first words had waited 170 s.
+See [Voice Mode](docs/voice-mode.md) and the
+[v1.101.0 release record](docs/changes/2026-12-03-v1.101.0.md).
+
+## Carried from v1.100.0 — Steering and Voice Mode answers sentence by sentence
 
 While a chat request runs, the message box stays open: Enter queues a steer in
 `agent/steering.py`, and the Multi-Turn executor reads it at its next step (see

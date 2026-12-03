@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v1.100.0](../../docs/changes/2026-12-01-v1.100.0.md)**.
+> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
 
 
 2026-06-03: User reported a recurring Ollama error (`requested context size too large num_ctx=8192 n_ctx_train=2048`, then **`error starting llama-server: llama-server binary not found (checked: C:\Development\ollama\...)`**) and asked to **shorten prompt.pmt / Tlamatini.md** to fix it. That fix is structurally impossible — surfaced up front per [[feedback_state_constraints_upfront]].
