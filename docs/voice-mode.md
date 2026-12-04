@@ -2,6 +2,12 @@
 
 > Latest released version: **[v1.101.0](changes/2026-12-03-v1.101.0.md)**.
 
+> **Days 4 and 5 (2026-12-04), after v1.101.0 — not in a release yet.** Spoken commands,
+> Multi-Turn and Ask Execs by voice, **Config → Voice Mode**, and her voice files downloaded
+> the first time you ask. Visible suites in each edition: 32 of 32 (spoken commands and her
+> voices) and 17 of 17 (her voice files).
+> [Change record](changes/2026-12-04-voice-mode-days-4-5.md).
+
 > **Phase 1 (Talk & Listen), 2026-11-29.** The visible suite (checkpoints 1–4 and 9 of the
 > design) passed 28 of 28 in both editions, and 35 of 35 on an injected modest computer
 > (V1). The end-of-turn fix that the V1 run showed passed its visible rerun, 37 of 37 in both editions.
@@ -23,6 +29,9 @@
 | **M** | Mutes / unmutes the microphone |
 | **Space** | Skips the rest of what she is saying |
 | *Talking over her* | She pauses; keep talking and she stops, or a short "mm-hm" lets her go on |
+| *"Stop"* / *"Cancel"* | She stops talking, and a request still running is cancelled, like **Cancel** |
+| *"Be quiet"* / *"Wait"* | She stops talking and listens; a running request goes on |
+| *"Repeat that"* | She says her last answer again |
 | **Ctrl+Alt+V** | Starts or ends Voice Mode |
 | *"Goodbye, Tlamatini"* / *"Adiós, Tlamatini"* | Ends Voice Mode with a goodbye |
 
@@ -35,9 +44,11 @@ speaking as soon as her first sentence is written and keeps going sentence by se
 Her own neural voice (Bella in English, Dora in Spanish; Kokoro on the graphics card, or
 Supertonic on the processor) speaks where it is installed. Otherwise the browser voice
 reads each sentence, and the page switches to it by itself if her voice stops answering.
-A source checkout takes her voice from the Phase 0 voice environment; installed builds use
-the browser voice until the voice files are packaged. With **Multi-Turn on**, the question
-runs through the full chain and its tools, and she reads the whole answer when it is done.
+A source checkout takes her voice from the Phase 0 voice environment; an installed
+Tlamatini uses the browser voice until her voice files are on the computer (see
+[Her voice files](#her-voice-files-first-use)). With **Multi-Turn on**, the question runs
+through the full chain and its tools, and she reads the whole answer when it is done, in
+her own voice where it is installed.
 Visible suite, 2026-12-01: 36 of 36 in each edition; her voice began about 3.6 s after a
 question ended.
 
@@ -59,6 +70,71 @@ internet lookup (on a broken IPv6 path they had waited 170 s). Visible suites, 2
 talking over her passed 16 of 16 in each edition (she paused about 230 ms after the first
 word); 15 short sounds and 15 interruptions passed in each edition, and a 10-minute echo
 soak had no false pauses.
+
+## Spoken commands, Multi-Turn and Ask Execs by voice (Phase 3)
+
+A sentence that is **only** a command is never sent to the chat. Words such as "please" or
+"Tlamatini" around it change nothing, and a sentence that merely contains the word (*"Stop
+the music in the next song"*) is an ordinary message. Both languages work in both editions.
+
+| Say | What happens |
+|---|---|
+| *"Stop"*, *"Cancel"*, *"Never mind"* | She stops talking, and a request still running is cancelled, like **Cancel** |
+| *"Be quiet"*, *"Wait"*, *"Hold on"* | She stops talking and listens; a running request goes on |
+| *"Repeat that"*, *"Say that again"*, *"Pardon"* | She says her last answer again |
+
+* **Multi-Turn by voice.** While a spoken Multi-Turn request runs, she keeps listening:
+  *"Stop"* cancels it, and anything else you say steers her, as if you had typed it while
+  she works (see [Steering](steering.md)). When she finishes, she reads the answer in her
+  own voice.
+* **Ask Execs by voice.** When a tool needs your approval she asks aloud, *"May I run …?
+  Please say yes or no."* A short *"Yes"* or *"Go ahead"* runs it; *"No"* or *"Don't"*
+  refuses it, and the Proceed/Deny dialog follows your answer. If she cannot tell after two
+  tries, the dialog stays on the screen for the mouse.
+
+## Config → Voice Mode
+
+**Config → Voice Mode** saves three choices in this browser:
+
+| Setting | Choices |
+|---|---|
+| When you stop talking | **Quick**, **Balanced** (recommended) or **Patient** (the presets below) |
+| The language you speak | **English**, **Spanish**, or **Detect it** from your first words |
+| Her voice | **Her own voice** (recommended): Kokoro on an NVIDIA graphics card, else the browser voice · **Her processor voice**: Supertonic, no graphics card needed, can be slow on a modest computer · **Orpheus**: through Ollama, English only, the speech model of Config → Models → Speech · **Browser voice**: the lightest, no voice model is loaded |
+
+On a computer without an NVIDIA graphics card, *Her own voice* means the browser voice:
+there Supertonic was slower than speech (gaps between sentences) and slowed the listening,
+so it speaks only when you choose it (Angela's decision, 2026-12-04).
+
+## Her voice files (first use)
+
+An installed Tlamatini ships without her voice files (the release must stay under 2 GB) and
+speaks with the browser voice until you ask for them. Smart Turn (8 MB) is inside the
+installer.
+
+| Files | Size | For |
+|---|---|---|
+| Her own voice | about 1.5 GB | an NVIDIA card of the Turing generation (GeForce 16 and 20) or newer, with a driver for CUDA 13 |
+| Her processor voice | about 400 MB | any computer |
+
+* **Asked once.** On a computer with such a card, the first **Talk** asks once whether to
+  download her own voice; her processor voice is asked for only when you choose it in
+  Config → Voice Mode and Save. **Download** starts it; **Not now** keeps the browser voice.
+  **Her voice files** in Config → Voice Mode downloads either one any time, shows the
+  progress, and can **Cancel**.
+* **Checked.** Every file is pinned to its SHA-256; a file that does not match is deleted
+  and the voice is not installed. A broken connection resumes where it stopped. The download
+  needs about 3.5 times its size free on the disk.
+* **Shared.** The files go to `%LOCALAPPDATA%\Tlamatini\voice_models` and
+  `%LOCALAPPDATA%\Tlamatini\voice_packages`; both editions and every Tlamatini on the
+  computer share them, so each voice downloads once.
+* **Ready.** End Voice Mode and press **Talk** again to hear her new voice.
+* The Tlamatini log follows every download in `[VOICE-PACK]` lines.
+* A source checkout already speaks from its Phase 0 voice environment, so nothing is offered
+  there.
+
+DirectML (230 MB, any graphics card) was measured first and refused: Kokoro's layers do not
+run on it.
 
 ## Where it works
 
@@ -102,6 +178,12 @@ browser → the ordinary chat form → the normal answer → TLM_VOICE.speak →
 | `agent/test_voice_mode.py` | Settings, frames, end of turn, socket, runtime, carriage |
 | `agent/test_voice_mode_barge.py` | Talking over her, short sounds, echo, truncation, Smart Turn, pace |
 | `agent/test_speech_model_offline.py` | The speech model loaded from disk first |
+| `agent/voice_packs.py` | Her voice files: pins, the NVIDIA check, the offer, download, check and install (stdlib only) |
+| `agent/voice_packs_views.py` | `/agent/voice_packs/` (status), `start/` and `cancel/` |
+| `static/agent/js/voice_mode_config.js` | Config → Voice Mode and its **Her voice files** rows |
+| `agent/management/commands/check_voice_mode.py` | Release gate: starts the listening and speaking workers and the socket |
+| `agent/test_voice_mode_phase3.py` | Spoken commands, listening while she works, Ask Execs by voice, the chosen voice |
+| `agent/test_voice_packs.py` | Her voice files: pins, the offer, download and install, the endpoints, the log |
 
 **End of turn.** After a short pause the Ear writes down what was said and looks at the
 last words. A sentence that ends like *"and"*, *"the"*, *"que"*, *"se llama"* waits for a
@@ -116,8 +198,10 @@ test machine a second decode added 3–4 s to every turn).
 | **balanced** (default) | 0.9 s | 2.6 s |
 | patient | 1.4 s | 4.0 s |
 
-The preset and the language (`auto`, `en`, `es`) are read from browser storage
-`tlm_voice_mode_v1` (`{"preset": ..., "language": ...}`); there is no settings screen yet.
+**Config → Voice Mode** saves the preset, the language (`auto`, `en`, `es`) and her voice
+(`auto`, `processor`, `orpheus`, `browser`) in browser storage `tlm_voice_mode_v1`
+(`{"preset": ..., "language": ..., "voice": ...}`); the server checks them again
+(`voice_mode_settings.validate_settings`).
 
 **Close codes:** 4401 not signed in · 4403 another site · 4409 another tab took Voice Mode
 · 4413 frame too large · 4429 too many frames.
@@ -138,19 +222,22 @@ The preset and the language (`auto`, `en`, `es`) are read from browser storage
    *"Gracias"* is kept.
 6. Small computers: the Ear uses at most four threads, leaves one core free, and runs
    below normal priority there.
-7. No new download: voice detection uses the Silero files faster-whisper already has, and
-   recognition uses the same Whisper model as the Mic.
+7. Listening downloads nothing: voice detection uses the Silero files faster-whisper already
+   has, and recognition uses the same Whisper model as the Mic.
+8. Her voice files download only when a person asks (**Download**), are checked against their
+   pinned SHA-256 and installed whole or not at all, and only the speaking worker loads them:
+   the web process never imports them.
 
-## Phase 1 limits
+## Limits
 
 * With the browser voice you cannot interrupt her by talking: use **Space** or **Esc**.
-* No settings screen; no live captions while you talk; she starts reading only when the
+* No live captions while you talk. With Multi-Turn on she starts reading only when the
   answer is complete.
 * The **🎙 spoken** badge is not stored: after a reload the message looks like a typed one.
 
 ## Checks
 
-* Unit tests (visible console): `python Tlamatini/manage.py test agent.test_voice_mode agent.test_voice_mode_barge agent.test_speech_model_offline`
+* Unit tests (visible console): `python Tlamatini/manage.py test agent.test_voice_mode agent.test_voice_mode_barge agent.test_speech_model_offline agent.test_voice_mode_phase3 agent.test_voice_packs`
 * Visible suite (headed Chrome, Shoter photos), checkpoints 1–4 and 9:
   `python .claude/skills/tlamatini-daily-chat-test/harness/voice_mode_visible.py` —
   28 of 28 passed on 29 November 2026.
@@ -158,6 +245,25 @@ The preset and the language (`auto`, `en`, `es`) are read from browser storage
   `python .claude/skills/tlamatini-daily-chat-test/harness/voice_mode_barge_visible.py` —
   16 of 16 passed on 2 December 2026; `voice_mode_soak_visible.py` runs the 10-minute echo
   soak and the 30 talk-overs.
+* Spoken commands and her voices (headed Chrome, Shoter photos):
+  `python .claude/skills/tlamatini-daily-chat-test/harness/voice_mode_phase3_visible.py` —
+  32 of 32 passed in each edition on 4 December 2026.
+* Her voice files (headed Chrome, Shoter photos):
+  `python .claude/skills/tlamatini-daily-chat-test/harness/voice_packs_visible.py` copies
+  her processor voice from a local copy into a test folder, so it downloads nothing; 17 of
+  17 passed in each edition on 4 December 2026.
+* Release gate: `python Tlamatini/manage.py check_voice_mode` starts the listening and
+  speaking workers and the socket; `build.py` runs it inside the frozen app and refuses to
+  package if it fails. From source it passed in each edition on 4 December 2026; no frozen
+  build was made.
+* Endurance (headed Chrome, Shoter photos): `voice_mode_soak_visible.py --minutes 30
+  --interruptions 30` clears the chat history of the account it signs in with, plays 30
+  minutes of her answers through the speakers, then talks over her 30 times. 4 December
+  2026: English 9 of 9 (37 answers to 37 questions, no false pause, 15 of 15 short sounds
+  and 15 of 15 interruptions); Spanish 9 of 9 on the second run (46 answers to 46
+  questions, no false pause, 15 of 15 short sounds and 15 of 15 interruptions). In the
+  first Spanish run one *"Ajá"* was written down as *"Ás"* and she stopped; *"as"* is now a
+  Spanish short sound.
 * A modest computer (V1): add `--profile V1`. The Ear is told it has 4 cores, 8 GB and no
   graphics card through `TLAMATINI_VOICE_PROFILE` (a JSON object such as
   `{"cores": 4, "ram_gb": 8, "gpu": false}`, for tests only; anything unreadable is ignored
@@ -166,5 +272,5 @@ The preset and the language (`auto`, `en`, `es`) are read from browser storage
   checks for the Ear's profile, the processors, smoothness (frame time p95 ≤ 50 ms) and one
   decode per turn (every decode is logged as `VOICE-EAR decode trial` or `final`), and
   reports when your words were written down and when her voice began, measured from the end
-  of the recorded words. 35 of 35 passed on 29 November 2026, before the end-of-turn fix;
-  the run with the fix is **pending**.
+  of the recorded words. 35 of 35 passed on 29 November 2026, before the end-of-turn fix,
+  and 37 of 37 with it, in both editions.

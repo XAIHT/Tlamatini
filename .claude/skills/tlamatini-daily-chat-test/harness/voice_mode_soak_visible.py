@@ -283,6 +283,17 @@ def open_chat(browser):
         if page.locator(selector).count() and page.is_checked(selector) and page.is_enabled(selector):
             page.click(selector, force=True)
             page.wait_for_timeout(300)
+    # A soak starts from an empty chat history (2026-12-04): the last run's cut-off stories
+    # made the model answer in two sentences, and her voice then filled only half the soak.
+    try:
+        page.click(C.SEL["clean_history"])
+        page.locator(".ui-dialog-buttonpane button:has-text('Continu')").last.click(timeout=8000)
+    except Exception as exc:                        # noqa: BLE001
+        return page, "the chat history could not be cleared: %s" % str(exc)[:160]
+    say("   the chat history was cleared, so the last run's answers do not shape this one")
+    page.wait_for_timeout(2000)
+    if not vm.wait_idle(page, 240):
+        return page, "the chat never became ready after its history was cleared"
     try:
         page.wait_for_selector(vm.TALK + ":not([disabled])", timeout=120000)
     except Exception:                               # noqa: BLE001

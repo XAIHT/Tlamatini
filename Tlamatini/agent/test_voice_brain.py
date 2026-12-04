@@ -353,8 +353,9 @@ class FakeMouth:
         self.calls = []
         self.session = None
 
-    def begin(self, session_id, emit, emit_audio):
+    def begin(self, session_id, emit, emit_audio, engine="kokoro"):
         self.session = (session_id, emit, emit_audio)
+        self.engine = engine
         return {"engine": "kokoro", "device": "cuda", "voices": {"en": "af_bella", "es": "ef_dora"}}
 
     def speak(self, session_id, turn_id, sentence_id, text, language, speed=1.0):

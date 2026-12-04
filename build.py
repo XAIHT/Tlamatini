@@ -551,6 +551,9 @@ _FROZEN_REQUIRED_AGENT_MODULES = (
     "agent.voice_mode_settings",   # Voice Mode: frames, settings and word rules
     "agent.voice_brain",           # Voice Mode: the conversation lane, her streamed answer
     "agent.voice_speakable",       # Voice Mode: what she says out loud, sentence by sentence
+    "agent.voice_packs",           # Voice Mode: her voice files, downloaded only when asked
+    "agent.voice_packs_views",     # Voice Mode: the voice files' status / start / cancel addresses
+    "agent.management.commands.check_voice_mode",  # Voice Mode: the executed release gate
     "agent.steering",              # Steering: messages typed while a request runs
     "agent.agents.model_settings",  # compiled registry, independent of data paths
     "agent.services.flow_knowledge",  # new/existing pool helper refresh
@@ -1251,6 +1254,70 @@ def bundle_git(dist_manage):
     print(f"  Git bundled ({size_mb:.0f} MB). Runtime: <install_dir>/git/cmd on PATH.")
 
 
+def bundle_smart_turn(dist_manage):
+    """Carry Smart Turn (8 MB) into ``<dist>/voice_models/smart-turn`` (Angela, 2026-12-04).
+
+    Voice Mode's Ear uses it to hear the end of a turn; her voice files download later, only
+    when asked (voice_packs.py), but this small model goes inside the installer. The pin lives
+    in voice_packs.SMART_TURN (loaded by path: stdlib only). The file is taken from this build
+    machine when a copy matches the pin, else downloaded from the pinned URL and checked.
+    Without a matching file the build stops: an installer missing it would end turns worse
+    while looking complete.
+    """
+    import hashlib
+    import urllib.request
+
+    spec = importlib.util.spec_from_file_location(
+        "tlm_voice_packs_pin", Path("Tlamatini") / "agent" / "voice_packs.py")
+    pins = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pins)
+    item = pins.SMART_TURN
+
+    def matches(path):
+        if not path.is_file() or path.stat().st_size != item.size:
+            return False
+        digest = hashlib.sha256()
+        with open(path, "rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(block)
+        return digest.hexdigest() == item.sha256
+
+    cache = Path("Temp") / "voice_mode_phase0" / "models" / item.name
+    candidates = [cache]
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    if local:
+        candidates.append(Path(local) / "Tlamatini" / "voice_models" / item.name)
+    source = next((path for path in candidates if matches(path)), None)
+    if source is None:
+        print(f"\n--- Smart Turn: no local copy matches its pin; downloading {item.url} ---")
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        partial = cache.with_name(cache.name + ".partial")
+        try:
+            request = urllib.request.Request(item.url, headers={"User-Agent": "Tlamatini-build/1.0"})
+            with urllib.request.urlopen(request, timeout=120) as response, open(partial, "wb") as out:
+                shutil.copyfileobj(response, out, 1 << 20)
+            if not matches(partial):
+                raise RuntimeError("the downloaded file does not match its pinned size and SHA-256")
+            os.replace(partial, cache)
+        except Exception as exc:
+            partial.unlink(missing_ok=True)
+            raise RuntimeError(f"Smart Turn could not be fetched for the installer ({exc}). "
+                               f"Put {Path(item.name).name} (SHA-256 {item.sha256}) in {cache.parent} "
+                               f"and build again.") from exc
+        source = cache
+    dst = Path(dist_manage) / "voice_models" / item.name
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, dst)
+    if not matches(dst):
+        raise RuntimeError(f"Smart Turn's copy in the build does not match its pin: {dst}")
+    (dst.parent / "NOTICE.txt").write_text(
+        "Smart Turn v3.2 (smart-turn-v3.2-cpu.onnx) by Pipecat (Daily).\n"
+        "License: BSD 2-Clause. Source: https://huggingface.co/pipecat-ai/smart-turn-v3\n"
+        "Code and license text: https://github.com/pipecat-ai/smart-turn\n"
+        "Tlamatini's Voice Mode uses it to hear when you have finished talking.\n", encoding="utf-8")
+    print(f"  Smart Turn bundled from {source} -> {dst} ({item.size / 1e6:.1f} MB, SHA-256 checked).")
+
+
 def main():
     """Runs the PyInstaller command with correctly resolved paths."""
     build_start = time.time()
@@ -1627,6 +1694,11 @@ def main():
         # Voice Mode's conversation lane is imported lazily by the chat and host_voice.
         '--hidden-import=agent.voice_brain',
         '--hidden-import=agent.voice_speakable',
+        # Her voice files: imported by the Voice Mode runtime, consumer and urls.
+        '--hidden-import=agent.voice_packs',
+        '--hidden-import=agent.voice_packs_views',
+        # Django finds management commands by name, never through an import: name the Voice Mode gate.
+        '--hidden-import=agent.management.commands.check_voice_mode',
         '--hidden-import=daphne.server', '--hidden-import=channels',
         '--hidden-import=whitenoise.middleware', '--hidden-import=whitenoise.storage',
         '--hidden-import=django_bootstrap5',
@@ -2007,6 +2079,8 @@ def main():
 
         # Copy from the verifier inventory so newly required helpers always ship.
         copy_root_sources(repo_root, dist_manage)
+        # Voice Mode: Smart Turn goes inside the installer; her voice files download when asked.
+        bundle_smart_turn(dist_manage)
 
         # Runtime directory trees. Only the decorative images gallery is optional.
         optional_dir_copies = {
@@ -2238,6 +2312,14 @@ def main():
             res = run_cmd(["check_terminater"], timeout=300)
             if res.returncode != 0:
                 raise RuntimeError("Frozen terminater check failed; refusing to package the terminals")
+
+            # Voice Mode (the Talk button): both workers are LOOSE scripts run by the carried Python and
+            # import the settings module from the installation root, so only starting them proves they
+            # work. Also the Ear's speech libraries and the browser socket. A Mouth with no neural voice
+            # yet is fine: the browser voice speaks until her voice files are on the computer.
+            res = run_cmd(["check_voice_mode"], timeout=420)
+            if res.returncode != 0:
+                raise RuntimeError("Frozen Voice Mode check failed; refusing to package the Talk button")
 
             # 8d) Rename executable manage -> Tlamatini
             try:

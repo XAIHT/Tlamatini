@@ -14,8 +14,10 @@ Every call that a consumer makes per audio frame or per sentence is non-blocking
 frames go into an outbox that one writer thread sends, in order, together with the
 control messages.
 
-The Mouth (Phase 2) speaks with Kokoro on an NVIDIA graphics card or Supertonic on the
-processor. Until the voice runtime is packaged (Voice Mode day 5), a source checkout
+The Mouth (Phase 2) speaks with the voice chosen in Config -> Voice Mode (Phase 3):
+Kokoro on an NVIDIA graphics card (the default; without one the page speaks with the
+browser voice), Supertonic on the processor, or Orpheus through Ollama (English only).
+A different choice restarts the Mouth. Until the voice runtime is packaged (Voice Mode day 5), a source checkout
 runs the Mouth with the Phase 0 voice environment when it exists (Angela's choice,
 2026-12-01); otherwise it uses the Ear's interpreter, and without the voice libraries
 there the Mouth says so and the page speaks with the browser voice.
@@ -34,6 +36,7 @@ import threading
 import time
 
 from . import voice_mode_settings as vms
+from . import voice_packs
 from .path_guard import get_app_temp_root
 from .services.agent_paths import get_agents_root
 
@@ -61,6 +64,10 @@ def _phase0_root():
     return Path(get_app_temp_root()) / "voice_mode_phase0"
 
 
+CARRIED_PYTHON = "Tlamatini's Python"
+PHASE0_ORIGIN = "the Phase 0 voice environment"
+
+
 def voice_python():
     """The Mouth's interpreter and where it came from.
 
@@ -75,20 +82,32 @@ def voice_python():
         for name in ("venv_gpu", "venv"):
             candidate = _phase0_root() / name / "Scripts" / "python.exe"
             if candidate.is_file():
-                return str(candidate), "the Phase 0 voice environment (%s)" % name
+                return str(candidate), "%s (%s)" % (PHASE0_ORIGIN, name)
     from .chat_agent_runtime import _resolve_python_executable
-    return _resolve_python_executable(), "Tlamatini's Python"
+    return _resolve_python_executable(), CARRIED_PYTHON
+
+
+def developer_voice():
+    """True when the Mouth runs in a source checkout's Phase 0 voice environment, which
+    already has every voice library: no voice files to offer. TLAMATINI_VOICE_PYTHON is
+    not one: tests point it at a Python without them, so the voice files are offered there."""
+    try:
+        return voice_python()[1].startswith(PHASE0_ORIGIN)
+    except Exception:  # noqa: BLE001 - an installation's own Python
+        return False
 
 
 def voice_models_dir():
-    """The folder that holds the voice model files (this runtime never downloads them)."""
+    """The folder that holds the voice model files. This runtime never downloads them: the
+    voice packs (voice_packs.py) put them in %LOCALAPPDATA%\\Tlamatini\\voice_models when a
+    person asks for her voice."""
     candidates = []
     explicit = os.environ.get("TLAMATINI_VOICE_MODELS", "").strip()
     if explicit:
         candidates.append(Path(explicit))
-    local = os.environ.get("LOCALAPPDATA", "").strip()
-    if local:
-        candidates.append(Path(local) / "Tlamatini" / "voice_models")
+    packs = voice_packs.models_dir()
+    if packs is not None:
+        candidates.append(packs)
     if not getattr(sys, "frozen", False):
         candidates.append(_phase0_root() / "models")
     for folder in candidates:
@@ -102,7 +121,8 @@ SMART_TURN_FILE = Path("smart-turn") / "smart-turn-v3.2-cpu.onnx"
 
 def smart_turn_model():
     """Smart Turn's model file for the Ear, or None (the pause and the words then decide the
-    end of a turn, as in Phase 1). Like the voices, it is never downloaded here."""
+    end of a turn, as in Phase 1). It is never downloaded here: an installation carries it
+    beside Tlamatini.exe in voice_models\\smart-turn (8 MB, build.py)."""
     explicit = os.environ.get("TLAMATINI_SMART_TURN", "").strip()
     if explicit:
         return Path(explicit) if os.path.isfile(explicit) else None
@@ -110,9 +130,11 @@ def smart_turn_model():
     models = os.environ.get("TLAMATINI_VOICE_MODELS", "").strip()
     if models:
         candidates.append(Path(models) / SMART_TURN_FILE)
-    local = os.environ.get("LOCALAPPDATA", "").strip()
-    if local:
-        candidates.append(Path(local) / "Tlamatini" / "voice_models" / SMART_TURN_FILE)
+    if getattr(sys, "frozen", False):
+        candidates.append(Path(sys.executable).resolve().parent / "voice_models" / SMART_TURN_FILE)
+    packs = voice_packs.models_dir()
+    if packs is not None:
+        candidates.append(packs / SMART_TURN_FILE)
     if not getattr(sys, "frozen", False):
         candidates.append(_phase0_root() / "models" / SMART_TURN_FILE)
     for path in candidates:
@@ -121,7 +143,31 @@ def smart_turn_model():
     return None
 
 
-def mouth_launch():
+def orpheus_env(config=None):
+    """What the Mouth needs for Orpheus (Config -> Voice Mode: Orpheus): the Ollama server, its
+    token, and the Talker model and voice of Config -> Models. Given in the worker's
+    environment, never logged."""
+    if config is None:
+        try:
+            from .config_loader import load_config
+            config = load_config()
+        except Exception:  # noqa: BLE001 - Orpheus then says what is missing
+            config = {}
+    env = {
+        "TLAMATINI_ORPHEUS_URL": str(config.get("ollama_base_url") or "http://127.0.0.1:11434").strip(),
+        "TLAMATINI_ORPHEUS_MODEL": str(config.get("talker_model") or "legraphista/Orpheus:latest").strip(),
+        "TLAMATINI_ORPHEUS_VOICE": str(config.get("talker_voice") or "tara").strip(),
+    }
+    token = str(config.get("ollama_token") or "").strip()
+    if token:
+        env["TLAMATINI_ORPHEUS_TOKEN"] = token
+    return env
+
+
+def mouth_launch(engine="kokoro"):
+    """The Mouth's interpreter, script and environment. ``engine`` is her voice as chosen in
+    Config -> Voice Mode (``vms.VOICE_ENGINES``); a TLAMATINI_VOICE_ENGINE already set for
+    this process (tests, developers) wins."""
     executable, origin = voice_python()
     if getattr(sys, "frozen", False) and not os.path.isfile(executable):
         raise RuntimeError("Tlamatini's carried Python is missing. Repair the installation.")
@@ -132,7 +178,16 @@ def mouth_launch():
     models = voice_models_dir()
     if models is not None:
         env["TLAMATINI_VOICE_MODELS"] = str(models)
-    log.info("[VOICE-MODE] Mouth interpreter: %s (%s); voice models: %s.", executable, origin, models)
+    forced = os.environ.get("TLAMATINI_VOICE_ENGINE", "").strip().lower()
+    env["TLAMATINI_VOICE_ENGINE"] = forced or str(engine or "kokoro")
+    if env["TLAMATINI_VOICE_ENGINE"] == "orpheus":
+        env.update(orpheus_env())
+    packages = voice_packs.package_dirs()
+    if packages:
+        env["TLAMATINI_VOICE_PACKAGES"] = os.pathsep.join(packages)
+    log.info("[VOICE-MODE] Mouth interpreter: %s (%s); voice models: %s; voice packs: %s; engine: %s%s.",
+             executable, origin, models, ", ".join(Path(folder).name for folder in packages) or "none",
+             env["TLAMATINI_VOICE_ENGINE"], " (TLAMATINI_VOICE_ENGINE)" if forced else "")
     return executable, script, env
 
 
@@ -414,18 +469,23 @@ class EarRuntime(_Worker):
         self._send(vms.WIRE_JSON, {"action": "begin", "session_id": session_id,
                                     "settings": vms.validate_settings(settings), "hint": vms.clean_hint(hint)})
 
-    def listen(self, session_id, turn_id):
+    def listen(self, session_id, turn_id, answer=False):
+        """``answer`` (Phase 3): this turn answers her yes-or-no question; one short word counts."""
         if self._owns(session_id):
-            self._send(vms.WIRE_JSON, {"action": "listen", "session_id": session_id, "turn_id": int(turn_id)})
+            self._send(vms.WIRE_JSON, {"action": "listen", "session_id": session_id, "turn_id": int(turn_id),
+                                        "answer": bool(answer)})
 
     def pause(self, session_id):
         if self._owns(session_id):
             self._send(vms.WIRE_JSON, {"action": "pause", "session_id": session_id})
 
-    def watch(self, session_id, turn_id):
-        """Her answer to ``turn_id`` is playing in her own voice: listen for talking over her."""
+    def watch(self, session_id, turn_id, hold=False):
+        """Her answer to ``turn_id`` is playing in her own voice: listen for talking over her.
+        ``hold`` (Phase 3): she is working on a spoken request and silent; nothing heard takes
+        the turn, every phrase is written down and the session decides (stop / steer)."""
         if self._owns(session_id):
-            self._send(vms.WIRE_JSON, {"action": "watch", "session_id": session_id, "turn_id": int(turn_id)})
+            self._send(vms.WIRE_JSON, {"action": "watch", "session_id": session_id, "turn_id": int(turn_id),
+                                        "hold": bool(hold)})
 
     def barge_resume(self, session_id, token):
         """That short sound was only "mm-hm" (or her own echo): she goes on."""
@@ -453,9 +513,22 @@ class MouthRuntime(_Worker):
     def __init__(self):
         super().__init__()
         self._header = None      # the sentence whose audio is arriving
+        self.engine = "kokoro"   # her voice the running worker was started with
+        self.packs = ()          # ...and the voice packs installed when it started
 
     def _launch(self):
-        return mouth_launch()
+        self.packs = tuple(voice_packs.package_dirs())
+        return mouth_launch(self.engine)
+
+    def _restart(self):
+        """Her voice was changed in Config -> Voice Mode: the worker starts again with it.
+        The old connection is forgotten first, so its closing is not reported as a loss."""
+        self.close()
+        with self._state:
+            self.connection = None
+            outbox, self.outbox = self.outbox, None
+        if outbox is not None:
+            outbox.put(None)
 
     def _ready(self, info):
         if info.get("engine") in (None, "", "none"):
@@ -469,10 +542,22 @@ class MouthRuntime(_Worker):
     def neural(self):
         return self.info.get("engine") not in (None, "", "none")
 
-    def begin(self, session_id, emit, emit_audio):
-        """Start speaking for a session; returns what the worker can do (engine, device, voices)."""
+    def begin(self, session_id, emit, emit_audio, engine="kokoro"):
+        """Start speaking for a session with her voice ``engine`` (``vms.VOICE_ENGINES``);
+        returns what the worker can do (engine, device, voices)."""
         if os.environ.get("TLAMATINI_NO_AUDIO") == "1":
             raise RuntimeError("Audio is off (TLAMATINI_NO_AUDIO): the page uses the browser voice.")
+        engine = str(engine or "kokoro")
+        installed = engine == self.engine and tuple(voice_packs.package_dirs()) != self.packs
+        if engine != self.engine or installed:
+            if self.connection is not None:
+                if installed:
+                    log.info("[VOICE-MODE] Her voice files were installed; the speaking worker starts again.")
+                else:
+                    log.info("[VOICE-MODE] Her voice changed (%s -> %s); the speaking worker starts again.",
+                             self.engine, engine)
+                self._restart()
+            self.engine = engine
         self.ensure_ready()
         with self._state:
             self.session = (session_id, emit, emit_audio)

@@ -126,11 +126,38 @@
   color: #0f2b2c; background: linear-gradient(110deg, #9ef0df, #f2d59a);
 }
 
+/* Config -> Voice Mode: her voice files (voice_packs.py), downloaded only when asked. */
+.tlm-voice-packs-note { margin: 2px 0 6px; font-size: .8rem; line-height: 1.4; color: var(--tlm-dlg-muted, #9ca2ba); }
+.tlm-voice-pack {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px;
+  margin: 8px 0 0; padding: 8px 10px; border-radius: var(--tlm-dlg-radius-sm, 6px);
+  border: var(--tlm-dlg-hairline, 1px solid rgba(255,255,255,.08)); background: rgba(0,0,0,.14);
+}
+.tlm-voice-pack-text strong { display: block; font-size: .88rem; color: var(--tlm-dlg-text, #f0f1f7); }
+.tlm-voice-pack-text small { display: block; margin-top: 2px; font-size: .78rem; line-height: 1.35; color: var(--tlm-dlg-muted, #9ca2ba); }
+.tlm-voice-pack[data-state="installed"] .tlm-voice-pack-text small { color: #7fe0c8; }
+.tlm-voice-pack[data-state="failed"] .tlm-voice-pack-text small,
+.tlm-voice-pack[data-state="unavailable"] .tlm-voice-pack-text small { color: #f3d29a; }
+.tlm-voice-pack-action {
+  min-width: 96px; padding: 6px 12px; cursor: pointer; color: var(--tlm-dlg-title, #fff);
+  font-family: var(--tlm-dlg-font, 'Nunito', sans-serif); font-size: .82rem; font-weight: 700; line-height: 1.2;
+  border: var(--tlm-dlg-border, 1px solid rgba(255,255,255,.12)); border-radius: var(--tlm-dlg-radius-sm, 6px);
+  background: var(--tlm-dlg-accent, #55bbaa);
+}
+.tlm-voice-pack-action:hover:not(:disabled) { background: var(--tlm-dlg-accent-hover, #469f91); }
+.tlm-voice-pack-action[data-kind="cancel"] { background: var(--tlm-dlg-btn-secondary, rgba(255,255,255,.08)); }
+.tlm-voice-pack-action[data-kind="cancel"]:hover:not(:disabled) { background: var(--tlm-dlg-btn-secondary-hover, rgba(255,255,255,.14)); }
+.tlm-voice-pack-action:disabled { opacity: .5; cursor: not-allowed; }
+.tlm-voice-pack-action:focus-visible { outline: 2px solid rgba(85,187,170,.65); outline-offset: 2px; }
+.tlm-voice-pack-bar { grid-column: 1 / -1; display: block; height: 5px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.08); }
+.tlm-voice-pack-bar[hidden] { display: none; }
+.tlm-voice-pack-bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #6be3cf, #f2c87a); transition: width .4s linear; }
+
 @keyframes voice-mode-breathe { 50% { opacity: .4; filter: blur(6px); } }
 @keyframes voice-mode-turn { to { transform: rotate(360deg); } }
 @keyframes voice-mode-pulse { 50% { transform: scale(.86); } }
 @media (prefers-reduced-motion: reduce) {
-  #voice-mode-button, #voice-mode-button::before, .voice-stage-orb, #voice-stage-meter i {
+  #voice-mode-button, #voice-mode-button::before, .voice-stage-orb, #voice-stage-meter i, .tlm-voice-pack-bar i {
     transition: none; animation: none !important;
   }
 }

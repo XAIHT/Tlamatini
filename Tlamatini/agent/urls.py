@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 
 from . import views, flow_file_views, model_brain_views, usage_views, terminal_views
 from . import canvas_file_views, interaction_settings, torrenter_views, host_voice_views
+from . import voice_packs_views
 from . import remote_response_files
 from . import remote_mobile_views
 from . import remote_controller_views
@@ -50,6 +51,9 @@ urlpatterns = [
     path('voice/host/speak/', secure_post(host_voice_views.speak_view), name='host_voice_speak'),
     path('voice/host/status/', secure_get(host_voice_views.status_view), name='host_voice_status'),
     path('voice/host/stop/', secure_post(host_voice_views.stop_view), name='host_voice_stop'),
+    path('voice_packs/', secure_get(voice_packs_views.status_view), name='voice_packs'),
+    path('voice_packs/start/', secure_post(voice_packs_views.start_view), name='voice_packs_start'),
+    path('voice_packs/cancel/', secure_post(voice_packs_views.cancel_view), name='voice_packs_cancel'),
     path('canvas/save/', secure_post(canvas_file_views.save), name='canvas_save'),
     path('canvas/read/', secure_post(canvas_file_views.read), name='canvas_read'),
     path('usage/', secure_get(usage_views.usage_view), name='usage'),

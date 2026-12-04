@@ -45,6 +45,7 @@ REQUIRED_STATIC = (
     "agent/js/usage_dashboard.js", "agent/css/usage_dashboard.css",
     "agent/js/chat_dictation.js", "agent/js/mic_settings.js", "agent/css/chat_dictation.css",
     "agent/js/voice_mode.js", "agent/js/voice_mode_capture_worklet.js", "agent/css/voice_mode.css",
+    "agent/js/voice_mode_config.js",
     "agent/js/chat_steering.js", "agent/css/chat_steering.css",
     "agent/css/prompt_flow_panel.css",
     "agent/css/flow_canvas.css",

@@ -176,6 +176,7 @@ const EXEC_PERM_DENY_CSS = {
 // followed by the dialog's close handler, which also defaults to deny).
 let _execPermDecisionSent = false;
 let _execPermRequestId = null;
+let _execPermAnswer = null;      // the open prompt's answer path, for Voice Mode (see TlmExecPermission)
 const _execPermResolvedIds = new Set();
 
 function rememberExecPermissionResolution(requestId) {
@@ -241,6 +242,13 @@ function showExecPermissionDialog(detail) { // eslint-disable-line no-unused-var
             decision: decision
         }));
     }
+    // Voice Mode answers with a spoken yes or no through the same path as the buttons.
+    _execPermAnswer = function (decision) {
+        if (_execPermRequestId !== requestId || _execPermDecisionSent) return false;
+        sendDecision(decision);
+        try { $('#exec-permission-dialog-message').dialog('close'); } catch (e) { /* Already closed. */ }
+        return true;
+    };
 
     try {
         if ($('#exec-permission-dialog-message').hasClass('ui-dialog-content')) {
@@ -270,6 +278,9 @@ function showExecPermissionDialog(detail) { // eslint-disable-line no-unused-var
             // decision was already sent by one of the buttons).
             sendDecision('deny');
             if (_execPermRequestId === requestId) _execPermRequestId = null;
+            try {      // Voice Mode stops asking this question aloud (voice_mode.js)
+                document.dispatchEvent(new CustomEvent('tlm:exec-permission-closed', { detail: { request_id: requestId } }));
+            } catch (e) { /* Voice Mode is optional. */ }
         },
         create: function () {
             $(this).parent().find('.ui-dialog-buttonpane button:contains("Proceed")').css(EXEC_PERM_PROCEED_CSS);
@@ -295,6 +306,11 @@ function showExecPermissionDialog(detail) { // eslint-disable-line no-unused-var
     $('#exec-permission-dialog-message').dialog('open');
     $('.ui-dialog-buttonpane button:contains("Proceed")').css(EXEC_PERM_PROCEED_CSS);
     $('.ui-dialog-buttonpane button:contains("Deny")').css(EXEC_PERM_DENY_CSS);
+    try {      // In Voice Mode she asks this question aloud (voice_mode.js)
+        document.dispatchEvent(new CustomEvent('tlm:exec-permission', { detail: {
+            request_id: requestId, tool_name: detail.tool_name || '', agent_display: detail.agent_display || '',
+            kind: detail.kind || '' } }));
+    } catch (e) { /* Voice Mode is optional. */ }
 }
 
 /**
@@ -335,6 +351,17 @@ function dismissExecPermissionDialogForRuntimeProceed() { // eslint-disable-line
     // working byte-for-byte.
     dismissExecPermissionDialogSilently('runtime-proceed');
 }
+
+// Voice Mode (voice_mode.js) asks the open Proceed/Deny question aloud and answers it with
+// the user's spoken yes or no - through the very same decision path as the two buttons.
+window.TlmExecPermission = {
+    current() { return _execPermRequestId; },
+    answer(decision, requestId) {
+        if (!['proceed', 'deny'].includes(decision) || typeof _execPermAnswer !== 'function') return false;
+        if (requestId && requestId !== _execPermRequestId) return false;
+        return _execPermAnswer(decision) === true;
+    },
+};
 
 // ----------------------------------------------------------------
 // Omissions dialog

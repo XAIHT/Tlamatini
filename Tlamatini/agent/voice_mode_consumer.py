@@ -23,6 +23,14 @@ answer is spoken or written, the user's words become the next turn, and the save
 answer is shortened to what was really heard (the page reports where she was cut).
 A short "mm-hm", her own echo or a cough lets her go on where she paused.
 
+Phase 3: a whole spoken "stop", "be quiet" or "repeat" is tagged as a command on the
+``final`` event (the page never sends it to the chat). The page's ``say`` action has her
+own voice say any text as a turn of its own - a Multi-Turn answer, a repeat, her
+question before a tool runs (Ask Execs by voice, answered with a spoken yes or no) or a
+short notice. While a spoken Multi-Turn request runs, ``watch`` with ``thinking`` keeps
+the Ear listening without taking the turn: "stop" cancels the request and other words
+are handed back to the page, which steers her with them.
+
 One live session per web process. A second tab, or a second account, that starts
 Voice Mode takes it over and the first tab is closed with 4409.
 Close codes: 4401 not signed in · 4403 another site · 4409 taken over by another
@@ -40,6 +48,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
 from . import voice_mode_settings as vms
+from . import voice_packs
 from .chat_voice_consumer import same_origin
 from .constants import VOICE_MODE_FAREWELL, VOICE_MODE_GREETING, display_name, say
 from .voice_mode_runtime import ear, mouth
@@ -57,6 +66,8 @@ _LIVE = {"consumer": None}
 FRAME_AHEAD_S = 10.0
 FRAME_CREDIT_S = 60.0
 VOICE_WAIT_SECONDS = 25     # after the Ear is ready: how long the page waits for her neural voice
+SAY_MAX_CHARS = 8000        # Phase 3 "say": the most of one answer she reads aloud (as the page does)
+SAY_KINDS = ("answer", "repeat", "question", "notice")   # a "question" is answered by yes or no
 
 
 class FramePace:
@@ -150,6 +161,7 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         self.neural = False
         self.answer = None
         self.watching = False        # her answer is playing: the Ear listens for talking over her
+        self.thinking = False        # Phase 3: a spoken request runs; the Ear listens for "stop" and steering
         self.barge_from = None       # the answer just cut: its last frames still count
         self.said = deque(maxlen=12)  # (time, sentence) as she said them: for the self-echo guard
         self.records = {}            # turn -> her answer (sentences, what played, saved message)
@@ -202,13 +214,15 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
             if action == "hello":
                 await self._hello(message)
             elif action == "listen":
-                await self._listen(message.get("turn_id"))
+                await self._listen(message.get("turn_id"), message.get("answer") is True)
             elif action == "pause":
                 await self._pause()
             elif action == "skip":
                 await self._skip(message.get("turn_id"))
             elif action == "watch":
-                await self._watch(message.get("turn_id"))
+                await self._watch(message.get("turn_id"), message.get("thinking") is True)
+            elif action == "say":
+                await self._say(message)
             elif action == "mark":
                 await self._mark(message)
             elif action == "end":
@@ -252,13 +266,13 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         session_id = uuid.uuid4().hex
         self.session_id, self.starting, self.cancelled = session_id, True, False
         self.turn_id, self.listening, self.answer, self.neural = 0, False, None, False
-        self.watching, self.barge_from, self.records = False, None, {}
+        self.watching, self.thinking, self.barge_from, self.records = False, False, None, {}
         self.said.clear()
         fixed = settings["language"]
         self.language = vms.EDITION_LANGUAGE if fixed == "auto" else fixed
         self.heard_language = self.language
         await self.emit({"event": "starting"})
-        voice_task = asyncio.create_task(self._start_voice(session_id))
+        voice_task = asyncio.create_task(self._start_voice(session_id, settings["voice"]))
         try:
             await asyncio.to_thread(ear.begin, session_id, settings, hint, self._relay)
         except Exception as exc:
@@ -298,21 +312,28 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         await self._sentence(turn, text, pronounce(text, self.heard_language))
         await self._on_out(("answer_done", turn, False))
 
-    async def _start_voice(self, session_id):
-        """Her neural voice; on any problem the page speaks with the browser voice."""
+    async def _start_voice(self, session_id, choice="auto"):
+        """Her neural voice, as chosen in Config -> Voice Mode; on any problem the page
+        speaks with the browser voice. "browser" starts no speaking worker at all."""
+        if choice == "browser":
+            return {"engine": "browser", "choice": choice, "chosen": True}
         try:
-            info = await asyncio.to_thread(mouth.begin, session_id, self._mouth_event, self._mouth_audio)
+            info = await asyncio.to_thread(mouth.begin, session_id, self._mouth_event, self._mouth_audio,
+                                           vms.VOICE_ENGINES.get(choice, "kokoro"))
         except Exception as exc:  # noqa: BLE001 - the session goes on with the browser voice
             log.warning("[VOICE-MODE] Her neural voice could not start: %s", exc)
-            return {"engine": "browser", "reason": str(exc)[:200]}
+            return {"engine": "browser", "choice": choice, "reason": str(exc)[:200]}
         if self.session_id != session_id:
             await asyncio.to_thread(mouth.end, session_id)
-            return {"engine": "browser", "reason": "the session ended"}
+            return {"engine": "browser", "choice": choice, "reason": "the session ended"}
         neural = info.get("engine") not in (None, "", "none")
         if self.session_id == session_id:
             self.neural = neural
-        return {"engine": info.get("engine") if neural else "browser", "device": info.get("device", ""),
-                "voices": info.get("voices", {}), "problems": list(info.get("problems") or [])[:2]}
+        # Without her voice files the page offers to download them (asked once, voice_mode.js).
+        return {"engine": info.get("engine") if neural else "browser", "choice": choice,
+                "device": info.get("device", ""), "voices": info.get("voices", {}),
+                "problems": list(info.get("problems") or [])[:2],
+                "offer": await asyncio.to_thread(voice_packs.offer, choice, neural)}
 
     def _voice_late(self, session_id, task):
         """Her neural voice became ready after the session started: tell the page."""
@@ -321,35 +342,75 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         voice = task.result()
         self.post(("voice", voice))
 
-    async def _listen(self, turn_id):
+    async def _listen(self, turn_id, answer=False):
+        """The user's turn. ``answer`` (Phase 3): it answers her yes-or-no question, so the Ear
+        takes even one short word ("sí") as a turn instead of dropping it as a click."""
         if not self.session_id or self.starting:
             raise ValueError("Voice Mode is not ready.")
         if type(turn_id) is not int or not self.turn_id < turn_id <= self.turn_id + 1000:
             raise ValueError("Invalid turn.")
         self.turn_id = turn_id
         self.listening = True
-        self.watching, self.barge_from = False, None
+        self.watching, self.thinking, self.barge_from = False, False, None
         try:
-            ear.listen(self.session_id, turn_id)
+            ear.listen(self.session_id, turn_id, answer=answer)
         except RuntimeError:
             await self._lost()
 
-    async def _watch(self, turn_id):
-        """Her answer began playing in her own voice: listen for the user talking over her."""
+    async def _watch(self, turn_id, thinking=False):
+        """Her answer began playing in her own voice: listen for the user talking over her.
+
+        ``thinking`` (Phase 3): a spoken request is running and she is not speaking yet. The
+        Ear keeps listening in the same way, but nothing it hears takes the turn: "stop"
+        cancels the request, and other words are handed to the page to steer her with."""
         answer = self.answer
         if (not self.session_id or self.starting or type(turn_id) is not int or turn_id != self.turn_id
-                or self.listening or not answer or answer["turn"] != turn_id or not answer["neural"]
-                or answer["skipped"]):
+                or self.listening):
             return
-        self.watching = True
+        if thinking:
+            if answer and answer["turn"] == turn_id and not answer.get("done"):
+                return       # she is already answering this turn
+        elif not answer or answer["turn"] != turn_id or not answer["neural"] or answer["skipped"]:
+            return
+        self.watching, self.thinking = True, thinking
         try:
-            ear.watch(self.session_id, turn_id)
+            ear.watch(self.session_id, turn_id, hold=thinking)
         except RuntimeError:
             await self._lost()
+
+    async def _say(self, message):
+        """Phase 3: her voice says this text as a turn of its own - a Multi-Turn answer, her
+        last answer again ("repeat"), her question before a tool runs (Ask Execs by voice) or
+        a short notice. The page gives every one a NEW turn number, so its audio can never mix
+        with another answer's. The page sends what it shows; the lane's chunker makes it
+        speakable."""
+        turn = message.get("turn_id")
+        if not self.session_id or self.starting:
+            raise ValueError("Voice Mode is not ready.")
+        if type(turn) is not int or not self.turn_id < turn <= self.turn_id + 1000:
+            raise ValueError("Invalid turn.")
+        text = str(message.get("text") or "").strip()[:SAY_MAX_CHARS]
+        if not text:
+            raise ValueError("Nothing to say.")
+        kind = message.get("kind") if message.get("kind") in SAY_KINDS else "answer"
+        if self.listening or self.watching:
+            await self._pause()       # the Ear rests (also the watch while she worked): she speaks now
+        self.turn_id = turn
+        self.barge_from = None
+        from .voice_speakable import SpeechChunker
+        chunker = SpeechChunker(self.heard_language)
+        sentences = chunker.feed(text) + chunker.finish()
+        log.info("[VOICE-MODE] Turn %s: she says a %s (%s sentences, %s characters).", turn, kind,
+                 len(sentences), len(text))
+        await self._on_out(("answer_start", turn, None, kind))
+        for sentence in sentences:
+            await self._sentence(turn, sentence.text, sentence.spoken)
+        await self._on_out(("answer_done", turn, False))
 
     async def _pause(self):
         self.listening = False
         self.watching = False
+        self.thinking = False
         if self.session_id and not self.starting:
             try:
                 ear.pause(self.session_id)
@@ -386,6 +447,7 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         self.cancelled = True
         self.listening = False
         self.watching = False
+        self.thinking = False
         self.answer = None
         if _LIVE["consumer"] is self:
             _LIVE["consumer"] = None
@@ -401,6 +463,7 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         self.session_id = None
         self.listening = False
         self.watching = False
+        self.thinking = False
         if _LIVE["consumer"] is self:
             _LIVE["consumer"] = None
         await self.emit({"event": "error", "code": "ear_lost"})
@@ -437,12 +500,27 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
                 await self.emit({"event": "dropped", "turn_id": turn, "reason": str(event.get("reason", ""))})
         elif kind == "barge_start":
             if self.watching and turn == self.turn_id:
+                if self.thinking:
+                    await self.emit({"event": "thinking_hear", "turn_id": turn})
+                    return
                 log.info("[VOICE-MODE] Turn %s: the user is talking over her; her voice pauses.", turn)
                 await self.emit({"event": "barge", "phase": "pause", "turn_id": turn})
+        elif kind == "hold_long":
+            if self.watching and self.thinking and turn == self.turn_id:
+                await self.emit({"event": "thinking_heard", "turn_id": turn, "text": "", "command": None,
+                                 "long": True})
         elif kind == "barge_short":
             if not self.watching or turn != self.turn_id:
                 return
-            reason = barge_reason(str(event.get("text") or ""), event.get("stats"), self._recent_said())
+            if self.thinking:
+                await self._thinking_heard(turn, event)
+                return
+            text = str(event.get("text") or "")
+            reason = barge_reason(text, event.get("stats"), self._recent_said())
+            answer = self.answer
+            if (reason == "backchannel" and answer and answer.get("kind") == "question"
+                    and vms.yes_no(text)):
+                reason = None      # her question was answered: "yes" is the answer, not "mm-hm"
             try:
                 if reason:
                     ear.barge_resume(self.session_id, event.get("token") or 0)
@@ -458,7 +536,7 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
             else:
                 await self._interrupt(turn, "short")
         elif kind == "barge_in":
-            if self.watching and turn == self.turn_id:
+            if self.watching and not self.thinking and turn == self.turn_id:
                 await self._interrupt(turn, str(event.get("reason") or "long"))
         elif kind == "final":
             if turn != self.turn_id:
@@ -483,10 +561,14 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
             # Lengths only: the words themselves are saved by the chat, never in this log.
             log.info("[VOICE-MODE] Turn %s heard: %s characters, %ss of speech, decoded in %s ms.",
                      turn, len(text), event.get("speech_seconds"), event.get("decode_ms"))
+            command = vms.spoken_command(text, language)
+            if command:
+                log.info("[VOICE-MODE] Turn %s: a spoken command (%s); it is not sent to the chat.", turn, command)
             await self.emit({"event": "final", "turn_id": turn, "text": text, "language": language,
                              "speech_seconds": event.get("speech_seconds"),
                              "decode_ms": event.get("decode_ms"),
-                             "goodbye": vms.is_goodbye(text, language)})
+                             "goodbye": command == "goodbye", "command": command,
+                             "answer": vms.yes_no(text)})
         elif kind == "notice":
             await self.emit({"event": "notice", "code": str(event.get("code", ""))})
         elif kind == "error":
@@ -495,6 +577,28 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
                 await self._lost()
             else:
                 await self.emit({"event": "error", "code": code})
+
+    # ------------------------------------------------- while she works (Phase 3)
+    async def _thinking_heard(self, turn, event):
+        """Words said while a spoken request runs. Nothing here takes the turn: the Ear goes
+        on watching. A cough, an "mm-hm" or her own echo changes nothing; "stop" cancels the
+        request (the page presses Cancel); other words go to the page, which steers her."""
+        text = str(event.get("text") or "").strip()
+        try:
+            ear.barge_resume(self.session_id, event.get("token") or 0)
+        except RuntimeError:
+            await self._lost()
+            return
+        if (vms.phantom_reason(text, event.get("stats")) or vms.is_backchannel(text)
+                or vms.is_self_echo(text, self._recent_said())):
+            await self.emit({"event": "thinking_quiet", "turn_id": turn})
+            return
+        language = event.get("language") or self.heard_language
+        command = vms.spoken_command(text, language)
+        # Lengths only: the words are the user's, and the chat saves them if they are sent.
+        log.info("[VOICE-MODE] Turn %s: heard while she works (%s, %s characters).", turn,
+                 command or "words to steer her", len(text))
+        await self.emit({"event": "thinking_heard", "turn_id": turn, "text": text[:400], "command": command})
 
     # ------------------------------------------------------ talking over her
     async def _interrupt(self, turn, reason):
@@ -599,13 +703,17 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
             turn = item[1]
             if turn != self.turn_id:
                 return
+            if self.watching and self.thinking:
+                await self._pause()   # she answers now: the watch while she worked ends
+            kind = item[3] if len(item) > 3 else "answer"
             self.answer = {"turn": turn, "count": 0, "neural": self.neural, "pieces": {}, "skipped": False,
                            "speaker": item[2] if len(item) > 2 else None, "texts": {}, "played": set(),
-                           "heard": None, "message_id": None, "interrupted": False, "applied": False}
+                           "heard": None, "message_id": None, "interrupted": False, "applied": False,
+                           "kind": kind, "done": False}
             self.records[turn] = self.answer
             for old in [t for t in self.records if t < turn - 3]:
                 del self.records[old]
-            await self.emit({"event": "answer_start", "turn_id": turn,
+            await self.emit({"event": "answer_start", "turn_id": turn, "kind": kind,
                              "voice": "neural" if self.neural else "browser"})
         elif kind == "saved":
             _kind, turn, message_id = item
@@ -620,6 +728,7 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
             answer = self.answer
             if not answer or answer["turn"] != turn or turn != self.turn_id:
                 return
+            answer["done"] = True
             await self.emit({"event": "answer_done", "turn_id": turn, "sentences": answer["count"],
                              "stopped": bool(stopped)})
         elif kind == "mouth":

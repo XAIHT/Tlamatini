@@ -58,6 +58,13 @@ class TalkingOverHerSettingsTests(unittest.TestCase):
         for text in ("Wait.", "No, stop.", "Espera.", "Para, por favor.", "", "yeah yeah yeah yeah yeah"):
             self.assertFalse(vms.is_backchannel(text), text)
 
+    def test_a_quick_aja_written_down_as_as_lets_her_go_on(self):
+        # Measured 2026-12-04 (the Spanish endurance run): a quick "ajá" over her answer came
+        # out of Whisper as "Ás." and stopped her.
+        for text in ("Ás.", "ás", "As."):
+            self.assertTrue(vms.is_backchannel(text), text)
+        self.assertFalse(vms.is_backchannel("Ás, espera."))
+
     def test_the_words_written_in_front_of_a_short_sound_are_all_okay_words(self):
         for language, hint in vms.BACKCHANNEL_HINT.items():
             for word in hint.split():
@@ -233,8 +240,9 @@ class SmartTurnEndpointerTests(unittest.TestCase):
 
 # ------------------------------------------------------- the session
 class WatchingEar(FakeEar):
-    def watch(self, session_id, turn_id):
-        self.calls.append(("watch", session_id, turn_id))
+    def watch(self, session_id, turn_id, hold=False):
+        # "hold": the watch while she works (Phase 3) - it never takes the turn.
+        self.calls.append(("hold" if hold else "watch", session_id, turn_id))
 
     def barge_resume(self, session_id, token):
         self.calls.append(("barge_resume", session_id, token))
@@ -552,6 +560,32 @@ class ShortSoundHintTests(unittest.TestCase):
             ear.Ear._decode_loop(fake)
         self.assertEqual(hints, [vms.BACKCHANNEL_HINT[LANG], "Angela"])
         self.assertEqual(fake.work.qsize(), 2)
+
+    def test_a_short_turn_is_written_down_with_silence_around_it(self):
+        # Measured 2026-12-04: a lone 0.38 s "Sí" came back empty without the silence.
+        import queue
+
+        import numpy as np
+        ear = load_ear()
+        sizes = []
+
+        def transcribe(audio, language, hint):
+            sizes.append(audio.size)
+            return {"text": "Sí", "stats": [{"no_speech_prob": 0.3, "avg_logprob": -0.7}]}
+
+        fake = SimpleNamespace(np=np, decodes=queue.Queue(), work=queue.Queue(), turn_seq=3, language=None,
+                               hint="Angela", recognizer=SimpleNamespace(transcribe=transcribe))
+        short = [np.zeros(512, dtype=np.float32)] * 20           # 0.64 s: one quick "sí"
+        sentence = [np.zeros(512, dtype=np.float32)] * 100       # 3.2 s: a sentence
+        for job in (("trial", 3, 1, short), ("final", 3, None, sentence), ("hold", 3, 1, short),
+                    ("barge", 3, 1, short), None):
+            fake.decodes.put(job)
+        with contextlib.redirect_stdout(io.StringIO()):
+            ear.Ear._decode_loop(fake)
+        pad = 2 * int(ear.PAD_SILENCE_S * vms.SAMPLE_RATE)
+        self.assertEqual(sizes, [20 * 512 + pad, 100 * 512, 20 * 512 + pad, 20 * 512])
+        results = [fake.work.get()[1][3] for _ in range(4)]
+        self.assertEqual([bool(r["stats"][0].get("padded")) for r in results], [True, False, True, False])
 
 
 # ------------------------------------------------------------- wiring

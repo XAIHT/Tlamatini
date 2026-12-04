@@ -16,11 +16,15 @@ FEMALE VOICES ONLY. Profiles: V3 (4 threads) and V1 (4 cores, 2 threads, Below N
 --gpu (V3 only) runs the fp16 GPU model on the graphics card with CUDA 13. It needs the
 separate venv_gpu (onnxruntime-gpu + cuDNN 9, see setup_gpu.ps1) and stops, instead of
 reporting, if CUDA is not really the one doing the work.
+--dml (V3 only, day 5, 2026-12-04) runs the same fp16 model through DirectML, which works on
+any DirectX 12 graphics card. It needs the separate venv_dml (onnxruntime-directml, see
+setup_dml.ps1) and stops the same way if DirectML is not the one doing the work.
 
 Usage:  <phase0 venv python> -u spike_kokoro_phrases.py --profile V3|V1
         <phase0 venv_gpu python> -u spike_kokoro_phrases.py --profile V3 --gpu
-Writes: <repo>/Temp/voice_mode_phase0/results/kokoro_phrases_<profile>[_gpu].json
-        <repo>/Temp/voice_mode_phase0/phrases[_gpu]/*.wav  (V3 only: the phrases joined, to listen to)
+        <phase0 venv_dml python> -u spike_kokoro_phrases.py --profile V3 --dml
+Writes: <repo>/Temp/voice_mode_phase0/results/kokoro_phrases_<profile>[_gpu|_dml].json
+        <repo>/Temp/voice_mode_phase0/phrases[_gpu|_dml]/*.wav  (V3 only: the phrases joined, to listen to)
 """
 
 import argparse
@@ -82,7 +86,7 @@ def use_graphics_card():
     return [str(f) for f in folders]
 
 
-def load_kokoro(threads, gpu=False):
+def load_kokoro(threads, gpu=False, dml=False):
     from kokoro_onnx import Kokoro
     opts = rt.SessionOptions()
     opts.intra_op_num_threads = threads
@@ -91,12 +95,20 @@ def load_kokoro(threads, gpu=False):
         model = GPU_MODEL
         # HEURISTIC: an exhaustive cuDNN search would run again for every new sentence length.
         providers = [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"}), "CPUExecutionProvider"]
+    elif dml:
+        model = GPU_MODEL
+        # DirectML needs these two: no memory pattern, one operator at a time.
+        opts.enable_mem_pattern = False
+        opts.execution_mode = rt.ExecutionMode.ORT_SEQUENTIAL
+        providers = ["DmlExecutionProvider", "CPUExecutionProvider"]
     else:
         model = sv.MODELS / "kokoro" / "kokoro-v1.0.int8.onnx"
         providers = ["CPUExecutionProvider"]
     session = rt.InferenceSession(str(model), sess_options=opts, providers=providers)
     if gpu and session.get_providers()[0] != "CUDAExecutionProvider":
         sys.exit(f"CUDA did not start, so this would only measure the processor again: {session.get_providers()}")
+    if dml and session.get_providers()[0] != "DmlExecutionProvider":
+        sys.exit(f"DirectML did not start, so this would only measure the processor again: {session.get_providers()}")
     kokoro = Kokoro.from_session(session, str(sv.MODELS / "kokoro" / "voices-v1.0.bin"))
     kokoro.create("Hola.", voice=sv.female_only(CHOSEN["es"]), speed=1.0, lang=LANG_CODE["es"])
     return kokoro, session.get_providers()
@@ -123,11 +135,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--profile", choices=["V3", "V1"], default="V3")
     parser.add_argument("--gpu", action="store_true", help="V3 only: the graphics card, CUDA 13")
+    parser.add_argument("--dml", action="store_true", help="V3 only: the graphics card, DirectML")
     args = parser.parse_args()
-    if args.gpu and args.profile != "V3":
-        sys.exit("--gpu is for V3 only: the modest-computer profile has no graphics card.")
+    if (args.gpu or args.dml) and args.profile != "V3":
+        sys.exit("--gpu and --dml are for V3 only: the modest-computer profile has no graphics card.")
+    if args.gpu and args.dml:
+        sys.exit("Choose one: --gpu (CUDA) or --dml (DirectML).")
     report = {"profile": args.profile, "python": sys.executable, "onnxruntime": rt.__version__,
-              "voices": CHOSEN, "min_phrase_chars": MIN_PHRASE_CHARS, "gpu": args.gpu}
+              "voices": CHOSEN, "min_phrase_chars": MIN_PHRASE_CHARS, "gpu": args.gpu, "dml": args.dml}
     threads = 4
     if args.profile == "V1":
         report["modest"] = sv.make_modest()
@@ -135,11 +150,12 @@ def main():
     if args.gpu:
         report["dll_folders"] = use_graphics_card()
     save = args.profile == "V3"
-    phrases_out = PHRASES_OUT.with_name(PHRASES_OUT.name + "_gpu") if args.gpu else PHRASES_OUT
+    card = "_gpu" if args.gpu else "_dml" if args.dml else ""
+    phrases_out = PHRASES_OUT.with_name(PHRASES_OUT.name + card)
     t0 = time.perf_counter()
-    kokoro, report["providers"] = load_kokoro(threads, args.gpu)
+    kokoro, report["providers"] = load_kokoro(threads, args.gpu, args.dml)
     report["load_and_warmup_s"] = round(time.perf_counter() - t0, 2)
-    if args.gpu:  # the first run of each new length sets the card up: once, untimed, as a server would
+    if card:  # the first run of each new length sets the card up: once, untimed, as a server would
         t1 = time.perf_counter()
         for lang, voice in CHOSEN.items():
             for _sid, text in sv.SENTENCES[lang]:
@@ -187,7 +203,7 @@ def main():
             "whole_rtf_median": round(statistics.median(r["whole_rtf"] for r in mine), 3)}
         print(f"{lang}: {report['summary'][lang]}", flush=True)
     sv.RESULTS.mkdir(parents=True, exist_ok=True)
-    out = sv.RESULTS / f"kokoro_phrases_{args.profile}{'_gpu' if args.gpu else ''}.json"
+    out = sv.RESULTS / f"kokoro_phrases_{args.profile}{card}.json"
     out.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"Results written to {out}", flush=True)
 

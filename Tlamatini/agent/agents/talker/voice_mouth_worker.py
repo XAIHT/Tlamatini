@@ -13,27 +13,42 @@ Tlamatini log as ``[VoiceMouth]`` - lengths and timings only, never the words.
 Female voices only, like Talker: every voice id is checked against the female list and
 a male id is refused (``MaleVoiceForbiddenError``), never replaced by another voice.
 
-Engines (Phase 0, RESULTS.md section 9, Angela's choice):
-  1. Kokoro on an NVIDIA graphics card (CUDA): Bella in English, Dora in Spanish.
-  2. Supertonic 3 on the processor, for computers without one.
-  If neither starts, the worker says so and the page speaks with the browser voice.
+Engines (Phase 0, RESULTS.md section 9, Angela's choice), as asked by Config -> Voice Mode
+through TLAMATINI_VOICE_ENGINE (``choose_engine``):
+  kokoro (default): Kokoro on an NVIDIA graphics card (CUDA): Bella in English, Dora in
+    Spanish. Without one there is no neural voice and the page speaks with the browser
+    voice (Angela, 2026-12-04: on a computer without one, Supertonic was slower than speech
+    and slowed the listening).
+  supertonic: Supertonic 3 on the processor ("her processor voice"), only when chosen.
+  orpheus: Orpheus through Ollama, decoded with SNAC, English only (Phase 3 option).
+  none: no neural voice.
 Model files are read from TLAMATINI_VOICE_MODELS; this worker never downloads.
 """
 import json
 import os
 from pathlib import Path
 import queue
+import re
 import socket
 import sys
 import threading
 import time
 import traceback
+import urllib.request
 
 # In source this is agent/; in a carried runtime it is the installation root.
 _SETTINGS_ROOT = str(Path(__file__).resolve().parents[2])
 if _SETTINGS_ROOT not in sys.path:
     sys.path.insert(0, _SETTINGS_ROOT)
 import voice_mode_settings as vms  # noqa: E402
+
+# Voice packs (day 5, 2026-12-04): the unpacked wheels of her downloaded voice come first on THIS
+# worker's sys.path, ahead of the carried Python's own packages (onnxruntime-gpu over the
+# processor-only onnxruntime). The web process never imports them (agent/voice_packs.py).
+for _folder in reversed([p.strip() for p in os.environ.get("TLAMATINI_VOICE_PACKAGES", "").split(os.pathsep)
+                         if p.strip()]):
+    if os.path.isdir(_folder) and _folder not in sys.path:
+        sys.path.insert(0, _folder)
 
 PCM_CHUNK_BYTES = 64 * 1024        # well under the wire limit
 ENVELOPE_MS = 20                   # one loudness value per 20 ms, for lip-sync
@@ -46,6 +61,10 @@ KOKORO_LANG = {"en": "en-us", "es": "es-419"}           # Latin-American Spanish
 SUPERTONIC_VOICES = {"en": "F1", "es": "F1"}
 KOKORO_FEMALE = ("af_", "bf_", "ef_", "ff_", "hf_", "if_", "jf_", "pf_", "zf_")
 SUPERTONIC_FEMALE = frozenset({"F1", "F2", "F3", "F4", "F5"})
+ORPHEUS_FEMALE = frozenset({"tara", "leah", "jess", "mia", "zoe"})     # Talker's female voices
+ORPHEUS_RATE = 24000
+ORPHEUS_TIMEOUT_S = 120
+CUSTOM_TOKEN = re.compile(r"<custom_token_(\d+)>")
 CUDA_DEFAULT = Path(r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA")
 
 
@@ -53,11 +72,17 @@ class MaleVoiceForbiddenError(ValueError):
     """Tlamatini is female: a male voice is refused, never substituted (Talker's contract)."""
 
 
+class LanguageNotSpokenError(ValueError):
+    """This engine does not speak the sentence's language: the page uses the browser voice."""
+
+
 def female_voice(engine, voice):
     voice = str(voice or "")
     if engine == "kokoro" and voice.startswith(KOKORO_FEMALE):
         return voice
     if engine == "supertonic" and voice in SUPERTONIC_FEMALE:
+        return voice
+    if engine == "orpheus" and voice in ORPHEUS_FEMALE:
         return voice
     raise MaleVoiceForbiddenError("'%s' is not a female %s voice: Tlamatini never speaks with a male "
                                   "voice." % (voice, engine))
@@ -100,16 +125,37 @@ def _cuda_folders():
     return [folder for folder in folders if folder.is_dir()]
 
 
+def pack_cuda_folders():
+    """The folders of NVIDIA's libraries in her downloaded voice pack: every folder under
+    nvidia/ that holds DLLs (cuDNN's nvidia/cudnn/bin, CUDA 13's nvidia/cu13/bin/x86_64)."""
+    folders = set()
+    for root in os.environ.get("TLAMATINI_VOICE_PACKAGES", "").split(os.pathsep):
+        nvidia = Path(root.strip()) / "nvidia" if root.strip() else None
+        if nvidia is not None and nvidia.is_dir():
+            folders.update(dll.parent for dll in nvidia.rglob("*.dll"))
+    return sorted(folders)
+
+
 def enable_cuda_libraries():
-    """Let Windows find CUDA and cuDNN for onnxruntime (the Phase 0 recipe)."""
+    """Let Windows find CUDA and cuDNN for onnxruntime. A downloaded voice pack brings every
+    NVIDIA library it needs and is then used ALONE, so her voice runs on a computer without
+    NVIDIA's developer kit; otherwise the Phase 0 recipe (cuDNN's wheel and the CUDA toolkit)."""
+    pack = pack_cuda_folders()
     added = []
-    for folder in _cuda_folders():
+    for folder in pack or _cuda_folders():
         try:
             os.add_dll_directory(str(folder))
         except (OSError, AttributeError):
             continue
         os.environ["PATH"] = str(folder) + os.pathsep + os.environ.get("PATH", "")
         added.append(str(folder))
+    if pack:
+        try:
+            import onnxruntime as rt
+            if hasattr(rt, "preload_dlls"):
+                rt.preload_dlls()          # onnxruntime's own loader for NVIDIA's pip libraries
+        except Exception as exc:  # noqa: BLE001 - the session below says whether CUDA started
+            print("VOICE-MOUTH preload of the voice pack's CUDA libraries: %s" % _first_line(exc), flush=True)
     return added
 
 
@@ -174,33 +220,126 @@ class SupertonicEngine:
         return self.np.asarray(samples, dtype=self.np.float32).reshape(-1), int(self.tts.sample_rate)
 
 
+def orpheus_codes(raw):
+    """Orpheus's audio tokens as SNAC codes: seven per frame, each position offset by 4096."""
+    codes, index = [], 0
+    for match in CUSTOM_TOKEN.finditer(str(raw or "")):
+        code = int(match.group(1)) - 10 - ((index % 7) * 4096)
+        if 0 <= code < 4096:
+            codes.append(code)
+            index += 1
+    return codes[: len(codes) // 7 * 7]
+
+
+class OrpheusEngine:
+    """Orpheus through Ollama (Config -> Voice Mode: Orpheus), decoded with SNAC on this
+    computer. English only: a Spanish sentence is refused and the page says it with the
+    browser voice. Phase 0 (RESULTS.md section 3): it starts in about 0.55 s but makes about 68
+    audio tokens a second where speech needs 84, so long sentences come late even on an RTX
+    4070. The SNAC decoder is read from the Hugging Face cache only: this worker never downloads."""
+    name = "orpheus"
+    languages = ("en",)
+
+    def __init__(self, env=None):
+        env = os.environ if env is None else env
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")     # the decoder must already be on this computer
+        import numpy as np
+        import torch
+        from snac import SNAC
+        self.url = str(env.get("TLAMATINI_ORPHEUS_URL") or "http://127.0.0.1:11434").strip().rstrip("/")
+        self.model = str(env.get("TLAMATINI_ORPHEUS_MODEL") or "legraphista/Orpheus:latest").strip()
+        self.token = str(env.get("TLAMATINI_ORPHEUS_TOKEN") or "").strip()
+        voice = female_voice("orpheus", str(env.get("TLAMATINI_ORPHEUS_VOICE") or "tara").strip().lower())
+        self.voices = {"en": voice, "es": voice}
+        self.np, self.torch = np, torch
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.snac = SNAC.from_pretrained("hubertsiuzdak/snac_24khz").eval().to(self.device)
+
+    def _generate(self, voice, text):
+        payload = json.dumps({
+            "model": self.model, "prompt": "<|begin_of_text|>%s: %s<|eot_id|>" % (voice, text), "raw": True,
+            "stream": False, "keep_alive": "10m",
+            "options": {"temperature": 0.6, "top_p": 0.9, "repeat_penalty": 1.1, "num_predict": 4096, "top_k": 40},
+        }).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if self.token:
+            headers["Authorization"] = "Bearer %s" % self.token
+        request = urllib.request.Request(self.url + "/api/generate", data=payload, headers=headers, method="POST")
+        with urllib.request.urlopen(request, timeout=ORPHEUS_TIMEOUT_S) as response:   # noqa: S310 - the configured Ollama
+            answer = json.loads(response.read().decode("utf-8"))
+        if answer.get("error"):
+            raise RuntimeError(str(answer["error"])[:200])
+        return str(answer.get("response") or "")
+
+    def _decode(self, codes):
+        torch, np = self.torch, self.np
+        levels = ([], [], [])
+        for at in range(0, len(codes), 7):
+            frame = codes[at:at + 7]
+            levels[0].append(frame[0])
+            levels[1].extend((frame[1], frame[4]))
+            levels[2].extend((frame[2], frame[3], frame[5], frame[6]))
+        tensors = [torch.tensor(level, dtype=torch.long, device=self.device).unsqueeze(0) for level in levels]
+        with torch.inference_mode():
+            audio = self.snac.decode(tensors)
+        return np.clip(audio.squeeze().float().cpu().numpy(), -1.0, 1.0)
+
+    def synthesize(self, text, language, voice, speed):
+        if language not in self.languages:
+            raise LanguageNotSpokenError("Orpheus speaks English only")
+        codes = orpheus_codes(self._generate(voice, text))
+        if len(codes) < 7:
+            raise RuntimeError("Orpheus returned no audio for this sentence")
+        return self._decode(codes), ORPHEUS_RATE
+
+
+def _first_line(exc):
+    return (str(exc).splitlines() or ["?"])[0][:200]
+
+
 def choose_engine(models, plan):
-    """Kokoro on the graphics card, else Supertonic on the processor; the reasons when neither."""
-    forced = os.environ.get("TLAMATINI_VOICE_ENGINE", "").strip().lower()
+    """Her voice as asked by Config -> Voice Mode (TLAMATINI_VOICE_ENGINE), and the reasons
+    when there is none (the page then speaks with the browser voice):
+
+    kokoro (default): Kokoro on an NVIDIA graphics card. Without one: no neural voice
+      (Angela, 2026-12-04 - Supertonic on a computer without one was slower than speech and
+      slowed the listening; it is only used when chosen).
+    supertonic: her processor voice. kokoro-cpu: Kokoro on the processor (developers).
+    orpheus: Orpheus through Ollama, English only. none: no neural voice."""
+    forced = os.environ.get("TLAMATINI_VOICE_ENGINE", "").strip().lower() or "kokoro"
     threads = threads_for(plan["cores"])
     problems = []
     if forced == "none":
         return None, ["no neural voice was asked for (TLAMATINI_VOICE_ENGINE=none)"], threads
+    if forced == "orpheus":
+        try:
+            return OrpheusEngine(), problems, threads
+        except Exception as exc:  # noqa: BLE001 - the browser voice is the answer
+            return None, ["Orpheus: %s" % _first_line(exc)], threads
     if models is None or not Path(models).is_dir():
         return None, ["the voice model files are not on this computer"], threads
     models = Path(models)
-    if forced in ("", "kokoro") and plan["gpu"] is not False:
+    if forced == "kokoro":
+        if plan["gpu"] is False:
+            return None, ["no NVIDIA graphics card on this computer: the browser voice speaks (her "
+                          "processor voice can be chosen in Config -> Voice Mode)"], threads
         enable_cuda_libraries()
         try:
             return KokoroEngine(models, True, threads), problems, threads
-        except Exception as exc:  # noqa: BLE001 - the next engine is the answer
-            problems.append("Kokoro on the graphics card: %s" % (str(exc).splitlines() or ["?"])[0][:200])
+        except Exception as exc:  # noqa: BLE001 - the browser voice is the answer
+            problems.append("Kokoro on the graphics card: %s" % _first_line(exc))
+        return None, problems, threads
     if forced == "kokoro-cpu":
         try:
             return KokoroEngine(models, False, threads), problems, threads
         except Exception as exc:  # noqa: BLE001
-            problems.append("Kokoro on the processor: %s" % (str(exc).splitlines() or ["?"])[0][:200])
-    if forced in ("", "supertonic"):
+            return None, ["Kokoro on the processor: %s" % _first_line(exc)], threads
+    if forced == "supertonic":
         try:
             return SupertonicEngine(models, threads), problems, threads
         except Exception as exc:  # noqa: BLE001
-            problems.append("Supertonic: %s" % (str(exc).splitlines() or ["?"])[0][:200])
-    return None, problems, threads
+            return None, ["Supertonic: %s" % _first_line(exc)], threads
+    return None, ["unknown voice engine %r (TLAMATINI_VOICE_ENGINE)" % forced[:40]], threads
 
 
 def prepare(np, samples, rate):
@@ -278,6 +417,8 @@ class Mouth:
             except MaleVoiceForbiddenError as exc:
                 print("VOICE-MOUTH refused: %s" % exc, flush=True)
                 self.send({"event": "speech_error", **base, "code": "male_voice_forbidden"})
+            except LanguageNotSpokenError:
+                self.send({"event": "speech_error", **base, "code": "language_not_spoken"})
             except Exception as exc:  # noqa: BLE001 - one sentence fails, the session goes on
                 traceback.print_exc()
                 self.send({"event": "speech_error", **base, "code": "synthesis_failed",
@@ -345,7 +486,7 @@ def main():
         print("READY: Voice Mode Mouth without a neural voice; the page will use the browser voice.",
               flush=True)
     else:
-        for language in LANGUAGES:      # a cold engine is slow: warm both voices before the first answer
+        for language in getattr(engine, "languages", LANGUAGES):   # a cold engine is slow: warm its voices first
             engine.synthesize("Hola." if language == "es" else "Hello.", language,
                               female_voice(engine.name, engine.voices[language]), 1.0)
         ready.update({"engine": engine.name, "device": engine.device, "voices": engine.voices,

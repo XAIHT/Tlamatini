@@ -149,7 +149,14 @@ SELF_ECHO_SHARE = 0.6
 # says where she was cut): copied from her history, the mark began ending her answers.
 INTERRUPTED_MARK = {"en": "[interrupted by the user]", "es": "[interrumpida por la persona]"}
 LANGUAGES = ("auto", "en", "es")
-DEFAULTS = {"preset": "balanced", "language": EDITION_LANGUAGE}
+# Her voice (Config -> Voice Mode, Phase 3) and the Mouth engine each choice asks for
+# (TLAMATINI_VOICE_ENGINE). "auto": Kokoro on an NVIDIA graphics card, else the browser
+# voice. Angela's choice, 2026-12-04: on a computer without one, Supertonic was slower than
+# speech (gaps between sentences) and slowed the listening, so it is only used when asked
+# for ("processor"). "orpheus": Orpheus through Ollama, English only, needs a fast card.
+VOICES = ("auto", "processor", "orpheus", "browser")
+VOICE_ENGINES = {"auto": "kokoro", "processor": "supertonic", "orpheus": "orpheus", "browser": "none"}
+DEFAULTS = {"preset": "balanced", "language": EDITION_LANGUAGE, "voice": "auto"}
 
 
 def validate_settings(value):
@@ -167,6 +174,10 @@ def validate_settings(value):
         if value["language"] not in LANGUAGES:
             raise ValueError("Use automatic, English or Spanish.")
         result["language"] = value["language"]
+    if "voice" in value:
+        if value["voice"] not in VOICES:
+            raise ValueError("Unknown voice for Voice Mode.")
+        result["voice"] = value["voice"]
     return result
 
 
@@ -241,17 +252,28 @@ def phantom_reason(text, stats=()):
     if stats:
         if any(float(s.get("compression_ratio", 0) or 0) > 2.4 for s in stats):
             return "repetition"
-        if all(float(s.get("no_speech_prob", 0) or 0) > 0.6
+        if all(float(s.get("no_speech_prob", 0) or 0) > (PADDED_NO_SPEECH if s.get("padded") else 0.6)
                and float(s.get("avg_logprob", 0) or 0) < -1.0 for s in stats):
             return "no_speech"
     return None
 
 
+# A short turn is written down with silence around it (the Ear's SHORT_AUDIO_S): that lets
+# Whisper hear a lone "sí", but around a hum or a hiss it may invent a phrase ("¿Qué pasa?",
+# "Thank you.") that just passes the usual test (no-speech 0.60). Real short words scored
+# no-speech 0.07-0.58 with an average log-probability of -0.28 to -0.84; the invented ones
+# 0.60 with -1.35 to -1.74 (measured 2026-12-04, Whisper base). For those turns the
+# "no words" test therefore starts at 0.5; the stats say "padded".
+PADDED_NO_SPEECH = 0.5
+
+
+# "as": a quick "ajá" over her answer was once written down as "Ás" and stopped her (measured
+# 2026-12-04, the Spanish endurance run); nobody stops her with a lone "as".
 _BACKCHANNEL_WORDS = {
     "en": {"mm", "mmm", "mhm", "hm", "hmm", "uh", "huh", "uhhuh", "yeah", "yep", "yes", "right",
            "okay", "ok", "sure", "alright"},
-    "es": {"aja", "aha", "ajam", "mhm", "mm", "mmm", "hmm", "si", "ok", "okay", "okey", "claro",
-           "andale", "orale"},
+    "es": {"aja", "aha", "ajam", "as", "mhm", "mm", "mmm", "hmm", "si", "ok", "okay", "okey",
+           "claro", "andale", "orale"},
 }
 _ALL_BACKCHANNEL_WORDS = frozenset().union(*_BACKCHANNEL_WORDS.values())
 # A short sound over her answer is written down with these words in front of it: it is
@@ -325,3 +347,128 @@ def is_goodbye(text, language=None):
     cannot be anything else, and the language is fixed after the first turn."""
     joined = " ".join(normalize(text))
     return any(joined in phrases for phrases in _GOODBYES.values())
+
+
+# ------------------------------------------------------------ spoken commands
+# Phase 3. A WHOLE utterance that is one of these is a command for Voice Mode itself and is
+# never sent to the chat (a sentence that only contains the word is an ordinary message).
+# Both languages are accepted in both editions, like the goodbyes.
+#   stop:   she stops talking, and a request still running is cancelled (like Cancel).
+#   hush:   she stops talking and listens; a running request goes on.
+#   repeat: she says her last answer again.
+_COMMANDS = {
+    "stop": {
+        "stop", "stop it", "stop that", "stop now", "stop everything", "cancel", "cancel it",
+        "cancel that", "cancel the request", "abort", "abort it", "never mind", "nevermind",
+        "forget it", "stop the task", "cancel the task",
+        "para", "paralo", "detente", "alto", "basta", "ya basta", "cancela", "cancelalo",
+        "cancelar", "aborta", "abortalo", "olvidalo", "detenlo", "para todo", "cancela todo",
+        "cancela la tarea", "deten la tarea",
+    },
+    "hush": {
+        "stop talking", "be quiet", "quiet", "quiet please", "silence", "shush", "shh", "hush",
+        "shut up", "enough", "that's enough", "thats enough", "that is enough", "wait",
+        "wait a moment", "wait a second", "wait a minute", "hold on", "one moment",
+        "just a moment", "one second", "just a second",
+        "callate", "silencio", "deja de hablar", "espera", "esperate", "un momento",
+        "un segundo", "momento", "ya", "suficiente", "es suficiente", "con eso basta",
+        "espera un momento", "espera un segundo",
+    },
+    "repeat": {
+        "repeat", "repeat it", "repeat that", "repeat please", "please repeat", "say that again",
+        "say it again", "come again", "again", "one more time", "what did you say",
+        "what was that", "pardon", "pardon me", "sorry what", "can you repeat that",
+        "could you repeat that", "can you say that again", "could you say that again",
+        "repeat the answer", "repeat your answer",
+        "repite", "repitelo", "repite eso", "repitemelo", "otra vez", "de nuevo", "que dijiste",
+        "como dijiste", "mande", "perdon", "puedes repetir", "puedes repetirlo",
+        "me lo repites", "dilo otra vez", "dilo de nuevo", "repite la respuesta",
+        "puedes repetir eso", "podrias repetirlo",
+    },
+}
+# Recognition sometimes writes a Spanish verb and its pronoun as two words ("repite lo" for
+# "repítelo", "cancela lo", "haz lo"): a command also matches with its spaces removed.
+_SQUEEZED_COMMANDS = {name: {phrase.replace(" ", "") for phrase in phrases}
+                      for name, phrases in _COMMANDS.items()}
+# Words around a command that change nothing: "Tlamatini, stop, please." is "stop".
+_COMMAND_FILLERS = {"please", "tlamatini", "hey", "ok", "okay", "now", "oye", "okey", "ahora",
+                    "porfa", "porfavor"}
+_COMMAND_FILLER_PAIRS = {"por favor"}
+
+
+def _strip_fillers(words):
+    words = list(words)
+    changed = True
+    while changed and len(words) > 1:
+        changed = False
+        for pair_at in (0, len(words) - 2):
+            if len(words) > 2 and " ".join(words[pair_at:pair_at + 2]) in _COMMAND_FILLER_PAIRS:
+                del words[pair_at:pair_at + 2]
+                changed = True
+                break
+        if changed:
+            continue
+        if words[0] in _COMMAND_FILLERS:
+            words.pop(0)
+            changed = True
+        elif len(words) > 1 and words[-1] in _COMMAND_FILLERS:
+            words.pop()
+            changed = True
+    return words
+
+
+def spoken_command(text, language=None):
+    """'goodbye', 'stop', 'hush' or 'repeat' when the WHOLE utterance is that command,
+    else None. "Stop the music in the next song" is a message, not a command."""
+    if is_goodbye(text, language):
+        return "goodbye"
+    words = _strip_fillers(normalize(text))
+    joined, squeezed = " ".join(words), "".join(words)
+    for name in ("stop", "hush", "repeat"):
+        if joined in _COMMANDS[name] or squeezed in _SQUEEZED_COMMANDS[name]:
+            return name
+    return None
+
+
+# Her question "May I run ...?" (Ask Execs by voice): a short answer that is clearly yes or
+# clearly no. Anything else is unclear and she asks again; when both are heard, it is unclear.
+_YES = {
+    "yes", "yeah", "yep", "yup", "sure", "ok", "okay", "alright", "proceed", "go ahead", "go",
+    "do it", "run it", "allow it", "allow", "approve", "approved", "affirmative", "of course",
+    "please do", "go for it", "yes please", "yes go ahead", "yes do it", "yes proceed",
+    "sure go ahead", "okay go ahead", "yes run it", "yes you may", "you may",
+    "si", "claro", "adelante", "procede", "hazlo", "dale", "okey", "orale", "andale",
+    "esta bien", "si hazlo", "si adelante", "si procede", "si claro", "por supuesto",
+    "si por favor", "correcto", "autorizo", "permitelo", "si dale", "si puedes", "puedes",
+    "ejecutalo", "si ejecutalo",
+}
+_NO = {
+    "no", "nope", "nah", "no thanks", "no thank you", "don't", "dont", "do not", "don't do it",
+    "dont do it", "do not do it", "deny", "denied", "deny it", "cancel", "cancel it", "stop",
+    "never", "negative", "no way", "absolutely not", "not now", "no no", "don't run it",
+    "no lo hagas", "no gracias", "niega", "niegalo", "cancela", "cancelalo", "detente", "nunca",
+    "de ninguna manera", "para", "alto", "ni hablar", "no lo ejecutes", "no no no",
+}
+_YES_START = {"yes", "yeah", "yep", "sure", "si", "claro", "okay", "ok"}
+_NO_WORDS = {"no", "not", "don't", "dont", "never", "deny", "cancel", "stop", "nope", "nunca",
+             "cancela", "niega", "detente"}
+_SQUEEZED_YES = {phrase.replace(" ", "") for phrase in _YES}     # "haz lo" is "hazlo" (see above)
+_SQUEEZED_NO = {phrase.replace(" ", "") for phrase in _NO}
+
+
+def yes_no(text):
+    """'yes', 'no' or None (unclear) for a short spoken answer to her question."""
+    words = _strip_fillers(normalize(text))
+    joined, squeezed = " ".join(words), "".join(words)
+    if joined in _YES or squeezed in _SQUEEZED_YES:
+        return "yes"
+    if joined in _NO or squeezed in _SQUEEZED_NO:
+        return "no"
+    if not words or len(words) > 6:
+        return None
+    negative = any(word in _NO_WORDS for word in words)
+    if words[0] in _YES_START and not negative:
+        return "yes"
+    if words[0] in ("no", "nope", "nah") and not any(word in _YES_START for word in words[1:]):
+        return "no"
+    return None

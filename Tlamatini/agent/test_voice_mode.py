@@ -46,11 +46,13 @@ def read(path):
 # --------------------------------------------------------------------- settings
 class SettingsAndFramesTests(unittest.TestCase):
     def test_settings_are_complete_bounded_and_strict(self):
-        self.assertEqual(vms.validate_settings({}), {"preset": "balanced", "language": vms.EDITION_LANGUAGE})
+        self.assertEqual(vms.validate_settings({}),
+                         {"preset": "balanced", "language": vms.EDITION_LANGUAGE, "voice": "auto"})
         self.assertEqual(vms.validate_settings(None)["preset"], "balanced")
-        self.assertEqual(vms.validate_settings({"preset": "patient", "language": "auto"}),
-                         {"preset": "patient", "language": "auto"})
-        for bad in ({"model": "large"}, {"preset": "instant"}, {"language": "fr"}, ["balanced"]):
+        self.assertEqual(vms.validate_settings({"preset": "patient", "language": "auto", "voice": "browser"}),
+                         {"preset": "patient", "language": "auto", "voice": "browser"})
+        for bad in ({"model": "large"}, {"preset": "instant"}, {"language": "fr"}, ["balanced"],
+                    {"voice": "male"}, {"voice": "kokoro-cpu"}):
             with self.assertRaises(ValueError):
                 vms.validate_settings(bad)
 
@@ -96,6 +98,18 @@ class SettingsAndFramesTests(unittest.TestCase):
         self.assertEqual(vms.phantom_reason("hmm", [{"no_speech_prob": .9, "avg_logprob": -1.4}]), "no_speech")
         self.assertIsNone(vms.phantom_reason("Gracias."))
         self.assertIsNone(vms.phantom_reason("Open the report", [{"compression_ratio": 1.2}]))
+
+    def test_a_padded_short_turn_has_the_stricter_no_words_test(self):
+        # Measured 2026-12-04: hum padded with silence -> "¿Qué pasa?" at no-speech 0.60.
+        invented = {"no_speech_prob": 0.60, "avg_logprob": -1.57}
+        self.assertIsNone(vms.phantom_reason("¿Qué pasa?", [invented]))          # unpadded: as before
+        self.assertEqual(vms.phantom_reason("¿Qué pasa?", [dict(invented, padded=True)]), "no_speech")
+        self.assertEqual(vms.phantom_reason("Thank you.", [{"no_speech_prob": 0.60, "avg_logprob": -1.35,
+                                                            "padded": True}]), "no_speech")
+        for heard, nsp, lp in (("Sí", 0.58, -0.54), ("Sí", 0.32, -0.69), ("¡Para!", 0.33, -0.76),
+                               ("stop", 0.17, -0.57), ("Claro", 0.24, -1.04)):
+            stats = [{"no_speech_prob": nsp, "avg_logprob": lp, "padded": True}]
+            self.assertIsNone(vms.phantom_reason(heard, stats), heard)
 
     def test_goodbye_is_a_whole_utterance(self):
         self.assertTrue(vms.is_goodbye("Goodbye, Tlamatini."))
@@ -157,6 +171,14 @@ class EndpointerTests(unittest.TestCase):
     def test_a_cough_is_dropped(self):
         self.assertEqual(self.feed([0.9, 0.9, 0.0, 0.0, 0.0]), [("start",), ("dropped", "too_short")])
         self.assertFalse(self.ep.active)
+
+    def test_an_answer_to_her_question_may_be_one_short_word(self):
+        # Phase 3: a quick "sí" (shorter than a cough's limit) answers her yes-or-no question.
+        self.ep = self.ear.Endpointer(0.3, 0.8, self.unfinished, window_s=0.1,
+                                      min_speech_s=self.ear.ANSWER_MIN_SPEECH_S)
+        actions = self.feed([0.9, 0.9, 0.0, 0.0, 0.0])
+        self.assertEqual(actions[0], ("start",))
+        self.assertEqual(actions[1][0], "trial")
 
     def test_a_check_still_being_decoded_at_the_cap_becomes_the_final(self):
         # A slow computer: the words check outlasts check -> cap. The same words are
@@ -259,8 +281,8 @@ class FakeEar:
         self.calls.append(("begin", session_id, settings, hint))
         self.session = (session_id, emit)
 
-    def listen(self, session_id, turn_id):
-        self.calls.append(("listen", session_id, turn_id))
+    def listen(self, session_id, turn_id, answer=False):
+        self.calls.append(("listen", session_id, turn_id) + (("answer",) if answer else ()))
 
     def pause(self, session_id):
         self.calls.append(("pause", session_id))
@@ -283,7 +305,7 @@ class NoMouth:
     """No neural voice in these tests: the page would use the browser voice."""
     NAME = "Mouth"
 
-    def begin(self, session_id, emit, emit_audio):
+    def begin(self, session_id, emit, emit_audio, engine="kokoro"):
         raise RuntimeError("no voice in this test")
 
     def end(self, session_id):
@@ -366,7 +388,7 @@ class VoiceModeSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Angela", ready["farewell"])
         self.assertEqual(ready["ear"]["vad"], "silero")
         _, _session, settings, hint = self.ear.calls[0]
-        self.assertEqual(settings, {"preset": "balanced", "language": vms.EDITION_LANGUAGE})
+        self.assertEqual(settings, {"preset": "balanced", "language": vms.EDITION_LANGUAGE, "voice": "auto"})
         self.assertEqual(hint, "Tlamatini, angela")
 
     async def test_unknown_settings_never_reach_the_ear(self):
@@ -568,7 +590,7 @@ class CarriageTests(unittest.TestCase):
         self.assertIn("ws/voice-mode/", read(AGENT / "routing.py"))
         settings = read(AGENT.parent / "tlamatini/settings.py")
         self.assertIn('"agent.voice_mode_runtime"', settings)
-        self.assertRegex(settings, r"STATIC_VERSION = .*-voice-mode-1")
+        self.assertRegex(settings, r"STATIC_VERSION = .*-voice-mode-\d+'")
 
     def test_release_carries_every_piece(self):
         build = read(REPO / "build.py")

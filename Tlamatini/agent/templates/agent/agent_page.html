@@ -198,6 +198,7 @@
               <li><a class="dropdown-item menu-entry" href="#" id="config-interaction" data-interaction-settings="editor">Live Editor &amp; Terminater</a></li>
               <li><a class="dropdown-item menu-entry" href="#" id="config-voice" onclick="OpenVoiceDialog(event);">Voice</a></li>
               <li><a class="dropdown-item menu-entry" href="#" id="config-mic" onclick="OpenMicDialog(event);">Mic</a></li>
+              <li><a class="dropdown-item menu-entry" href="#" id="config-voice-mode" onclick="OpenVoiceModeDialog(event);">Voice Mode</a></li>
             </ul>
           </li>
           <li class="nav-item dropdown">
@@ -972,6 +973,52 @@
   </div>
  </form>
 </div>
+<div id="tlm-voice-mode-overlay" class="tlm-modal-overlay" style="display:none;">
+ <form id="tlm-voice-mode-form" class="tlm-modal tlm-mic-modal" role="dialog" aria-modal="true"
+       aria-labelledby="tlm-voice-mode-title" aria-describedby="tlm-voice-mode-description">
+  <div class="tlm-modal-head">
+   <div><span class="tlm-modal-kicker">Config · Voice Mode</span><h2 id="tlm-voice-mode-title">Voice Mode settings</h2></div>
+   <button type="button" class="tlm-modal-x" id="tlm-voice-mode-close" aria-label="Close Voice Mode settings">&times;</button>
+  </div>
+  <div class="tlm-modal-body">
+   <p id="tlm-voice-mode-description" class="tlm-voice-note">How Voice Mode (the Talk button) listens to you, and which voice answers.</p>
+   <fieldset class="tlm-voice-modes tlm-mic-modes"><legend>When you stop talking</legend>
+    <label><input type="radio" name="tlm-voice-mode-preset" value="snappy"><span><strong>Quick</strong><small>She answers soon after you stop. Best for short questions.</small></span></label>
+    <label><input type="radio" name="tlm-voice-mode-preset" value="balanced" checked><span><strong>Balanced (recommended)</strong><small>Good for most conversations.</small></span></label>
+    <label><input type="radio" name="tlm-voice-mode-preset" value="patient"><span><strong>Patient</strong><small>Waits longer, for slow or thoughtful speech.</small></span></label>
+   </fieldset>
+   <fieldset class="tlm-voice-modes tlm-mic-modes"><legend>The language you speak</legend>
+    <label><input type="radio" name="tlm-voice-mode-language" value="en" checked><span><strong>English</strong><small>The language of this edition.</small></span></label>
+    <label><input type="radio" name="tlm-voice-mode-language" value="es"><span><strong>Spanish</strong><small>Español.</small></span></label>
+    <label><input type="radio" name="tlm-voice-mode-language" value="auto"><span><strong>Detect it</strong><small>English or Spanish, decided by your first words.</small></span></label>
+   </fieldset>
+   <fieldset class="tlm-voice-modes tlm-mic-modes"><legend>Her voice</legend>
+    <label><input type="radio" name="tlm-voice-mode-voice" value="auto" checked><span><strong>Her own voice (recommended)</strong><small>Kokoro on an NVIDIA graphics card. Without one, the browser voice speaks.</small></span></label>
+    <label><input type="radio" name="tlm-voice-mode-voice" value="processor"><span><strong>Her processor voice</strong><small>Supertonic, with no graphics card needed. It can be slow on a modest computer.</small></span></label>
+    <label><input type="radio" name="tlm-voice-mode-voice" value="orpheus"><span><strong>Orpheus</strong><small>Through Ollama, English only. Uses the speech model set in Config → Models → Speech.</small></span></label>
+    <label><input type="radio" name="tlm-voice-mode-voice" value="browser"><span><strong>Browser voice</strong><small>The lightest: no voice model is loaded.</small></span></label>
+   </fieldset>
+   <fieldset class="tlm-voice-modes tlm-voice-packs" id="tlm-voice-packs"><legend>Her voice files</legend>
+    <p class="tlm-voice-packs-note" id="tlm-voice-packs-note">Her voices need their files on this computer. They download once, only when you ask, and every Tlamatini on this computer shares them.</p>
+    <div class="tlm-voice-pack" data-pack="her_voice">
+     <span class="tlm-voice-pack-text"><strong>Her own voice</strong><small data-role="status">Checking this computer&hellip;</small></span>
+     <button type="button" class="tlm-voice-pack-action" data-role="action" hidden>Download</button>
+     <span class="tlm-voice-pack-bar" data-role="bar" hidden><i></i></span>
+    </div>
+    <div class="tlm-voice-pack" data-pack="processor_voice">
+     <span class="tlm-voice-pack-text"><strong>Her processor voice</strong><small data-role="status">Checking this computer&hellip;</small></span>
+     <button type="button" class="tlm-voice-pack-action" data-role="action" hidden>Download</button>
+     <span class="tlm-voice-pack-bar" data-role="bar" hidden><i></i></span>
+    </div>
+   </fieldset>
+   <p id="tlm-voice-mode-feedback" class="tlm-mic-feedback" role="status" hidden></p>
+  </div>
+  <div class="tlm-modal-foot">
+   <span class="tlm-modal-foot-note">Saved in this browser. Changes apply the next time you start Voice Mode.</span>
+   <div class="tlm-voice-actions"><button type="button" id="tlm-voice-mode-reset">Reset</button><button type="button" id="tlm-voice-mode-cancel">Cancel</button><button type="submit" id="tlm-voice-mode-save">Save</button></div>
+  </div>
+ </form>
+</div>
 
 <script src="{% static 'agent/js/avatar_presence.js' %}?v={{ STATIC_VERSION }}_presence1"></script>
 <script src="{% static 'agent/js/avatar_size.js' %}?v={{ STATIC_VERSION }}_presence1_views1"></script>
@@ -979,6 +1026,7 @@
 <script src="{% static 'agent/js/mic_settings.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'agent/js/chat_dictation.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'agent/js/voice_mode.js' %}?v={{ STATIC_VERSION }}"></script>
+<script src="{% static 'agent/js/voice_mode_config.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'agent/js/chat_steering.js' %}?v={{ STATIC_VERSION }}"></script>
 <!-- TLM_AVATAR_PHASE1_END -->
 {% include 'agent/usage_dialog.html' %}

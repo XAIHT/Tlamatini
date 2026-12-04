@@ -17,6 +17,10 @@
  * listens, and the chat keeps only what she really said. A short "mm-hm" lets her
  * go on where she paused. Her lips follow the loudness of her real voice. With the
  * browser voice the turns never overlap (half-duplex): Space skips.
+ * Phase 3: a whole spoken "stop", "be quiet" or "repeat" is a command, never a message;
+ * a Multi-Turn answer is spoken in her own voice too ("say"); while a spoken request runs
+ * the Ear keeps listening: "stop" cancels it and other words steer her (the steering box);
+ * with Ask Execs she asks "May I run ...?" aloud and a spoken yes or no answers the dialog.
  *   Esc ends Voice Mode · M mutes · Space skips.
  */
 /* global isChatSocketOpen, inLongOperation, lapseLoadingContext, chatSocket */
@@ -75,9 +79,42 @@
     spoken: 'spoken',
     spokenTitle: 'Sent by voice in Voice Mode',
     browserVoice: 'Speaking with the browser voice: her own voice is not available on this computer.',
+    processorVoiceOff: 'Speaking with the browser voice: her processor voice is not available on this computer.',
     voiceLost: 'Her own voice stopped; the browser voice speaks for now.',
     cut: 'interrupted',
     cutTitle: 'You talked over her: the chat keeps only what she really said.',
+    noGpuVoice: 'No graphics card here, so the browser voice speaks. Her processor voice can be chosen in Config → Voice Mode.',
+    englishOnly: 'Orpheus speaks English only: the browser voice says the rest.',
+    working: 'Working on it… Say “stop” to cancel, or talk to steer me.',
+    hearingWorking: 'I’m listening while I work…',
+    stopped: 'Stopped.',
+    cancelled: 'I stopped that request.',
+    nothingToRepeat: 'There is nothing to repeat yet.',
+    steered: 'Got it: I’ll take that into account.',
+    steerFailed: 'I couldn’t pass that on while working. Say it again when I finish.',
+    tooLong: 'That was long: please say it again in a shorter sentence.',
+    aTool: 'that tool',
+    ask: tool => 'May I run ' + tool + '? Please say yes or no.',
+    askAgain: 'Sorry, please say yes or no.',
+    allowed: 'Okay, running it.',
+    denied: 'Okay, I won’t run it.',
+    askOnScreen: 'Please answer the question on the screen.',
+    packTitle: { her_voice: 'Her own voice', processor_voice: 'Her processor voice' },
+    packOffer: {
+      her_voice: 'I can speak with my own voice on this computer’s graphics card.',
+      processor_voice: 'I can speak with my processor voice on this computer.',
+    },
+    packWhy: size => 'It needs a one-time download of about ' + size + '. Download it now? '
+      + 'Until it is ready I speak with the browser voice.',
+    packDownload: 'Download', packNotNow: 'Not now',
+    packLater: 'Config → Voice Mode can download my voice any time.',
+    packProgress: share => 'Downloading my voice… ' + share + '%',
+    packReady: {
+      her_voice: 'My own voice is ready: end Voice Mode and press Talk again to hear it.',
+      processor_voice: 'My processor voice is ready: end Voice Mode and press Talk again to hear it.',
+    },
+    packFailed: why => 'My voice could not be downloaded: ' + (why || 'no reason given') + '.',
+    packCancelled: 'The download of my voice was cancelled.',
   };
 
   const TAIL_MS = 300;                  // after she speaks, before the microphone opens
@@ -91,6 +128,9 @@
   const STORE = 'tlm_voice_mode_v1';
   const PRESETS = ['snappy', 'balanced', 'patient'];
   const LANGUAGES = ['auto', 'en', 'es'];
+  const VOICES = ['auto', 'processor', 'orpheus', 'browser'];   // Config → Voice Mode (voice_mode_config.js)
+  const SAY_WAIT_MS = 4000;             // "say" not answered this soon: the browser voice says it
+  const ASK_TRIES = 2;                  // her question unanswered this often: the dialog stays for the mouse
 
   let state = 'off';
   let socket = null, ctx = null, stream = null, node = null, sink = null, source = null;
@@ -102,8 +142,13 @@
   let reply = null, player = null, playing = null, neural = false, finalAt = 0;
   // Talking over her: the Ear watches while she speaks; her voice can pause and go on.
   let watching = false, paused = false, pauseTimer = null, playerGain = null, lipRaf = 0;
+  // Phase 3: her last answer (for "repeat"), the watch while she works, her question to you.
+  let lastAnswer = '', thinkingWatch = false, asking = null, sayTimer = null, englishNoted = false;
+  let sayPending = null, sayQueue = [];
+  let packPoll = null;                  // her voice files downloading: progress in the note line
   const stats = { answers: 0, sentences: 0, neuralSentences: 0, firstSoundMs: null, engine: '',
-    watches: 0, pauses: 0, resumes: 0, interruptions: 0, pauseMs: null, cuts: 0, lipFrames: 0, lipMax: 0 };
+    watches: 0, pauses: 0, resumes: 0, interruptions: 0, pauseMs: null, cuts: 0, lipFrames: 0, lipMax: 0,
+    commands: 0, repeats: 0, stops: 0, steers: 0, says: 0, thinkingWatches: 0, asked: 0, answered: 0 };
 
   // ------------------------------------------------------------------ helpers
   function isLive() { return state !== 'off'; }
@@ -120,6 +165,7 @@
     const result = {};
     if (PRESETS.includes(saved.preset)) result.preset = saved.preset;
     if (LANGUAGES.includes(saved.language)) result.language = saved.language;
+    if (VOICES.includes(saved.voice)) result.voice = saved.voice;
     return result;
   }
   function hintWords() {
@@ -174,6 +220,50 @@
     noteLine.textContent = text;
     noteTimer = setTimeout(() => { noteLine.textContent = ''; }, 7000);
   }
+  // Which voice speaks, said once at the start (Config → Voice Mode chooses it).
+  function voiceNotes(voice) {
+    neural = !!voice.engine && voice.engine !== 'browser';
+    if (neural || voice.pending || voice.chosen) return;    // "chosen": the browser voice was asked for
+    const problems = (voice.problems || []).map(String);
+    if (problems.some(text => /NVIDIA/i.test(text))) note(T.noGpuVoice);
+    else if (voice.choice === 'processor') note(T.processorVoiceOff);    // its files are missing or broken
+    else if (voice.reason || problems.length) note(T.browserVoice);
+  }
+  // Her voice files (voice_packs.py): without them she speaks with the browser voice. The first
+  // Talk asks once (Angela, 2026-12-04); Config → Voice Mode always offers them. The download
+  // runs on the server; its progress shows in the note line while Voice Mode is on.
+  async function offerVoicePack(offer) {
+    const packs = window.TlmVoicePacks;
+    if (!offer || !offer.pack || !packs) return;
+    if (packs.busy(offer)) { followVoicePack(offer.pack); return; }
+    if (packs.asked(offer.pack) || typeof window.tlmConfirm !== 'function') return;
+    packs.markAsked(offer.pack);
+    const yes = await window.tlmConfirm(T.packOffer[offer.pack] || T.packOffer.her_voice,
+      T.packWhy(packs.sizeText(offer.download_bytes)), T.packTitle[offer.pack] || T.packTitle.her_voice,
+      { confirmLabel: T.packDownload, cancelLabel: T.packNotNow });
+    if (!yes) { note(T.packLater); return; }
+    const result = await packs.start(offer.pack);
+    if (!result || result.ok === false) { note(T.packFailed(result && result.error)); return; }
+    followVoicePack(offer.pack);
+  }
+  function followVoicePack(pack) {
+    clearInterval(packPoll);
+    packPoll = setInterval(async () => {
+      if (!isLive()) { clearInterval(packPoll); packPoll = null; return; }
+      const data = await window.TlmVoicePacks.status();
+      const item = data && data.packs && data.packs[pack];
+      if (!item || !isLive()) return;
+      if (item.installed || item.state === 'failed' || item.state === 'cancelled') {
+        clearInterval(packPoll);
+        packPoll = null;
+        note(item.installed ? T.packReady[pack] || T.packReady.her_voice
+          : item.state === 'failed' ? T.packFailed(item.error) : T.packCancelled);
+        return;
+      }
+      const total = Number(item.total || item.download_bytes) || 0;
+      note(T.packProgress(total ? Math.floor(100 * (Number(item.done) || 0) / total) : 0));
+    }, 2000);
+  }
   // A short message while Voice Mode is off (it could not start, or it ended).
   function flash(text) {
     if (isLive() || !text || !label) return;
@@ -203,6 +293,15 @@
   function editable(target) {
     return !!(target && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName || '')));
   }
+  function clip(text) {
+    const words = String(text || '');
+    return words.length > 280 ? words.slice(0, 277) + '…' : words;
+  }
+  function multiTurnOn() {
+    try { return typeof window.isMultiTurnEnabled === 'function' && !!window.isMultiTurnEnabled(); } catch (e) { return false; }
+  }
+  // A spoken request of yours still runs, and its answer is not being spoken yet.
+  function working() { return !!awaiting && !awaiting.streamed; }
 
   // -------------------------------------------------------------- microphone
   async function openAudio() {
@@ -299,9 +398,8 @@
         armLimit();
         const ear = data.ear || {};
         if (ear.vad && ear.vad !== 'silero') note(T.simpleVad);
-        const voice = data.voice || {};
-        neural = !!voice.engine && voice.engine !== 'browser';
-        if (!neural && !voice.pending && (voice.reason || (voice.problems || []).length)) note(T.browserVoice);
+        voiceNotes(data.voice || {});
+        offerVoicePack((data.voice || {}).offer);
         const greeting = String(data.greeting || '');
         if (caption && greeting) caption.textContent = T.her + greeting;
         // The greeting arrives next as her first spoken answer (turn 0).
@@ -309,6 +407,7 @@
       }
       case 'voice':
         neural = !!(data.voice && data.voice.engine && data.voice.engine !== 'browser');
+        offerVoicePack((data.voice || {}).offer);
         break;
       case 'answer_start':
         beginReply(data);
@@ -323,6 +422,7 @@
         speechEnd(data, data.complete === false);
         break;
       case 'speech_error':
+        if (data.code === 'language_not_spoken' && !englishNoted) { englishNoted = true; note(T.englishOnly); }
         speechEnd(data, true);
         break;
       case 'answer_done':
@@ -337,6 +437,15 @@
         break;
       case 'truncated':                  // the chat now keeps only what she really said
         showTruncated(data);
+        break;
+      case 'thinking_hear':              // Phase 3: you are talking while she works
+        if (thinkingWatch && data.turn_id === turnId) paint('thinking', T.hearingWorking);
+        break;
+      case 'thinking_quiet':             // ...it was only a cough, an "mm-hm" or her echo
+        if (thinkingWatch && data.turn_id === turnId) paint('thinking', T.working);
+        break;
+      case 'thinking_heard':             // ...your words: "stop" cancels, other words steer her
+        if (thinkingWatch && data.turn_id === turnId) onThinkingHeard(data);
         break;
       case 'speech_start':
         if (data.turn_id === turnId && state === 'listening') { paint('hearing', T.hearing); armIdle(); }
@@ -371,6 +480,7 @@
         break;
       case 'rejected':
         console.warn('[Voice Mode] The server refused a command:', data.message);
+        if (sayPending) sayFailed(sayPending);   // the browser voice says it instead
         break;
       default:
         break;
@@ -384,9 +494,11 @@
     if (muted) { paint('muted', T.muted); armIdle(); return; }
     watching = false;
     paused = false;
+    thinkingWatch = false;
     turnId += 1;
     streaming = true;
-    transmit({ action: 'listen', turn_id: turnId });
+    // While her yes-or-no question waits, one short word ("sí") is a whole answer.
+    transmit({ action: 'listen', turn_id: turnId, answer: !!asking });
     paint('listening', T.listening);
     armIdle();
   }
@@ -398,7 +510,145 @@
     if (!text) { listen(); return; }
     if (caption) caption.textContent = T.you + text;
     if (data.goodbye) { end('goodbye', true); return; }
+    if (asking) { answerQuestion(data); return; }
+    if (data.command) { onCommand(data.command); return; }
+    // Your words while your Multi-Turn request still runs steer it, as if typed there.
+    if (working() && multiTurnOn()) { steer(text); backToThinking(); return; }
     deliver(text);
+  }
+  // A whole spoken "stop", "be quiet" or "repeat" is a command: it never goes to the chat.
+  function onCommand(command) {
+    stats.commands += 1;
+    if (command === 'goodbye') { end('goodbye', true); return; }
+    if (command === 'repeat') {
+      if (lastAnswer) { stats.repeats += 1; sayText(lastAnswer, 'repeat'); return; }
+      note(T.nothingToRepeat);
+    } else if (command === 'stop' && working()) {
+      cancelRequest();
+      return;
+    } else {
+      note(T.stopped);                 // she is quiet already
+    }
+    if (working()) backToThinking(); else listen();
+  }
+
+  // ------------------------------------------------- while she works (Phase 3)
+  // A spoken Multi-Turn request runs: the Ear keeps listening but never takes the turn,
+  // so "stop" cancels the request and other words steer her through the steering box.
+  function startThinking() {
+    if (!isLive() || ending || muted || thinkingWatch || !working() || !multiTurnOn()) return;
+    if (!stream || !node || !socket || socket.readyState !== WebSocket.OPEN) return;
+    thinkingWatch = true;
+    streaming = true;
+    stats.thinkingWatches += 1;
+    transmit({ action: 'watch', turn_id: turnId, thinking: true });
+    paint('thinking', T.working);
+  }
+  function stopThinking() {
+    if (!thinkingWatch) return;
+    thinkingWatch = false;
+    streaming = false;
+    transmit({ action: 'pause' });
+  }
+  // Her question or notice is over and your request still runs: back to waiting for it.
+  function backToThinking() {
+    if (!isLive() || ending || thinkingWatch) return;
+    if (!working()) { listen(); return; }       // nothing of yours runs: your turn
+    if (streaming || watching) transmit({ action: 'pause' });
+    streaming = false;
+    watching = false;
+    paused = false;
+    paint('thinking', T.thinking);
+    startThinking();
+  }
+  function onThinkingHeard(data) {
+    paint('thinking', T.working);
+    if (data.long) { note(T.tooLong); return; }
+    const text = String(data.text || '').trim();
+    if (!text) return;
+    if (caption) caption.textContent = T.you + text;
+    if (data.command) { onCommand(data.command); return; }
+    steer(text);
+  }
+  // Your words go to the steering box, exactly as if you had typed them there.
+  function steer(text) {
+    const steering = window.TlamatiniSteering;
+    try {
+      if (steering && steering.isStopRequest(text)) { cancelRequest(); return; }
+    } catch (e) { /* Steering is optional. */ }
+    let sent = false;
+    try {
+      if (steering && steering.canSteer()) {
+        const draft = input.value;
+        input.value = text;
+        sent = !!steering.sendFromInput();
+        input.value = draft;           // your own unsent draft stays in the box
+      }
+    } catch (e) { sent = false; }
+    if (sent) { stats.steers += 1; note(T.steered); } else note(T.steerFailed);
+  }
+  // "stop" while she works: the same as pressing Cancel.
+  function cancelRequest() {
+    stats.stops += 1;
+    stopThinking();
+    asking = null;
+    try { window.TlamatiniChat?.cancelRun?.(); } catch (e) { /* The chat shows why. */ }
+    awaiting = null;
+    badgeText = '';
+    sayText(T.cancelled, 'notice');
+  }
+
+  // --------------------------------------------- Ask Execs by voice (Phase 3)
+  function spokenTool(detail) {
+    const name = String(detail.agent_display || detail.tool_name || '')
+      .replace(/^chat_agent_/i, '').replace(/[_-]+/g, ' ').trim();
+    return name || T.aTool;
+  }
+  // The Proceed/Deny dialog opened (agent_page_dialogs.js): she asks it aloud.
+  function onPermission(event) {
+    const detail = (event && event.detail) || {};
+    if (!isLive() || ending || !detail.request_id || (asking && asking.id === detail.request_id)) return;
+    asking = { id: detail.request_id, tool: spokenTool(detail), tries: 0 };
+    stats.asked += 1;
+    sayText(T.ask(asking.tool), 'question');
+  }
+  // Your spoken answer to her question: "yes" runs it; "no" or "stop" does not.
+  function answerQuestion(data) {
+    const current = asking;
+    if (data.command === 'repeat') { sayText(T.ask(current.tool), 'question'); return; }
+    const decision = data.answer === 'yes' ? 'proceed'
+      : (data.answer === 'no' || data.command === 'stop') ? 'deny' : '';
+    if (decision) {
+      asking = null;
+      let done;
+      try { done = !!window.TlmExecPermission?.answer(decision, current.id); } catch (e) { done = false; }
+      if (done) { stats.answered += 1; note(decision === 'proceed' ? T.allowed : T.denied); }
+      backToThinking();
+      return;
+    }
+    current.tries += 1;
+    if (current.tries < ASK_TRIES) { sayText(T.askAgain, 'question'); return; }
+    asking = null;                     // the dialog stays on the screen for the mouse
+    note(T.askOnScreen);
+    backToThinking();
+  }
+  // The dialog closed another way (the mouse, Esc, the run ended): she stops asking.
+  function onPermissionClosed(event) {
+    const current = asking;
+    const id = event && event.detail && event.detail.request_id;
+    if (!current || (id && id !== current.id)) return;
+    asking = null;
+    sayQueue = sayQueue.filter(item => item.kind !== 'question');
+    if (sayPending && sayPending.kind === 'question') sayPending.cancelled = true;
+    const r = reply;
+    if (r && r.kind === 'question') {
+      transmit({ action: 'skip', turn_id: r.turn });
+      stopPlaying();
+      finishReply(r);
+      return;
+    }
+    if (speech) { try { speech.abort(); } catch (e) { /* Already done. */ } return; }
+    if (state === 'listening' || state === 'hearing') backToThinking();
   }
   // Your words go through the ordinary chat form: same flags, same history.
   function deliver(text) {
@@ -427,6 +677,7 @@
       return;
     }
     if (draft) input.value = draft;    // give the user's own unsent draft back
+    startThinking();                   // Multi-Turn: listen for "stop" and steering while she works
   }
   function keepAsDraft(text) {
     const current = input.value || '';
@@ -455,8 +706,12 @@
         const clone = body.cloneNode(true);
         clone.querySelectorAll('pre').forEach(item => item.replaceWith(document.createTextNode(T.code)));
         clone.querySelectorAll('table').forEach(item => item.replaceWith(document.createTextNode(T.table)));
+        // A file she made is drawn as a "load in canvas" link, with a "save all received
+        // files" link after it: screen controls, not her words (2026-12-04, both were read).
+        clone.querySelectorAll('.chat-load-canvas-link').forEach((item, index) =>
+          item.replaceWith(document.createTextNode(index ? ' ' : T.code)));
         clone.querySelectorAll('.automated-message-execreport,.exec-report-table,.exec-denied-banner,'
-          + 'button,.create-flow,.username,.message-timestamp,.copy-button,script,style,svg,img')
+          + 'button,.create-flow,.save-files-anchor,.username,.message-timestamp,.copy-button,script,style,svg,img')
           .forEach(item => item.remove());
         text = clone.textContent || '';
       }
@@ -511,8 +766,9 @@
     }, 0);
   }
   function answer(text) {
-    if (caption) caption.textContent = T.her + (text.length > 280 ? text.slice(0, 277) + '…' : text);
-    speak(text, listen);
+    if (text) lastAnswer = text;
+    if (caption) caption.textContent = T.her + clip(text);
+    sayText(text, 'answer');           // Phase 3: her own voice when she has one, else the browser voice
   }
   function speak(text, after) {
     const words = String(text || '').trim();
@@ -567,12 +823,19 @@
   }
   function beginReply(data) {
     if (data.turn_id !== turnId) return;
+    const said = sayPending && sayPending.turn === data.turn_id ? sayPending : null;
+    if (said) { clearTimeout(sayTimer); sayPending = null; }
     stopPlaying();
     paused = false;
+    if (thinkingWatch) { thinkingWatch = false; streaming = false; }   // the server ended that watch
     reply = { turn: data.turn_id, items: new Map(), next: 1, total: null, done: false, busy: false,
-      first: true, neural: data.voice === 'neural' };
-    if (awaiting) awaiting.streamed = true;
+      first: true, neural: data.voice === 'neural', kind: String(data.kind || 'answer'), parts: [] };
+    if (!said && awaiting) awaiting.streamed = true;   // the conversation lane answers your words
     stats.answers += 1;
+    if (said && said.cancelled) {      // her question was answered with the mouse meanwhile
+      transmit({ action: 'skip', turn_id: data.turn_id });
+      finishReply(reply);
+    }
   }
   function replyItem(data) {
     const r = reply;
@@ -584,6 +847,7 @@
     if (!r || data.turn_id !== r.turn || r.items.has(data.sentence_id)) return;
     r.items.set(data.sentence_id, { id: data.sentence_id, text: String(data.text || ''), audio: !!data.audio,
       ready: !data.audio, chunks: [], rate: 0, engine: '' });
+    if (r.kind === 'answer') { r.parts.push(String(data.text || '')); lastAnswer = r.parts.join(' '); }
     pumpReply();
   }
   function speechHeader(data) {
@@ -715,8 +979,46 @@
     if (reply !== r) return;
     reply = null;
     setTimeout(() => {
-      if (isLive() && !ending && !reply && !speech && ['speaking', 'thinking', 'starting'].includes(state)) listen();
+      if (isLive() && !ending && !reply && !speech && ['speaking', 'thinking', 'starting'].includes(state)) afterSpeaking();
     }, TAIL_MS);
+  }
+  // ---------------------------------------------- her voice for any text (Phase 3)
+  // Her own voice says a text the page has - a Multi-Turn answer, a repeat, her question,
+  // a short notice - as a turn of its own (so its audio never mixes with another answer's).
+  // One at a time, in order. Without her own voice, or when the server does not take it,
+  // the browser voice says it.
+  function sayText(text, kind) {
+    const words = String(text || '').trim();
+    if (!isLive() || ending) return;
+    if (!words) { afterSpeaking(); return; }
+    if (reply || sayPending || speech) { sayQueue.push({ text: words, kind }); return; }
+    stopThinking();
+    if (streaming || watching) { transmit({ action: 'pause' }); streaming = false; watching = false; }
+    if (caption) caption.textContent = T.her + clip(words);
+    if (!neural || !socket || socket.readyState !== WebSocket.OPEN) { speak(words, afterSpeaking); return; }
+    turnId += 1;
+    const pending = { turn: turnId, text: words, kind };
+    sayPending = pending;
+    stats.says += 1;
+    if (state !== 'speaking') paint('thinking', T.thinking);
+    if (!transmit({ action: 'say', turn_id: turnId, text: words, kind })) { sayFailed(pending); return; }
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => sayFailed(pending), SAY_WAIT_MS);
+  }
+  function sayFailed(pending) {
+    if (sayPending !== pending) return;
+    clearTimeout(sayTimer);
+    sayPending = null;
+    if (pending.cancelled) { afterSpeaking(); return; }
+    speak(pending.text, afterSpeaking);      // the browser voice says it
+  }
+  // She finished saying something: what comes next.
+  function afterSpeaking() {
+    if (!isLive() || ending || reply || sayPending || speech) return;
+    if (sayQueue.length) { const next = sayQueue.shift(); sayText(next.text, next.kind); return; }
+    if (asking) { listen(); return; }        // your answer to her question
+    if (working()) { backToThinking(); return; }
+    listen();
   }
   // ------------------------------------------------------- talking over her
   function mark(turn, sentenceId, event, extra) {
@@ -922,6 +1224,8 @@
     try { window.TLM_VOICE?.prime(); } catch (e) { /* Optional. */ }
     playerContext();                   // her voice's player: made on this click, so it may play
     reply = null; neural = false; finalAt = 0;
+    lastAnswer = ''; thinkingWatch = false; asking = null; sayPending = null; sayQueue = []; englishNoted = false;
+    clearTimeout(sayTimer);
     muted = false; ending = false; turnId = 0; seq = 0; mediaMs = 0;
     farewell = ''; awaiting = null; badgeText = '';
     if (caption) caption.textContent = '';
@@ -944,6 +1248,8 @@
     clearTimeout(retryTimer); clearTimeout(idleTimer); clearTimeout(limitTimer);
     streaming = false;
     awaiting = null;
+    thinkingWatch = false; asking = null; sayPending = null; sayQueue = [];
+    clearTimeout(sayTimer);
     transmit({ action: 'end', reason });
     const bye = sayGoodbye ? farewell : '';
     releaseAudio();
@@ -955,6 +1261,8 @@
     clearTimeout(retryTimer); clearTimeout(idleTimer); clearTimeout(limitTimer); clearTimeout(pauseTimer);
     streaming = false; awaiting = null; badgeText = ''; ending = false; muted = false;
     watching = false; paused = false;
+    thinkingWatch = false; asking = null; sayPending = null; sayQueue = [];
+    clearTimeout(sayTimer);
     if (speech) { const old = speech; speech = null; try { old.abort(); } catch (e) { /* Already done. */ } }
     reply = null;
     closePlayer();
@@ -1011,8 +1319,12 @@
   new MutationObserver(refreshButton).observe(send, { attributes: true, childList: true, characterData: true, subtree: true });
   new MutationObserver(refreshButton).observe(input, { attributes: true, attributeFilter: ['disabled'] });
   window.addEventListener('pagehide', () => { if (isLive()) stop(); });
+  // Ask Execs by voice: the Proceed/Deny dialog tells Voice Mode when it opens and closes.
+  document.addEventListener('tlm:exec-permission', onPermission);
+  document.addEventListener('tlm:exec-permission-closed', onPermissionClosed);
   window.TlmVoiceMode = {
     isLive, start, end: () => end('user', false), state: () => state,
+    asking: () => !!asking, thinking: () => thinkingWatch,
     // For the visible tests: what she spoke and how soon (no words, only counts and times).
     stats: () => Object.assign({}, stats, { neural }),
   };

@@ -249,7 +249,7 @@ if getattr(sys, 'frozen', False):
 
 # Version stamp for cache-busting of static assets in templates
 # Override via env var STATIC_VERSION when deploying
-STATIC_VERSION = (os.environ.get('STATIC_VERSION') or str(int(time.time()))) + '-agent-catalog-1-quality-cleanup-1-usage-status-2-terminater-3-canvas-edit-1-interactor-2-canvas-fit-1-interaction-settings-1-flow-title-1-typing-250-1-torrenter-1-canvas-text-2-voice-unstoppable-1-canvas-explain-1-rc-account-1-rc-approval-sync-2-latexer-spacing-1-voice-mode-1'
+STATIC_VERSION = (os.environ.get('STATIC_VERSION') or str(int(time.time()))) + '-agent-catalog-1-quality-cleanup-1-usage-status-2-terminater-3-canvas-edit-1-interactor-2-canvas-fit-1-interaction-settings-1-flow-title-1-typing-250-1-torrenter-1-canvas-text-2-voice-unstoppable-1-canvas-explain-1-rc-account-1-rc-approval-sync-2-latexer-spacing-1-voice-mode-2'
 
 # WhiteNoise configuration: dev vs release.
 # NOTE (speed batch, 2026-07-02): the old per-branch STATICFILES_STORAGE lines
@@ -372,6 +372,13 @@ LOGGING = {
         # Voice Mode's conversation lane ([VOICE-BRAIN] warm-up and per-answer timing).
         # Without this entry it inherits the ROOT level (WARNING) and those lines vanish.
         "agent.voice_brain": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # Her voice files (voice_packs.py): what was downloaded, copied from this computer,
+        # installed or refused ([VOICE-PACK]). Without this entry those INFO lines vanish.
+        "agent.voice_packs": {
             "handlers": ["console"],
             "level": "INFO",
             "propagate": False,
