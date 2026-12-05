@@ -87,6 +87,23 @@
     englishOnly: 'Orpheus speaks English only: the browser voice says the rest.',
     working: 'Working on it… Say “stop” to cancel, or talk to steer me.',
     hearingWorking: 'I’m listening while I work…',
+    multiTurnSlow: 'Multi-Turn is on, so my answers will take much longer than usual. I have to work through '
+      + 'the whole chain, step by step, before I can answer you, so they won’t come as fast as my usual '
+      + 'answers in Voice Mode.',
+    stepByStepOn: 'Step-by-Step is on. I’ll give you one step at a time, and I’ll wait for you to tell me '
+      + 'you’re ready before I go on to the next one.',
+    execReportOn: 'Exec report is on. With each answer I’ll put on the screen the full list of executions I '
+      + 'ran to solve your request, and whether each one succeeded.',
+    askExecsOn: 'Ask Execs is on. Before I run a command, change or delete files, or reach another '
+      + 'computer, I’ll ask you first; just answer yes or no.',
+    acpxOn: 'ACPX is on. Now I can call other coding agents, like Claude, Codex or Gemini, and use my '
+      + 'skills to solve your requests.',
+    compactModeOn: 'Compact mode is on. I’ll keep my requests small so they fit the model, and I’ll only use '
+      + 'the tools you tick in Config.',
+    selfModifyOn: 'Self-modify is on. I now carry the knowledge of my own design and source code, so I can '
+      + 'explain how I work and improve myself if you ask me.',
+    internetOn: 'Internet context is on. When a question needs it, I’ll search the internet first, so my '
+      + 'answers can include up-to-date information.',
     stopped: 'Stopped.',
     cancelled: 'I stopped that request.',
     nothingToRepeat: 'There is nothing to repeat yet.',
@@ -146,9 +163,11 @@
   let lastAnswer = '', thinkingWatch = false, asking = null, sayTimer = null, englishNoted = false;
   let sayPending = null, sayQueue = [];
   let packPoll = null;                  // her voice files downloading: progress in the note line
+  let boxesSeen = {}, boxesWaiting = [], boxTimer = null, settleTimer = null;   // her toolbar's boxes, said aloud
   const stats = { answers: 0, sentences: 0, neuralSentences: 0, firstSoundMs: null, engine: '',
     watches: 0, pauses: 0, resumes: 0, interruptions: 0, pauseMs: null, cuts: 0, lipFrames: 0, lipMax: 0,
-    commands: 0, repeats: 0, stops: 0, steers: 0, says: 0, thinkingWatches: 0, asked: 0, answered: 0 };
+    commands: 0, repeats: 0, stops: 0, steers: 0, says: 0, thinkingWatches: 0, asked: 0, answered: 0,
+    boxNotices: 0, yields: 0, portraitStops: 0 };
 
   // ------------------------------------------------------------------ helpers
   function isLive() { return state !== 'off'; }
@@ -403,6 +422,8 @@
         const greeting = String(data.greeting || '');
         if (caption && greeting) caption.textContent = T.her + greeting;
         // The greeting arrives next as her first spoken answer (turn 0).
+        // Multi-Turn already ticked: right after the greeting she says her answers take longer.
+        if (boxOn('multi-turn-enabled')) { boxesWaiting.push('multi-turn-enabled'); sayBoxes(); }
         break;
       }
       case 'voice':
@@ -598,6 +619,69 @@
     sayText(T.cancelled, 'notice');
   }
 
+  // ----------------------------- her toolbar's boxes, said aloud (Angela, 2026-12-05)
+  // Ticking a box while Voice Mode is on changes how she works, so she says what it does, in her
+  // own voice and in a few words. Multi-Turn also makes every answer much slower, so she says it
+  // right after her greeting too when it was already ticked. In the order she says them (Step-by-
+  // Step ticks Multi-Turn with it):
+  const BOXES = [['step-by-step-enabled', 'stepByStepOn'], ['multi-turn-enabled', 'multiTurnSlow'],
+    ['exec-report-enabled', 'execReportOn'], ['ask-execs-enabled', 'askExecsOn'], ['acpx-enabled', 'acpxOn'],
+    ['compact-mode-enabled', 'compactModeOn'], ['self-modify-enabled', 'selfModifyOn'],
+    ['internetEnabled', 'internetOn']];
+  const WITH_MULTI_TURN = ['exec-report-enabled', 'ask-execs-enabled'];   // they work only with Multi-Turn
+  const BOX_SETTLE_MS = 500;            // one click can tick more than one box (Step-by-Step, a catalog card)
+  function boxOn(id) {
+    const box = document.getElementById(id);
+    return !!(box && box.checked) && (!WITH_MULTI_TURN.includes(id) || multiTurnOn());
+  }
+  function boxText(id) {
+    const entry = BOXES.find(item => item[0] === id);
+    return entry ? T[entry[1]] : '';
+  }
+  function seeBoxes() {
+    const seen = {};
+    BOXES.forEach(([id]) => { seen[id] = boxOn(id); });
+    return seen;
+  }
+  // A box changed: once the click has settled, she says every box that is on now and was not;
+  // a box unticked before she said it is not said.
+  function onBoxesChanged() {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      const before = boxesSeen;
+      boxesSeen = seeBoxes();
+      if (!isLive() || ending) return;
+      BOXES.forEach(([id]) => {
+        if (boxesSeen[id] && !before[id]) boxesWaiting.push(id);
+        if (!boxesSeen[id]) {
+          boxesWaiting = boxesWaiting.filter(item => item !== id);
+          sayQueue = sayQueue.filter(item => item.text !== boxText(id));
+        }
+      });
+      sayBoxes();
+    }, BOX_SETTLE_MS);
+  }
+  function sayBoxes() {
+    clearTimeout(boxTimer);
+    if (!isLive() || ending || !boxesWaiting.length) return;
+    if (state === 'hearing' || state === 'sending') {                       // your words go first
+      boxTimer = setTimeout(sayBoxes, 250);
+      return;
+    }
+    const ids = boxesWaiting;
+    boxesWaiting = [];
+    ids.forEach(id => {
+      const text = boxText(id);
+      if (!text || !boxOn(id) || sayQueue.some(item => item.text === text)
+          || (sayPending && sayPending.text === text)) return;              // once is enough
+      stats.boxNotices += 1;
+      // Before her greeting, or while a request of yours sent without Multi-Turn still runs (its
+      // answer comes on a turn of its own), she says it right after that.
+      if (state === 'starting' || (awaiting && !awaiting.multiTurn)) sayQueue.push({ text, kind: 'notice' });
+      else sayText(text, 'notice');
+    });
+  }
+
   // --------------------------------------------- Ask Execs by voice (Phase 3)
   function spokenTool(detail) {
     const name = String(detail.agent_display || detail.tool_name || '')
@@ -661,7 +745,7 @@
       return;
     }
     const draft = input.value;
-    awaiting = { text };
+    awaiting = { text, multiTurn: multiTurnOn() };   // with or without Multi-Turn: which lane answers it
     badgeText = text;
     input.value = text;
     paint('thinking', T.thinking);
@@ -780,15 +864,22 @@
     paint('speaking', T.speaking);
     const voice = window.TLM_VOICE;
     if (!words || !voice || typeof voice.speak !== 'function') { next(); return; }
+    // One voice at a time: her own voice fades out and stops first, then the browser voice begins.
+    const quieted = yieldVoice();
     const controller = new AbortController();
     speech = controller;
     const done = () => {
       if (speech !== controller) return;
       speech = null;
+      if (reply) pumpReply();          // an answer that waited for the browser voice goes on now
       next();
     };
     try { voice.prime?.(); } catch (e) { /* Optional. */ }
-    voice.speak(words, { force: true, signal: controller.signal }).then(done, done);
+    const speakNow = () => {
+      if (speech !== controller) return;
+      voice.speak(words, { force: true, signal: controller.signal }).then(done, done);
+    };
+    if (quieted) setTimeout(speakNow, FADE_MS + 20); else speakNow();
   }
   // ------------------------------------------------ her voice, sentence by sentence
   // Her own player: Web Audio (path B, chosen in Phase 0), created on the click that
@@ -896,6 +987,7 @@
   function pumpReply() {
     const r = reply;
     if (!r || r.busy || !isLive()) return;
+    if (speech) return;                // never over the browser voice: speak() goes on when it is done
     if (r.done && r.next > r.total) { finishReply(r); return; }
     const item = r.items.get(r.next);
     if (!item) return;
@@ -1128,6 +1220,24 @@
       }).catch(() => { /* The next answer resumes it. */ });
     }, suspended ? 0 : FADE_MS + 10);
   }
+  // One voice at a time. When the browser voice (the avatar's) must speak - her goodbye
+  // when you end Voice Mode in the middle of an answer, or a text her own voice could not
+  // say - her own voice yields first: the sentence you hear fades out and the rest of that
+  // answer is dropped, so the two voices never talk over each other.
+  function yieldVoice() {
+    const r = reply;
+    const sounding = !!playing;
+    if (!r && !sounding) return false;
+    reply = null;
+    watching = false;
+    if (r) {
+      r.items.forEach(item => clearTimeout(item.waiting));
+      if (!ending) transmit({ action: 'skip', turn_id: r.turn });   // the server stops sending it
+    }
+    stats.yields += 1;
+    silenceVoice();
+    return sounding;                   // true: her voice is fading out right now
+  }
   // The chat card of her cut answer shows what she really said, marked "interrupted".
   function showTruncated(data) {
     try {
@@ -1182,19 +1292,33 @@
     } catch (e) { /* Use the render clock. */ }
     return Math.max(0, context.currentTime - (context.outputLatency || context.baseLatency || 0));
   }
-  function skip() {
-    if (state !== 'speaking') return;
+  // Stop what she is saying now and the rest of it: Space, or a click on her portrait.
+  // Only Space notes the time: Space on a focused Talk button also clicks it, and that
+  // click must not end Voice Mode. A click on her portrait never presses Talk.
+  function skip(byKey = true) {
+    if (state !== 'speaking') return false;
     const r = reply;
     if (r) {
-      skippedAt = Date.now();
+      if (byKey) skippedAt = Date.now();
       transmit({ action: 'skip', turn_id: r.turn });
       finishReply(r);
       stopPlaying();
-      return;
+      return true;
     }
-    if (!speech) return;
-    skippedAt = Date.now();
+    if (!speech) return false;
+    if (byKey) skippedAt = Date.now();
     try { speech.abort(); } catch (e) { /* Already done. */ }
+    return true;
+  }
+  // Her portrait, clicked while Voice Mode is on (avatar.js asks here first). Voice Mode owns
+  // the speakers then, so the avatar never adds a voice of its own: a click while she talks
+  // stops her at once, as Space does, and a click while she is quiet only shows the avatar's
+  // balloon - its words are never said over the open microphone or over an answer on its way.
+  function portraitClick() {
+    if (!isLive()) return '';
+    if (!skip(false)) return 'quiet';
+    stats.portraitStops += 1;
+    return 'stopped';
   }
   function toggleMute() {
     if (!['listening', 'hearing', 'muted'].includes(state)) return;
@@ -1226,6 +1350,7 @@
     reply = null; neural = false; finalAt = 0;
     lastAnswer = ''; thinkingWatch = false; asking = null; sayPending = null; sayQueue = []; englishNoted = false;
     clearTimeout(sayTimer);
+    boxesSeen = seeBoxes(); boxesWaiting = []; clearTimeout(boxTimer); clearTimeout(settleTimer);
     muted = false; ending = false; turnId = 0; seq = 0; mediaMs = 0;
     farewell = ''; awaiting = null; badgeText = '';
     if (caption) caption.textContent = '';
@@ -1249,7 +1374,7 @@
     streaming = false;
     awaiting = null;
     thinkingWatch = false; asking = null; sayPending = null; sayQueue = [];
-    clearTimeout(sayTimer);
+    clearTimeout(sayTimer); clearTimeout(boxTimer); clearTimeout(settleTimer); boxesWaiting = [];
     transmit({ action: 'end', reason });
     const bye = sayGoodbye ? farewell : '';
     releaseAudio();
@@ -1262,7 +1387,7 @@
     streaming = false; awaiting = null; badgeText = ''; ending = false; muted = false;
     watching = false; paused = false;
     thinkingWatch = false; asking = null; sayPending = null; sayQueue = [];
-    clearTimeout(sayTimer);
+    clearTimeout(sayTimer); clearTimeout(boxTimer); clearTimeout(settleTimer); boxesWaiting = [];
     if (speech) { const old = speech; speech = null; try { old.abort(); } catch (e) { /* Already done. */ } }
     reply = null;
     closePlayer();
@@ -1322,11 +1447,20 @@
   // Ask Execs by voice: the Proceed/Deny dialog tells Voice Mode when it opens and closes.
   document.addEventListener('tlm:exec-permission', onPermission);
   document.addEventListener('tlm:exec-permission-closed', onPermissionClosed);
+  // A toolbar box ticked by hand, by a catalog card or by Step-by-Step: she says what it does.
+  document.addEventListener('change', event => {
+    const id = event.target && event.target.id;
+    if (BOXES.some(item => item[0] === id)) onBoxesChanged();
+  });
   window.TlmVoiceMode = {
     isLive, start, end: () => end('user', false), state: () => state,
     asking: () => !!asking, thinking: () => thinkingWatch,
+    // Her portrait was clicked: Voice Mode stops her voice or keeps quiet (one voice at a time).
+    portraitClick,
     // For the visible tests: what she spoke and how soon (no words, only counts and times).
     stats: () => Object.assign({}, stats, { neural }),
+    // ... and the words each toolbar box makes her say.
+    boxNotices: () => BOXES.map(([id, key]) => ({ id, text: T[key] })),
   };
   paint('off');
 }());

@@ -436,6 +436,79 @@ class Phase3PageWiringTests(unittest.TestCase):
         self.assertIn("classList.add('chat-load-canvas-link')", chat)
         self.assertIn("className = 'save-files-anchor'", chat)
 
+    def test_every_toolbar_box_she_says_aloud_when_it_is_ticked(self):
+        # Angela, 2026-12-05: ticking a toolbar box while Voice Mode is on changes how she works, so
+        # she says what it does, in her own voice. Multi-Turn makes every answer much slower, so she
+        # also says it right after her greeting when it was already ticked.
+        js = read(AGENT / "static/agent/js/voice_mode.js")
+        words = js[js.index("const T = {"):js.index("const TAIL_MS")]
+        page = read(AGENT / "templates/agent/agent_page.html")
+        boxes = {"step-by-step-enabled": "stepByStepOn", "multi-turn-enabled": "multiTurnSlow",
+                 "exec-report-enabled": "execReportOn", "ask-execs-enabled": "askExecsOn",
+                 "acpx-enabled": "acpxOn", "compact-mode-enabled": "compactModeOn",
+                 "self-modify-enabled": "selfModifyOn", "internetEnabled": "internetOn"}
+        for box, key in boxes.items():
+            with self.subTest(box=box):
+                self.assertIn("    %s: '" % key, words)             # her words for it
+                self.assertIn("['%s', '%s']" % (box, key), js)      # ... said when it is ticked
+                self.assertIn('id="%s"' % box, page)                # ... and the box is on the page
+        notice = js[js.index("function onBoxesChanged("):js.index("Ask Execs by voice (Phase 3)")]
+        for needle in ("sayText(text, 'notice')",
+                       "boxesSeen[id] && !before[id]",    # only a box that becomes ticked
+                       "item.text !== boxText(id)",       # unticked before she said it: not said
+                       "state === 'hearing'",             # your words go first
+                       "state === 'starting'",            # before her greeting: right after it
+                       "!awaiting.multiTurn"):            # an answer on a turn of its own goes first
+            with self.subTest(needle=needle):
+                self.assertIn(needle, notice)
+        self.assertIn("multiTurn: multiTurnOn()", js)     # each spoken request keeps its lane
+        self.assertIn("BOXES.some(item => item[0] === id)", js)    # any box's change is heard
+        ready = js[js.index("case 'ready': {"):js.index("case 'voice':")]
+        self.assertIn("boxOn('multi-turn-enabled')", ready)       # Multi-Turn: also after the greeting
+        self.assertIn("notice", consumer.SAY_KINDS)       # the server speaks a notice in her voice
+
+    def test_her_own_voice_never_plays_under_the_browser_voice(self):
+        # Angela, 2026-12-05: ending Voice Mode while she spoke a long answer in her own voice made
+        # the browser voice say the goodbye OVER it - two voices at once. The browser voice (the
+        # avatar's) has the floor: her own voice yields before it starts, and no sentence of hers
+        # starts while it speaks.
+        js = read(AGENT / "static/agent/js/voice_mode.js")
+        speak = js[js.index("function speak(text, after) {"):js.index("function playerContext(")]
+        self.assertLess(speak.index("yieldVoice();"), speak.index("voice.speak(words"))   # hers stops first
+        self.assertIn("if (quieted) setTimeout(speakNow, FADE_MS + 20)", speak)   # ... once her fade is over
+        self.assertIn("if (reply) pumpReply();", speak)      # an answer that waited goes on after it
+        pump = js[js.index("function pumpReply() {"):js.index("function playPcm(")]
+        self.assertLess(pump.index("if (speech) return;"), pump.index("playPcm(item, after)"))
+        yields = js[js.index("function yieldVoice() {"):js.index("function showTruncated(")]
+        for needle in ("reply = null;", "silenceVoice();", "if (!ending) transmit({ action: 'skip'",
+                       "stats.yields += 1;", "return sounding;"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, yields)
+        end = js[js.index("function end(reason, sayGoodbye, message) {"):js.index("function stop(message) {")]
+        self.assertIn("speak(bye, () => stop(message))", end)    # the goodbye goes through speak()
+
+    def test_a_click_on_her_portrait_never_adds_a_second_voice(self):
+        # Angela, 2026-12-05: in Voice Mode a click on her portrait asked only the browser voice
+        # whether she was talking, so the avatar could greet you OVER her own voice. Voice Mode owns
+        # the speakers: the click stops her own voice as Space does, or only shows the balloon.
+        js = read(AGENT / "static/agent/js/voice_mode.js")
+        skip = js[js.index("function skip(byKey = true) {"):js.index("function portraitClick() {")]
+        self.assertEqual(skip.count("skippedAt = Date.now();"),             # only Space guards the
+                         skip.count("if (byKey) skippedAt = Date.now();"))  # Talk button's click
+        portrait = js[js.index("function portraitClick() {"):js.index("function toggleMute() {")]
+        for needle in ("if (!isLive()) return '';", "if (!skip(false)) return 'quiet';",
+                       "stats.portraitStops += 1;", "return 'stopped';"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, portrait)
+        self.assertIn("portraitClick,", js[js.index("window.TlmVoiceMode = {"):])
+        avatar = read(AGENT / "static/agent/js/avatar.js")
+        click = avatar[avatar.index("function onClick(){"):avatar.index("dock.addEventListener('click',onClick);")]
+        self.assertLess(click.index("window.TlmVoiceMode.portraitClick()"),   # Voice Mode answers first
+                        click.index("window.TLM_VOICE.isSpeaking()"))
+        self.assertIn("if(vm==='stopped'){ showBubble(", click)              # her voice stopped: no words
+        self.assertLess(click.index("if(vm){ showBubble(phrase); return; }"),  # quiet: the balloon only
+                        click.index("announce(null,phrase,0);"))
+
 
 class VoiceModeReleaseGateTests(unittest.TestCase):
     def test_the_frozen_build_runs_the_voice_mode_gate_before_packaging(self):

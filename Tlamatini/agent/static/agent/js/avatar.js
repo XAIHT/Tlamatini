@@ -309,11 +309,18 @@
       // Click when she is quiet = she greets you. DOUBLE-CLICK = mute for good.
       function onClick(){
         prime();
+        // Voice Mode owns the speakers while it is on, so it answers the click first: it stops
+        // her own voice the way Space does, or keeps quiet - the avatar never talks over her.
+        let vm='';
+        try{ if(window.TlmVoiceMode&&window.TlmVoiceMode.isLive())vm=window.TlmVoiceMode.portraitClick()||'quiet'; }catch(e){ /* Without Voice Mode the avatar answers as before. */ }
+        if(vm==='stopped'){ showBubble("Okay, I'll stop talking."); return; }
         let busy=false;
         // Counts her host voice too, so a click also stops her on the speakers.
         try{ busy=window.TLM_VOICE.isSpeaking(); }catch(e){ /* Treat an unavailable speech engine as idle. */ }
         if(busy){ stopSpeaking(); showBubble("Okay, I'll stop talking."); return; }
-        announce(null,(isWorking()?busyPhrase():idlePhrase()),0);
+        const phrase=isWorking()?busyPhrase():idlePhrase();
+        if(vm){ showBubble(phrase); return; }   // Voice Mode: the balloon only, never a second voice
+        announce(null,phrase,0);
       }
       dock.addEventListener('click',onClick);
       dock.addEventListener('dblclick',function(e){
