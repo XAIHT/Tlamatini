@@ -69,6 +69,53 @@ SMART_TURN_WINDOWS = math.ceil(SMART_TURN_SECONDS / WINDOW_S)
 # her answer keeps its own measured decoding ("okay" words, BACKCHANNEL_HINT).
 SHORT_AUDIO_S = 2.0
 PAD_SILENCE_S = 1.0
+# ctranslate2 4.8 (faster-whisper) is built for CUDA 12 and finds cuBLAS 12 only on the DLL path.
+# With an NVIDIA card AND her voice files, the runtime names their folder (TLAMATINI_EAR_DLL_DIRS,
+# voice_packs.py); without them nothing is loaded and speech is recognized on the processor,
+# exactly as on a computer without a graphics card (2026-12-05).
+EAR_LIBRARIES = ("cublasLt64_12.dll", "cublas64_12.dll")      # cuBLAS needs cuBLASLt first
+# Windows shows a "Bad Image" box for a library it cannot load, and the worker would wait on
+# that box: Voice Mode would never start. These ask Windows to report the error instead.
+SEM_FAILCRITICALERRORS = 0x0001
+SEM_NOOPENFILEERRORBOX = 0x8000
+
+
+def quiet_loader_errors():
+    """Ask Windows to hand a library that cannot be loaded back to the worker as an error, never
+    as a box: speech is then recognized on the processor. Flags already set stay set. Returns
+    True when the mode was set; never raises."""
+    try:
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        kernel32.SetErrorMode(kernel32.GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX)
+        return True
+    except (AttributeError, OSError):
+        return False
+
+
+def load_ear_libraries():
+    """Load her voice files' cuBLAS 12 by full path before faster-whisper starts, so its later
+    lookup by name finds them. Returns the names loaded; never raises."""
+    loaded = []
+    for folder in os.environ.get("TLAMATINI_EAR_DLL_DIRS", "").split(os.pathsep):
+        folder = folder.strip()
+        if not folder or not os.path.isdir(folder):
+            continue
+        try:
+            os.add_dll_directory(folder)
+        except (AttributeError, OSError):
+            pass
+        for name in EAR_LIBRARIES:
+            path = os.path.join(folder, name)
+            if not os.path.isfile(path):
+                continue
+            try:
+                import ctypes
+                ctypes.WinDLL(path)
+                loaded.append(name)
+            except (AttributeError, OSError) as exc:
+                print(f"VOICE-EAR could not load {name} from her voice files ({exc}).", flush=True)
+    return loaded
 
 
 def with_silence(audio, np):
@@ -893,6 +940,10 @@ def main():
             connection.sendall(data)
 
     send({"token": os.environ.pop("TLAMATINI_VOICE_TOKEN", "")})
+    quiet_loader_errors()          # before any library loads: a damaged one is reported, not a box
+    loaded = load_ear_libraries()
+    print("VOICE-EAR graphics-card library from her voice files: %s." % (
+        ", ".join(loaded) or "none (speech is recognized on the processor)"), flush=True)
     import whisperer
     ear = Ear(send, whisperer)
     send({"event": "ready", **ear.describe()})

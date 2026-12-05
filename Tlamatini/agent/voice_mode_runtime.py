@@ -222,6 +222,16 @@ class _Worker:
     def _lost(self):
         """The worker went away while its connection was the current one."""
 
+    def _restart(self):
+        """The worker starts again with new settings or newly installed files. The old connection
+        is forgotten first, so its closing is not reported as a loss."""
+        self.close()
+        with self._state:
+            self.connection = None
+            outbox, self.outbox = self.outbox, None
+        if outbox is not None:
+            outbox.put(None)
+
     # ------------------------------------------------------------ worker
     def ensure_ready(self):
         with self._startup:
@@ -430,6 +440,10 @@ class EarRuntime(_Worker):
     LOG_NAME = "VoiceEar"
     THREAD = "voice-ear"
 
+    def __init__(self):
+        super().__init__()
+        self.ear_dirs = ()       # the graphics-card library folders the running worker started with
+
     def _launch(self):
         executable, script = worker_launch()
         env = {}
@@ -437,6 +451,15 @@ class EarRuntime(_Worker):
         if model is not None:
             env["TLAMATINI_SMART_TURN"] = str(model)
         log.info("[VOICE-MODE] Smart Turn model: %s.", model or "not found (the pause and the words decide)")
+        # ctranslate2 4.8 (faster-whisper) is built for CUDA 12: with an NVIDIA card AND her voice
+        # files, their cuBLAS 12 goes first on the worker's DLL path. Otherwise nothing changes and
+        # speech is recognized on the processor, as on any computer without a card (2026-12-05).
+        self.ear_dirs = tuple(voice_packs.ear_dll_dirs())
+        if self.ear_dirs:
+            env["TLAMATINI_EAR_DLL_DIRS"] = os.pathsep.join(self.ear_dirs)
+            env["PATH"] = os.pathsep.join(self.ear_dirs + (os.environ.get("PATH", ""),))
+        log.info("[VOICE-MODE] Ear graphics-card library (cuBLAS 12): %s.",
+                 ", ".join(self.ear_dirs) or "not installed, so speech is recognized on the processor")
         return executable, script, env
 
     def _ready(self, info):
@@ -460,6 +483,9 @@ class EarRuntime(_Worker):
     def begin(self, session_id, settings, hint, emit):
         """Start a session. The consumer decides who owns Voice Mode, so a newer
         session replaces an older one (that older tab is being closed with 4409)."""
+        if self.connection is not None and tuple(voice_packs.ear_dll_dirs()) != self.ear_dirs:
+            log.info("[VOICE-MODE] Her voice files' cuBLAS 12 was installed; the listening worker starts again.")
+            self._restart()
         self.ensure_ready()
         with self._state:
             if self.session and self.session[0] != session_id:
@@ -519,16 +545,6 @@ class MouthRuntime(_Worker):
     def _launch(self):
         self.packs = tuple(voice_packs.package_dirs())
         return mouth_launch(self.engine)
-
-    def _restart(self):
-        """Her voice was changed in Config -> Voice Mode: the worker starts again with it.
-        The old connection is forgotten first, so its closing is not reported as a loss."""
-        self.close()
-        with self._state:
-            self.connection = None
-            outbox, self.outbox = self.outbox, None
-        if outbox is not None:
-            outbox.put(None)
 
     def _ready(self, info):
         if info.get("engine") in (None, "", "none"):

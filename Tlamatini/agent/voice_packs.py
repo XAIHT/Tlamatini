@@ -6,7 +6,7 @@ Angela's decision (2026-12-04): installed Tlamatini ships without voice files (t
 stay under 2 GB) and speaks with the browser voice until a person asks for her own:
 
   her_voice        her own voice on an NVIDIA graphics card: Kokoro (Bella in English, Dora in
-                   Spanish) with onnxruntime-gpu and NVIDIA's CUDA 13 libraries, about 1.5 GB.
+                   Spanish) with onnxruntime-gpu and NVIDIA's CUDA 13 libraries, plus NVIDIA's cuBLAS 12 for the Ear, about 2.1 GB.
                    Offered once on the first Talk of a computer with an NVIDIA card, and always in
                    Config -> Voice Mode.
   processor_voice  her processor voice: Supertonic 3, about 400 MB. Asked only when it is chosen
@@ -24,7 +24,8 @@ Where: the model files go to %LOCALAPPDATA%\\Tlamatini\\voice_models (the folder
 worker already reads) and the wheels are unpacked into
 %LOCALAPPDATA%\\Tlamatini\\voice_packages\\<pack>, which only the speaking worker puts first on
 its own sys.path (never the web process). Both editions and every installation on this
-computer share them, so a pack downloads once.
+computer share them, so a pack downloads once. Her voice's cuBLAS 12 (for the Ear) is unpacked
+beside its pack, in voice_packages/her_voice_ear, and only the listening worker loads it.
 
 Contracts (do not weaken):
   * Nothing downloads unless a person asked: ``start()`` is called only by the POST endpoint.
@@ -49,7 +50,9 @@ log = logging.getLogger(__name__)
 
 Item = namedtuple("Item", "name url size sha256")
 
-PACK_VERSION = 1
+# 2 (2026-12-05): her voice also brings the Ear's cuBLAS 12 ("ear" below). A version-1 install
+# downloads only what it lacks: its unpacked wheels and its model files stay.
+PACK_VERSION = 2
 MARKER = ".tlamatini-pack.json"
 USER_AGENT = "Tlamatini-voice-packs/1.0"
 CHUNK = 1 << 20
@@ -59,6 +62,8 @@ FREE_SPACE_FACTOR = 3.5     # downloads + unpacked wheels + models, at the worst
 
 # The engine each pack gives the speaking worker (vms.VOICE_ENGINES values).
 ENGINES = {"her_voice": "kokoro", "processor_voice": "supertonic"}
+# What the listening worker loads from a pack's "ear" wheels, in this order (cuBLAS needs cuBLASLt).
+EAR_LIBRARIES = ("cublasLt64_12.dll", "cublas64_12.dll")
 
 PINS = {
     "her_voice": {
@@ -104,6 +109,15 @@ PINS = {
             Item("kokoro/voices-v1.0.bin",
                  "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
                  28214398, "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"),
+        ],
+        # The Ear's library (2026-12-05): ctranslate2 4.8 (faster-whisper) is built for CUDA 12 and
+        # needs cublas64_12.dll; without it speech is recognized on the processor. 12.9.2.10 is the
+        # newest cuBLAS 12 with a Windows wheel. Unpacked beside the pack (ear_dir), never inside it,
+        # so the speaking worker never meets CUDA 12.
+        "ear": [
+            Item("nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl",
+                 "https://files.pythonhosted.org/packages/20/e2/fc9a0e985249d873150276d5afb02e39a66817fedbf1a385724393e505ed/nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl",
+                 553162896, "623f43027d40d44ceadf0043f002bd25cf353e8f13ce90b9a87057019f560661"),
         ],
     },
     "processor_voice": {
@@ -231,9 +245,62 @@ def packages_dir(pack):
     return root / "voice_packages" / pack if root else None
 
 
+def ear_dir(pack):
+    """Where a pack's libraries for the listening worker go: beside the pack, never inside it, so
+    the speaking worker's search for NVIDIA folders never finds CUDA 12."""
+    root = app_root()
+    return root / "voice_packages" / (pack + "_ear") if root else None
+
+
 def download_bytes(pack):
+    """Everything the pack holds."""
     pins = PINS[pack]
-    return sum(item.size for item in pins["wheels"]) + sum(item.size for item in pins["files"])
+    return sum(item.size for kind in ("wheels", "ear", "files") for item in pins.get(kind, []))
+
+
+def _in_place(path, item):
+    try:
+        return path.is_file() and path.stat().st_size == item.size
+    except OSError:
+        return False
+
+
+def _unpacked(pack):
+    """The wheels an earlier install of ``pack`` (any version) already unpacked, as its marker
+    lists them; an empty set when there is none."""
+    try:
+        data = json.loads((packages_dir(pack) / MARKER).read_text(encoding="utf-8"))
+        if data.get("pack") != pack:
+            return set()
+        names = set(data.get("wheels") or [])
+        ear = ear_dir(pack)
+        if ear is not None and ear.is_dir():
+            names |= set(data.get("ear") or [])
+        return names
+    except (OSError, ValueError, TypeError, AttributeError):
+        return set()
+
+
+def _plan(pack):
+    """The wheels a download fetches now, as (wheels, ear wheels): all of them the first time;
+    after an earlier version only the kinds it lacks (a kind is unpacked whole or kept whole)."""
+    pins, have = PINS[pack], _unpacked(pack)
+    wheels = [] if all(item.name in have for item in pins["wheels"]) else list(pins["wheels"])
+    ear = pins.get("ear", [])
+    ear = [] if all(item.name in have for item in ear) else list(ear)
+    return wheels, ear
+
+
+def needed_bytes(pack):
+    """What downloading ``pack`` fetches now: all of it the first time; after an earlier version
+    only what that version lacks (2026-12-05). Never raises."""
+    try:
+        wheels, ear = _plan(pack)
+        models = models_dir()
+        files = [item for item in PINS[pack]["files"] if models is None or not _in_place(models / item.name, item)]
+        return sum(item.size for item in wheels + ear + files)
+    except Exception:  # noqa: BLE001 - the whole pack is the safe answer
+        return download_bytes(pack)
 
 
 MIN_CUDA_DRIVER = 13000     # her voice's NVIDIA libraries are CUDA 13: the driver must support 13.0
@@ -322,7 +389,8 @@ def nvidia_present():
 
 # ------------------------------------------------------------- installed
 def installed(pack):
-    """Its marker says this PACK_VERSION was installed and every model file is in place."""
+    """Its marker says this PACK_VERSION was installed, every model file is in place and the
+    Ear's libraries are beside it."""
     try:
         folder, models = packages_dir(pack), models_dir()
         if folder is None or models is None:
@@ -330,6 +398,10 @@ def installed(pack):
         data = json.loads((folder / MARKER).read_text(encoding="utf-8"))
         if data.get("pack") != pack or data.get("version") != PACK_VERSION:
             return False
+        if PINS[pack].get("ear"):
+            ear = ear_dir(pack)
+            if ear is None or not all(any(ear.rglob(name)) for name in EAR_LIBRARIES):
+                return False
         return all((models / item.name).is_file() and (models / item.name).stat().st_size == item.size
                    for item in PINS[pack]["files"])
     except (OSError, ValueError, KeyError):
@@ -342,6 +414,18 @@ def package_dirs():
     return [str(packages_dir(pack)) for pack in ("her_voice", "processor_voice") if installed(pack)]
 
 
+def ear_dll_dirs():
+    """The folders holding the Ear's cuBLAS 12 when her voice files are installed, else []
+    (2026-12-05): the listening worker loads it from there (TLAMATINI_EAR_DLL_DIRS). Never raises."""
+    try:
+        folder = ear_dir("her_voice")
+        if folder is None or not installed("her_voice"):
+            return []
+        return sorted({str(path.parent) for path in folder.rglob(EAR_LIBRARIES[-1])})
+    except OSError:
+        return []
+
+
 # ---------------------------------------------------------------- status
 def _public(pack):
     with _LOCK:
@@ -349,7 +433,8 @@ def _public(pack):
     now = installed(pack)
     if now and state["state"] in ("idle", "failed", "cancelled"):
         state["state"] = "installed"
-    state.update({"installed": now, "download_bytes": download_bytes(pack), "engine": ENGINES[pack]})
+    state.update({"installed": now, "download_bytes": needed_bytes(pack) or download_bytes(pack),
+                  "engine": ENGINES[pack]})
     return state
 
 
@@ -403,7 +488,8 @@ def start(pack, opener=None):
                 return {"ok": True, "already": True, "pack": _public_locked(pack)}
         if installed(pack):
             return {"ok": True, "installed": True, "pack": _public(pack)}
-        need = int(download_bytes(pack) * FREE_SPACE_FACTOR)
+        fetch = needed_bytes(pack) or download_bytes(pack)    # an earlier version: only what it lacks
+        need = int(fetch * FREE_SPACE_FACTOR)
         probe = root
         while not probe.exists() and probe.parent != probe:
             probe = probe.parent
@@ -414,10 +500,10 @@ def start(pack, opener=None):
             if _STATE[pack]["state"] in ("downloading", "installing"):
                 return {"ok": True, "already": True, "pack": _public_locked(pack)}
             _CANCEL[pack].clear()
-            _STATE[pack] = {"state": "downloading", "done": 0, "total": download_bytes(pack), "file": "",
+            _STATE[pack] = {"state": "downloading", "done": 0, "total": fetch, "file": "",
                             "error": "", "code": "", "started": time.time()}
         threading.Thread(target=_run, args=(pack, opener), name="voice-pack-" + pack, daemon=True).start()
-        log.info("[VOICE-PACK] Downloading %s (%.0f MB) into %s, as asked.", pack, download_bytes(pack) / 1e6, root)
+        log.info("[VOICE-PACK] Downloading %s (%.0f MB) into %s, as asked.", pack, fetch / 1e6, root)
         return {"ok": True, "started": True, "pack": _public(pack)}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "code": "failed", "error": message("failed", why=str(exc)[:300])}
@@ -429,7 +515,8 @@ def _refused(code, **values):
 
 def _public_locked(pack):
     state = dict(_STATE[pack])
-    state.update({"installed": False, "download_bytes": download_bytes(pack), "engine": ENGINES[pack]})
+    state.update({"installed": False, "download_bytes": needed_bytes(pack) or download_bytes(pack),
+                  "engine": ENGINES[pack]})
     return state
 
 
@@ -552,6 +639,29 @@ def _unpack(wheel, target, pack):
                 shutil.copyfileobj(source, sink, CHUNK)
 
 
+# Windows' antivirus reads every new library for a moment, and while it does, a folder holding
+# that library cannot be moved or deleted. A finished download must not be thrown away for
+# that: the install waits, at most HELD_WAIT_S (2026-12-05).
+HELD_WAIT_S = 60.0
+
+
+def _patiently(action, *args):
+    """action(*args), retried while Windows still holds one of the new files (PermissionError),
+    for at most HELD_WAIT_S; after that the error is said as before."""
+    deadline, said = time.monotonic() + HELD_WAIT_S, False
+    while True:
+        try:
+            return action(*args)
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            if not said:
+                log.info("[VOICE-PACK] Windows is still checking the new files (antivirus); "
+                         "waiting up to %.0f s.", HELD_WAIT_S)
+                said = True
+            time.sleep(0.5)
+
+
 def _run(pack, opener=None):
     root = app_root()
     partial = root / "voice_packages" / (".partial-%s-%d" % (pack, os.getpid()))
@@ -559,40 +669,48 @@ def _run(pack, opener=None):
     try:
         shutil.rmtree(partial, ignore_errors=True)
         models = models_dir()
+        pins = PINS[pack]
+        wheels, ear = _plan(pack)          # an earlier version's unpacked wheels stay (2026-12-05)
         base = 0
-        items = [("wheels", item) for item in PINS[pack]["wheels"]] + \
-                [("files", item) for item in PINS[pack]["files"]]
+        items = [("wheels", item) for item in wheels] + [("ear", item) for item in ear] + \
+                [("files", item) for item in pins["files"]]
         for kind, item in items:
             _check(pack)
             dest = partial / kind / item.name
             if kind == "files" and _matches(models / item.name, item):
-                pass                                   # already in place from an earlier attempt
-            elif not _from_cache(item, dest):
+                continue                       # already in place from an earlier install
+            if not _from_cache(item, dest):
                 _download(pack, item, dest, base, opener)
             base += item.size
             _set(pack, done=base, file=item.name)
         _set(pack, state="installing", file="")
-        staging = partial / "packages"
-        staging.mkdir(parents=True, exist_ok=True)
-        for item in PINS[pack]["wheels"]:
-            _unpack(partial / "wheels" / item.name, staging, pack)
+        for kind, chosen, staging in (("wheels", wheels, partial / "packages"),
+                                      ("ear", ear, partial / "ear_packages")):
+            if chosen:
+                staging.mkdir(parents=True, exist_ok=True)
+                for item in chosen:
+                    _unpack(partial / kind / item.name, staging, pack)
         _check(pack)
-        for item in PINS[pack]["files"]:
+        for item in pins["files"]:
             source = partial / "files" / item.name
             if source.is_file():
                 target = models / item.name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(source, target)
+                _patiently(os.replace, source, target)
         folder = packages_dir(pack)
-        if folder.exists():
-            shutil.rmtree(folder)
-        folder.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(staging, folder)
+        for staging, target in ((partial / "packages", folder), (partial / "ear_packages", ear_dir(pack))):
+            if staging.is_dir():               # a kind that was kept is not touched
+                if target.exists():
+                    _patiently(shutil.rmtree, target)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _patiently(os.replace, staging, target)
+        folder.mkdir(parents=True, exist_ok=True)
         marker = {"pack": pack, "version": PACK_VERSION, "installed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                  "wheels": [item.name for item in PINS[pack]["wheels"]],
-                  "files": [item.name for item in PINS[pack]["files"]]}
+                  "wheels": [item.name for item in pins["wheels"]],
+                  "ear": [item.name for item in pins.get("ear", [])],
+                  "files": [item.name for item in pins["files"]]}
         (folder / MARKER).write_text(json.dumps(marker, indent=1), encoding="utf-8")
-        outcome = {"state": "installed", "done": download_bytes(pack)}
+        outcome = {"state": "installed", "done": base}
         log.info("[VOICE-PACK] %s installed in %.0f s (%s).", pack, time.monotonic() - started, folder)
     except Cancelled:
         outcome = {"state": "cancelled"}
@@ -603,5 +721,8 @@ def _run(pack, opener=None):
                    "error": str(exc)[:300] if isinstance(exc, PackError) else message("failed", why=str(exc)[:300])}
         log.warning("[VOICE-PACK] %s could not be installed (%s): %s", pack, code, exc)
     finally:
-        shutil.rmtree(partial, ignore_errors=True)
+        try:
+            _patiently(shutil.rmtree, partial)
+        except OSError:                    # already gone, or still held after the wait
+            pass
     _set(pack, file="", **outcome)          # said only once the temporary files are gone

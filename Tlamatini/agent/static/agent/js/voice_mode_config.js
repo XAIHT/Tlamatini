@@ -31,7 +31,7 @@
   const PACK_URL = '/agent/voice_packs/';
   const PACK_T = {
     size: {
-      her_voice: 'About 1.5 GB, for an NVIDIA graphics card.',
+      her_voice: 'About 2.1 GB, for an NVIDIA graphics card: her own voice, and faster listening.',
       processor_voice: 'About 400 MB, for any computer; it can be slow on a modest one.',
     },
     installed: 'Installed on this computer.',

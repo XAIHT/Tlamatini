@@ -37,7 +37,7 @@ from agent import voice_mode_consumer as consumer
 from agent import voice_mode_runtime as runtime
 from agent import voice_packs
 from agent.test_voice_brain import FakeMouth, load_mouth
-from agent.test_voice_mode import FakeEar
+from agent.test_voice_mode import FakeEar, load_ear
 
 AGENT = Path(__file__).resolve().parent
 REPO = AGENT.parents[1]
@@ -105,6 +105,12 @@ FILES = {"https://example.test/fakevoice-1.0-py3-none-any.whl": LIBRARY,
          "https://example.test/fake.onnx": MODEL}
 TEST_PINS = {"wheels": [pin("fakevoice-1.0-py3-none-any.whl", LIBRARY), pin("fakenv-1.0-py3-none-win_amd64.whl", NVIDIA)],
              "files": [pin("kokoro_gpu/fake.onnx", MODEL)]}
+# Version 2 (2026-12-05): her voice files also bring the Ear's cuBLAS 12, unpacked beside the pack.
+EAR = wheel({"nvidia/cublas/bin/cublasLt64_12.dll": b"MZ" + b"1" * 3000,
+             "nvidia/cublas/bin/cublas64_12.dll": b"MZ" + b"2" * 3000,
+             "fakecublas-1.0.dist-info/RECORD": b""})
+EAR_PINS = dict(TEST_PINS, ear=[pin("fakecublas-1.0-py3-none-win_amd64.whl", EAR)])
+EAR_FILES = dict(FILES, **{"https://example.test/fakecublas-1.0-py3-none-win_amd64.whl": EAR})
 
 
 class PackTestBase(unittest.TestCase):
@@ -151,7 +157,8 @@ class PinTests(unittest.TestCase):
              "https://huggingface.co/Supertone/supertonic-3/", "https://huggingface.co/pipecat-ai/smart-turn-v3/")
 
     def test_every_file_is_pinned_to_a_known_place_a_size_and_a_sha256(self):
-        items = [item for pins in voice_packs.PINS.values() for kind in ("wheels", "files") for item in pins[kind]]
+        items = [item for pins in voice_packs.PINS.values() for kind in ("wheels", "ear", "files")
+                 for item in pins.get(kind, [])]
         items.append(voice_packs.SMART_TURN)
         for item in items:
             with self.subTest(item=item.name):
@@ -168,9 +175,12 @@ class PinTests(unittest.TestCase):
             self.assertIn(library, names)
         self.assertEqual({item.name for item in voice_packs.PINS["her_voice"]["files"]},
                          {"kokoro_gpu/kokoro-v1.0.fp16-gpu.onnx", "kokoro/voices-v1.0.bin"})
+        # The Ear's library: ctranslate2 4.8 is built for CUDA 12 (2026-12-05).
+        self.assertEqual([item.name for item in voice_packs.PINS["her_voice"]["ear"]],
+                         ["nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl"])
 
     def test_the_sizes_angela_was_told(self):
-        self.assertTrue(1.45e9 < voice_packs.download_bytes("her_voice") < 1.55e9)
+        self.assertTrue(2.0e9 < voice_packs.download_bytes("her_voice") < 2.1e9)   # with the Ear's cuBLAS 12
         self.assertTrue(0.35e9 < voice_packs.download_bytes("processor_voice") < 0.45e9)
         self.assertEqual(voice_packs.SMART_TURN.size, 8679182)
 
@@ -238,6 +248,36 @@ class DownloadTests(PackTestBase):
             self.assertEqual(self.wait("her_voice", ("installed", "failed")), "installed")
         self.assertEqual(opener.calls, [])
 
+    def test_a_new_file_windows_still_holds_is_waited_for_not_thrown_away(self):
+        self.use_test_pins()
+        real, refused = os.replace, []
+
+        def held(source, target):  # Windows' antivirus still reading a library just unpacked
+            if Path(source).name == "packages" and len(refused) < 2:
+                refused.append(source)
+                raise PermissionError(13, "Access is denied")
+            return real(source, target)
+
+        with patch.object(voice_packs.os, "replace", held):
+            voice_packs.start("her_voice", FakeOpener(FILES))
+            self.assertEqual(self.wait("her_voice", ("installed", "failed")), "installed")
+        self.assertEqual(len(refused), 2)
+        self.assertTrue(voice_packs.installed("her_voice"))
+
+    def test_a_file_windows_never_lets_go_still_fails_after_the_wait(self):
+        self.use_test_pins()
+        real = os.replace
+
+        def held(source, target):
+            if Path(source).name == "packages":
+                raise PermissionError(13, "Access is denied")
+            return real(source, target)
+
+        with patch.object(voice_packs.os, "replace", held), patch.object(voice_packs, "HELD_WAIT_S", 0.3):
+            voice_packs.start("her_voice", FakeOpener(FILES))
+            self.assertEqual(self.wait("her_voice", ("installed", "failed")), "failed")
+        self.assertFalse(voice_packs.installed("her_voice"))
+
     def test_a_wheel_with_an_unsafe_path_is_refused(self):
         evil = wheel({"../escaped.py": b"print('no')\n"})
         pins = {"wheels": [pin("evil-1.0-py3-none-any.whl", evil)], "files": []}
@@ -269,6 +309,58 @@ class DownloadTests(PackTestBase):
         self.assertTrue(voice_packs.start("her_voice", FakeOpener(FILES))["already"])
         gate.set()
         self.assertEqual(self.wait("her_voice", ("installed", "failed")), "installed")
+
+
+class EarPackTests(PackTestBase):
+    """Her voice files also bring the Ear's cuBLAS 12 (2026-12-05): beside the pack, never inside it,
+    and an install of version 1 downloads only that."""
+
+    def use_ear_pins(self):
+        pins = patch.dict(voice_packs.PINS, {"her_voice": EAR_PINS})
+        pins.start()
+        self.addCleanup(pins.stop)
+
+    def test_the_ears_library_goes_beside_the_pack_and_is_found(self):
+        self.use_ear_pins()
+        voice_packs.start("her_voice", FakeOpener(EAR_FILES))
+        self.assertEqual(self.wait("her_voice", ("installed", "failed")), "installed")
+        ear = self.root / "voice_packages" / "her_voice_ear" / "nvidia" / "cublas" / "bin"
+        self.assertTrue((ear / "cublas64_12.dll").is_file())
+        self.assertFalse((self.root / "voice_packages" / "her_voice" / "nvidia" / "cublas").exists())
+        self.assertEqual(voice_packs.ear_dll_dirs(), [str(ear)])
+        marker = json.loads((self.root / "voice_packages" / "her_voice" / voice_packs.MARKER).read_text(encoding="utf-8"))
+        self.assertEqual(marker["ear"], ["fakecublas-1.0-py3-none-win_amd64.whl"])
+        self.assertEqual(voice_packs.needed_bytes("her_voice"), 0)
+
+    def test_an_earlier_version_downloads_only_what_it_lacks(self):
+        self.use_test_pins()                                   # version 1: no Ear's library
+        with patch.object(voice_packs, "PACK_VERSION", 1):
+            voice_packs.start("her_voice", FakeOpener(FILES))
+            self.assertEqual(self.wait("her_voice", ("installed", "failed")), "installed")
+        self.use_ear_pins()                                    # version 2 adds it
+        self.assertFalse(voice_packs.installed("her_voice"))
+        self.assertEqual(voice_packs.needed_bytes("her_voice"), len(EAR))
+        self.assertEqual(voice_packs.offer("auto", False)["download_bytes"], len(EAR))
+        opener = FakeOpener(EAR_FILES)
+        voice_packs.start("her_voice", opener)
+        self.assertEqual(self.wait("her_voice", ("installed", "failed")), "installed")
+        self.assertEqual([url for url, _headers in opener.calls],
+                         ["https://example.test/fakecublas-1.0-py3-none-win_amd64.whl"])
+        self.assertTrue((self.root / "voice_packages" / "her_voice" / "fakevoice" / "__init__.py").is_file())
+        self.assertTrue(voice_packs.installed("her_voice"))
+
+    def test_her_voice_without_the_ears_library_is_not_installed(self):
+        self.use_ear_pins()
+        voice_packs.start("her_voice", FakeOpener(EAR_FILES))
+        self.assertEqual(self.wait("her_voice", ("installed", "failed")), "installed")
+        shutil.rmtree(self.root / "voice_packages" / "her_voice_ear")
+        self.assertFalse(voice_packs.installed("her_voice"))
+        self.assertEqual(voice_packs.ear_dll_dirs(), [])
+        self.assertEqual(voice_packs.needed_bytes("her_voice"), len(EAR))
+
+    def test_without_her_voice_files_the_ear_gets_nothing(self):
+        self.use_ear_pins()
+        self.assertEqual(voice_packs.ear_dll_dirs(), [])
 
 
 # -------------------------------------------------------------- what is offered
@@ -381,6 +473,38 @@ class RuntimeTests(unittest.TestCase):
             finally:
                 mouth.connection = None
 
+    def test_the_listening_worker_gets_the_ears_library_first_on_its_dll_path(self):
+        folder = "C:/packs/her_voice_ear/nvidia/cublas/bin"
+        with patch.object(voice_packs, "ear_dll_dirs", return_value=[folder]), \
+                patch.object(runtime, "smart_turn_model", return_value=None):
+            env = runtime.EarRuntime()._launch()[2]
+        self.assertEqual(env["TLAMATINI_EAR_DLL_DIRS"], folder)
+        self.assertTrue(env["PATH"].startswith(folder + os.pathsep))
+        with patch.object(voice_packs, "ear_dll_dirs", return_value=[]), \
+                patch.object(runtime, "smart_turn_model", return_value=None):
+            env = runtime.EarRuntime()._launch()[2]
+        self.assertNotIn("TLAMATINI_EAR_DLL_DIRS", env)            # no card or no voice files: as before
+        self.assertNotIn("PATH", env)
+
+    def test_the_ears_library_installed_while_the_worker_runs_restarts_it_once(self):
+        ear = runtime.EarRuntime()
+        restarts, installed = [], []
+        with patch.object(voice_packs, "ear_dll_dirs", lambda: list(installed)), \
+                patch.object(ear, "ensure_ready", lambda: setattr(ear, "ear_dirs", tuple(installed))), \
+                patch.object(ear, "_keep_warm", lambda: None), \
+                patch.object(ear, "_send", lambda kind, payload: None), \
+                patch.object(ear, "_restart", lambda: restarts.append("restart")):
+            ear.connection = object()
+            try:
+                ear.begin("s1", {}, "", print)
+                self.assertEqual(restarts, [])
+                installed.append("C:/packs/her_voice_ear/nvidia/cublas/bin")
+                ear.begin("s2", {}, "", print)
+                ear.begin("s3", {}, "", print)
+                self.assertEqual(restarts, ["restart"])
+            finally:
+                ear.connection = None
+
     def test_an_installation_finds_smart_turn_beside_tlamatini_exe(self):
         folder = Path(tempfile.mkdtemp(prefix="tlm_install_"))
         self.addCleanup(shutil.rmtree, folder, True)
@@ -411,6 +535,61 @@ class RuntimeTests(unittest.TestCase):
         with patch.dict(os.environ, {"TLAMATINI_VOICE_PACKAGES": str(root)}):
             found = mouth_worker.pack_cuda_folders()
         self.assertEqual(found, sorted([root / "nvidia/cu13/bin/x86_64", root / "nvidia/cudnn/bin"]))
+
+
+class EarLibraryTests(unittest.TestCase):
+    """The listening worker loads her voice files' cuBLAS 12 by full path, cuBLASLt first, and
+    never raises: without them speech is recognized on the processor, as before (2026-12-05)."""
+
+    def folder(self):
+        folder = Path(tempfile.mkdtemp(prefix="tlm_ear_"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        return folder
+
+    def test_both_libraries_load_by_full_path_cublaslt_first(self):
+        folder = self.folder()
+        for name in ("cublasLt64_12.dll", "cublas64_12.dll"):
+            (folder / name).write_bytes(b"MZ")
+        ear_worker, paths = load_ear(), []
+        with patch.dict(os.environ, {"TLAMATINI_EAR_DLL_DIRS": str(folder)}), \
+                patch.object(ctypes, "WinDLL", lambda path: paths.append(path), create=True), \
+                patch.object(os, "add_dll_directory", lambda path: None, create=True):
+            self.assertEqual(ear_worker.load_ear_libraries(), ["cublasLt64_12.dll", "cublas64_12.dll"])
+        self.assertEqual(paths, [os.path.join(str(folder), "cublasLt64_12.dll"),
+                                 os.path.join(str(folder), "cublas64_12.dll")])
+
+    def test_a_file_that_cannot_load_is_said_and_skipped(self):
+        folder = self.folder()
+        for name in ("cublasLt64_12.dll", "cublas64_12.dll"):
+            (folder / name).write_bytes(b"not a library")
+        ear_worker = load_ear()
+
+        def refuse(path):  # a stand-in: Windows' real loader would show its "Bad Image" box
+            if path.endswith("cublas64_12.dll"):
+                raise OSError(193, "%1 is not a valid Win32 application")
+
+        with patch.dict(os.environ, {"TLAMATINI_EAR_DLL_DIRS": str(folder)}), \
+                patch.object(ctypes, "WinDLL", refuse, create=True), \
+                patch.object(os, "add_dll_directory", lambda path: None, create=True), \
+                patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(ear_worker.load_ear_libraries(), ["cublasLt64_12.dll"])
+        self.assertIn("could not load cublas64_12.dll", out.getvalue())
+
+    @unittest.skipUnless(sys.platform == "win32", "the box and its flags are Windows'")
+    def test_windows_reports_a_library_it_cannot_load_instead_of_showing_a_box(self):
+        ear_worker, kernel32 = load_ear(), ctypes.windll.kernel32
+        before = kernel32.GetErrorMode()
+        self.addCleanup(kernel32.SetErrorMode, before)
+        self.assertTrue(ear_worker.quiet_loader_errors())
+        wanted = before | ear_worker.SEM_FAILCRITICALERRORS | ear_worker.SEM_NOOPENFILEERRORBOX
+        self.assertEqual(kernel32.GetErrorMode() & wanted, wanted)       # and what was set stays set
+        main = Path(ear_worker.__file__).read_text(encoding="utf-8").split("def main():", 1)[1]
+        self.assertLess(main.index("quiet_loader_errors()"), main.index("load_ear_libraries()"))
+
+    def test_without_her_voice_files_nothing_is_loaded(self):
+        ear_worker = load_ear()
+        with patch.dict(os.environ, {"TLAMATINI_EAR_DLL_DIRS": ""}):
+            self.assertEqual(ear_worker.load_ear_libraries(), [])
 
 
 # ------------------------------------------------------------------ the session

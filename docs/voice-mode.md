@@ -2,6 +2,13 @@
 
 > Latest released version: **[v1.101.0](changes/2026-12-03-v1.101.0.md)**.
 
+> **The Ear on the graphics card (2026-12-05), after v1.101.0 — not in a release yet.** With
+> an NVIDIA card and her voice files, the Ear writes your words down on the card: 78 ms
+> instead of 782 ms for a 3-second sentence, 172 ms instead of 891 ms for a 10-second one (the
+> Whisperer model "base" on an RTX 4070). Her voice files grow to about 2.1 GB; a computer
+> without the card or without the files listens on the processor exactly as before.
+> [Change record](changes/2026-12-05-voice-mode-ear-on-the-graphics-card.md).
+
 > **Days 4 and 5 (2026-12-04), after v1.101.0 — not in a release yet.** Spoken commands,
 > Multi-Turn and Ask Execs by voice, **Config → Voice Mode**, and her voice files downloaded
 > the first time you ask. Visible suites in each edition: 32 of 32 (spoken commands and her
@@ -114,7 +121,7 @@ installer.
 
 | Files | Size | For |
 |---|---|---|
-| Her own voice | about 1.5 GB | an NVIDIA card of the Turing generation (GeForce 16 and 20) or newer, with a driver for CUDA 13 |
+| Her own voice | about 2.1 GB | an NVIDIA card of the Turing generation (GeForce 16 and 20) or newer, with a driver for CUDA 13 |
 | Her processor voice | about 400 MB | any computer |
 
 * **Asked once.** On a computer with such a card, the first **Talk** asks once whether to
@@ -124,7 +131,14 @@ installer.
   progress, and can **Cancel**.
 * **Checked.** Every file is pinned to its SHA-256; a file that does not match is deleted
   and the voice is not installed. A broken connection resumes where it stopped. The download
-  needs about 3.5 times its size free on the disk.
+  needs about 3.5 times its size free on the disk. Windows' antivirus reads every new
+  library for a moment; the install waits for it (at most 60 s) instead of failing.
+* **Faster listening.** Her own voice also brings NVIDIA's cuBLAS 12 (553 MB of the
+  download), so the Ear writes your words down on the graphics card: about 10 times faster
+  for a short sentence (78 ms instead of 782 ms on an RTX 4070, model "base"). An earlier
+  download of her voice (version 1) fetches only this file. Without an NVIDIA card or without
+  her voice files the Ear listens on the processor, exactly as before: nothing has to be
+  turned on or off.
 * **Shared.** The files go to `%LOCALAPPDATA%\Tlamatini\voice_models` and
   `%LOCALAPPDATA%\Tlamatini\voice_packages`; both editions and every Tlamatini on the
   computer share them, so each voice downloads once.
@@ -159,8 +173,8 @@ agent/voice_mode_runtime.py  →  resident carried-Python worker, loopback + one
    ▼
 agents/whisperer/voice_ear_worker.py
    Silero VAD (faster-whisper's own ONNX files) → Endpointer (pause → words check → cap)
-   → faster-whisper (the Whisperer model of Config ▸ Models; graphics card when it works,
-     else the processor) → "final" words
+   → faster-whisper (the Whisperer model of Config ▸ Models; on the graphics card with her
+     voice files' cuBLAS 12 (TLAMATINI_EAR_DLL_DIRS), else the processor) → "final" words
    │
    ▼
 browser → the ordinary chat form → the normal answer → TLM_VOICE.speak → listen again
@@ -178,7 +192,7 @@ browser → the ordinary chat form → the normal answer → TLM_VOICE.speak →
 | `agent/test_voice_mode.py` | Settings, frames, end of turn, socket, runtime, carriage |
 | `agent/test_voice_mode_barge.py` | Talking over her, short sounds, echo, truncation, Smart Turn, pace |
 | `agent/test_speech_model_offline.py` | The speech model loaded from disk first |
-| `agent/voice_packs.py` | Her voice files: pins, the NVIDIA check, the offer, download, check and install (stdlib only) |
+| `agent/voice_packs.py` | Her voice files: pins, the NVIDIA check, the offer, download, check and install, and the Ear's cuBLAS 12 beside them (stdlib only) |
 | `agent/voice_packs_views.py` | `/agent/voice_packs/` (status), `start/` and `cancel/` |
 | `static/agent/js/voice_mode_config.js` | Config → Voice Mode and its **Her voice files** rows |
 | `agent/management/commands/check_voice_mode.py` | Release gate: starts the listening and speaking workers and the socket |
@@ -226,7 +240,9 @@ test machine a second decode added 3–4 s to every turn).
    has, and recognition uses the same Whisper model as the Mic.
 8. Her voice files download only when a person asks (**Download**), are checked against their
    pinned SHA-256 and installed whole or not at all, and only the speaking worker loads them:
-   the web process never imports them.
+   the web process never imports them. Their cuBLAS 12 is loaded only by the listening
+   worker, by full path; a library that cannot be loaded is reported as an error, never as a
+   Windows box the worker would wait on.
 
 ## Limits
 
@@ -252,6 +268,11 @@ test machine a second decode added 3–4 s to every turn).
   `python .claude/skills/tlamatini-daily-chat-test/harness/voice_packs_visible.py` copies
   her processor voice from a local copy into a test folder, so it downloads nothing; 17 of
   17 passed in each edition on 4 December 2026.
+* The Ear on the graphics card (visible console, 5 December 2026): after the update
+  downloaded cuBLAS 12 into her voice files (553 MB, version 1 to 2 in 37 s), the worker's own
+  Recognizer took 78 ms (graphics card) against 782 ms (processor) for a 3.1-second sentence,
+  and 172 ms against 891 ms for a 9.8-second one, with the same words both ways. A
+  deliberately broken cuBLAS file was refused in 0.00 s with no Windows box, in both editions.
 * Release gate: `python Tlamatini/manage.py check_voice_mode` starts the listening and
   speaking workers and the socket; `build.py` runs it inside the frozen app and refuses to
   package if it fails. From source it passed in each edition on 4 December 2026; no frozen
