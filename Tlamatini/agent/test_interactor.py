@@ -40,7 +40,7 @@ class ProtocolTests(SimpleTestCase):
         result = documents([{"document_id": "canvas-one", "revision": 4, "filename": "notes.md",
                              "kind": "text", "active": True, "dirty": True, "context": True,
                              "text": "private buffer", "path": "C:/private/notes.md",
-                             "native": {"token": "never-return"}}])
+                             "native": {"token": "<REDACTED>"}}])
         self.assertEqual(result, [{"document_id": "canvas-one", "revision": 4, "filename": "notes.md",
                                    "kind": "text", "active": True, "dirty": True, "context": True}])
 
