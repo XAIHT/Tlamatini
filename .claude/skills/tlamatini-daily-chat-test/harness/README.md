@@ -8,7 +8,7 @@
 -->
 # Tlamatini Daily Chat Test — harness
 
-> Latest released version: **[v1.101.0](../../../../docs/changes/2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](../../../../docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. ALL EXECUTION MUST BE VISIBLE.** Every automated test, command, diagnostic, script, build, agent, prompt and browser must run in a visible, forked foreground window on Angela's real desktop. Use visible CMD/PowerShell consoles and headed browsers (`headless=False`); keep output on screen and monitor live. No hidden/background execution, including CI or quick checks. If visibility cannot be confirmed, do not run. Mandatory policy: [visible execution](../../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).

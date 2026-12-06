@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](../../docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
 
 
 2026-05-29: Definitive, log-evidenced diagnosis of the recurring "create a script then run it in a foreground window → window never opens, Tlamatini says OK" incident. This SUPERSEDES the discarded [[feedback_dont_overbuild_exec_safety]] series (which fixed the wrong layer).

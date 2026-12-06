@@ -12,9 +12,25 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v1.101.0](docs/changes/2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
 
-## v1.101.0 — Talking over her in Voice Mode, and the speech model from disk
+## v1.102.0-beta.1 — Spoken commands, her voice files and the Ear on the graphics card
+
+In Voice Mode a whole-sentence "stop", "hush" or "repeat" is a command that never reaches
+the chat. With Multi-Turn on, a spoken request runs the full chain, steering works by voice,
+and Ask Execs takes a spoken yes or no (two unclear tries, then the dialog waits for the
+mouse). Config → Voice Mode chooses the preset, the language and the voice (`auto`,
+`processor`, `orpheus`, `browser`); `agent/voice_packs.py` downloads her voice files on the
+first Talk with a fitting NVIDIA card (SHA-256 pins, resume, atomic install), and a
+computer without one speaks with the browser voice. Version 2 of those files carries
+cuBLAS 12, so the Ear decodes on the graphics card when there is one (78 ms instead of
+782 ms for a 3-second sentence); the processor stays the fallback. Ticking a toolbar box
+in Voice Mode makes her say a short notice, and her own voice and the browser voice never
+play together (`voice_mode.js`: `yieldVoice()`, `portraitClick()`). See
+[Voice Mode](docs/voice-mode.md) and the
+[v1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md).
+
+## Carried from v1.101.0 — Talking over her in Voice Mode, and the speech model from disk
 
 While she speaks in her own voice, the Ear keeps listening: speech louder than what is left
 of her echo pauses her within about a quarter of a second (the `barge` time of the preset in

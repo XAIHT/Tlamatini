@@ -1,7 +1,7 @@
 <!-- Tlamatini — Created by Angela López Mendoza · @angelahack1 -->
 # LaTeXer: excessive PDF spacing, source ownership and verification
 
-> Latest released version: **[v1.101.0](2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](2026-12-05-v1.102.0-beta.1.md)**.
 
 **28 November 2026 — source fixes and verification completed in both editions.**
 The final LaTeXer suites passed **587/587 tests per edition: 1,174 total**, with

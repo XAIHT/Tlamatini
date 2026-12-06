@@ -1,15 +1,15 @@
 # Voice Mode — talk with Tlamatini hands-free
 
-> Latest released version: **[v1.101.0](changes/2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](changes/2026-12-05-v1.102.0-beta.1.md)**.
 
-> **The Ear on the graphics card (2026-12-05), after v1.101.0 — not in a release yet.** With
+> **The Ear on the graphics card (2026-12-05), in v1.102.0-beta.1.** With
 > an NVIDIA card and her voice files, the Ear writes your words down on the card: 78 ms
 > instead of 782 ms for a 3-second sentence, 172 ms instead of 891 ms for a 10-second one (the
 > Whisperer model "base" on an RTX 4070). Her voice files grow to about 2.1 GB; a computer
 > without the card or without the files listens on the processor exactly as before.
 > [Change record](changes/2026-12-05-voice-mode-ear-on-the-graphics-card.md).
 
-> **Days 4 and 5 (2026-12-04), after v1.101.0 — not in a release yet.** Spoken commands,
+> **Days 4 and 5 (2026-12-04), in v1.102.0-beta.1.** Spoken commands,
 > Multi-Turn and Ask Execs by voice, **Config → Voice Mode**, and her voice files downloaded
 > the first time you ask. Visible suites in each edition: 32 of 32 (spoken commands and her
 > voices) and 17 of 17 (her voice files).

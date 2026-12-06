@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Frontend Architecture
 
-> Latest released version: **[v1.101.0](../changes/2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](../changes/2026-12-05-v1.102.0-beta.1.md)**.
 
 ## Voice Mode — talking over her and lips from her voice (v1.101.0)
 

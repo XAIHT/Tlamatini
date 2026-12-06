@@ -12,7 +12,7 @@ originSessionId: ccfb8f0a-8b12-4ab6-acd1-f6af3336f728
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](../../docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
 
 
 2026-05-04: Switched `claude`, `gemini`, `cursor`, `qwen`, `codex` in

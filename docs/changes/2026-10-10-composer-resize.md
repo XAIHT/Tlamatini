@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Composer resizing and viewport containment — 2026-10-10
 
-> Latest released version: **[v1.101.0](2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](2026-12-05-v1.102.0-beta.1.md)**.
 
 
 Status: shipped in the published `v1.78.0` release (commit `113eddc4`, 2026-10-10).

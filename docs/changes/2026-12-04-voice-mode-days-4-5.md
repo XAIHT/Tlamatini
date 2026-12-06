@@ -1,7 +1,7 @@
 # Voice Mode, days 4 and 5 · 4 December 2026
 
-Not in a release yet: this work follows v1.101.0 ([release record](2026-12-03-v1.101.0.md))
-and is not committed.
+Released in [v1.102.0-beta.1](2026-12-05-v1.102.0-beta.1.md): this work follows v1.101.0 ([release record](2026-12-03-v1.101.0.md))
+and was committed on 4 December 2026 (English `005d0bab`, Spanish `cbdbe95`).
 
 On 4 December Angela asked to cover at least two days of the Voice Mode plan, in both
 editions: day 4 (spoken commands, Multi-Turn and Ask Execs by voice, Config → Voice Mode,

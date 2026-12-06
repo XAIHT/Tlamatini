@@ -1,7 +1,17 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v1.101.0](../../docs/changes/2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](../../docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
 
-## v1.101.0 — Talking over her and the speech model from disk
+## v1.102.0-beta.1 — Spoken commands, her voice files and the Ear on the graphics card
+
+A whole-sentence "stop", "hush" or "repeat" is a command, never chat. With Multi-Turn on, a
+spoken request runs the full chain; steering and Ask Execs work by voice. Config → Voice
+Mode picks preset, language and voice; `voice_packs.py` downloads her voice files (version 2
+adds cuBLAS 12, so the Ear decodes on the graphics card when there is one). Toolbar boxes
+are announced aloud; her voice and the browser voice never overlap. See
+[Voice Mode](../../docs/voice-mode.md) and
+[the v1.102.0-beta.1 record](../../docs/changes/2026-12-05-v1.102.0-beta.1.md).
+
+## Carried from v1.101.0 — Talking over her and the speech model from disk
 
 In Voice Mode the Ear listens while she speaks in her own voice: louder speech pauses her
 (about 0.25 s), words that go on interrupt her, and a short "okay" or "mm-hm" lets her go on.

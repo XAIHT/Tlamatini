@@ -1,6 +1,6 @@
 # Voice Mode, the Ear on the graphics card · 5 December 2026
 
-Not in a release yet: this work follows v1.101.0 ([release record](2026-12-03-v1.101.0.md))
+Released in [v1.102.0-beta.1](2026-12-05-v1.102.0-beta.1.md): this work follows v1.101.0 ([release record](2026-12-03-v1.101.0.md))
 and days 4 and 5 ([change record](2026-12-04-voice-mode-days-4-5.md)).
 
 After days 4 and 5 were pushed, Angela asked to fix the gap found on the way: the Ear never

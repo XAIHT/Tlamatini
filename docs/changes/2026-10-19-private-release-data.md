@@ -2,7 +2,7 @@
 Tlamatini Author Banner — do not remove -->
 # 2026-10-19 — The private release carries the data of the machine that built it
 
-> Latest released version: **[v1.101.0](2026-12-03-v1.101.0.md)**.
+> Latest released version: **[v1.102.0-beta.1](2026-12-05-v1.102.0-beta.1.md)**.
 
 **Status: released in [v1.88.0](2026-10-20-v1.88.0.md)** (tagged 2026-10-20). This changes only the *private (keyed)*
 builder, `build_complete_private_release.py`. The public builder produces the same
