@@ -282,6 +282,28 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release11020_voicecommands", f"RELEASED · v{facts['version']}", "Voice commands and faster listening",
+                "Stop, hush and repeat by voice, Multi-Turn and Ask Execs by voice, and listening on the GPU.",
+                body=[
+                    'In Voice Mode a whole-sentence "stop", "hush" or "repeat", in English or Spanish, is a '
+                    "command that never reaches the chat. With Multi-Turn on, a spoken request runs the full "
+                    "chain with its tools, the user can steer her by voice while she works, and an Ask Execs "
+                    "question takes a spoken yes or no; after two unclear tries the dialog waits for the mouse. "
+                    "Config → Voice Mode chooses the preset, the language and the voice: automatic, the processor "
+                    "voice, Orpheus or the browser voice.",
+                    "On the first Talk with a fitting NVIDIA card she offers her own voice files once (about "
+                    "2.1 GB, SHA-256 checked, resumable); a computer without one speaks with the browser voice. "
+                    "Version 2 of those files adds cuBLAS 12, so the Ear writes words down on the graphics card: "
+                    "78 ms instead of 782 ms for a 3-second sentence on an RTX 4070. Ticking a toolbar box in Voice "
+                    "Mode makes her say a short notice, and her own voice and the browser voice never play "
+                    "together. Verified on December 4 and 5, 2026: 32 of 32 spoken-command checks, 17 of 17 "
+                    "voice-file checks, 55 of 55 notice checks and 29 of 29 one-voice checks in each edition.",
+                ], deck_points=[
+                    ("Commands", "Stop, hush and repeat never reach the chat."),
+                    ("By voice", "Multi-Turn, steering and Ask Execs yes/no."),
+                    ("Faster", "The Ear on the GPU: 78 ms instead of 782 ms."),
+                    ("Evidence", "32/32, 17/17, 55/55 and 29/29 per edition."),
+                ]),
         section("release11010_bargein", f"RELEASED · v{facts['version']}", "Talk over her in Voice Mode",
                 "While she speaks in her own voice, talking over her pauses her and going on stops her.",
                 body=[

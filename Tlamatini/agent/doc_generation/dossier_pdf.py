@@ -132,6 +132,27 @@ def text_width(text: str, font: str, size: float, space: float = 0.0) -> float:
     return width + space * max(0, len(text) - 1)
 
 
+def fit_columns(needs: list[float], span: float) -> list[float]:
+    """Widths for one row of columns that each need some room.
+
+    When the row is wide enough, every column gets what it needs plus an equal share of the rest.
+    When it is not, only the widest columns give way, all capped at one common width, so short
+    values (the counts on the cover) keep their full size and a long one (a pre-release version)
+    shrinks instead of running into its neighbours.
+    """
+    if sum(needs) <= span:
+        extra = (span - sum(needs)) / len(needs)
+        return [need + extra for need in needs]
+    rest, count = span, len(needs)
+    for need in sorted(needs):
+        if need * count > rest:
+            break
+        rest -= need
+        count -= 1
+    cap = rest / count if count else 0.0
+    return [min(need, cap) for need in needs]
+
+
 def draw_text(canv, x: float, y: float, text: str, font: str, size: float, color_name: str,
               space: float = 0.0, anchor: str = "left", alpha: float | None = None) -> float:
     width = text_width(text, font, size, space)
@@ -1082,19 +1103,26 @@ class CoverPage(FullPage):
                    (str(f["skills"]), "skills"), (f"v{f['version']}",
                     "current release" if f"v{f['version']}" == (f.get("release") or {}).get("latest_published")
                     else "version")]
+        # Each column is as wide as what it holds, so a long version (a pre-release number)
+        # stays inside its own column instead of running into its neighbours.
         span = 400
-        step = span / len(metrics)
-        x0 = cx - span / 2
-        for index, (value, label) in enumerate(metrics):
-            mx = x0 + step * (index + 0.5)
-            draw_text(canv, mx, 112, value, "serif-bold", 21, "gold", anchor="center")
-            draw_text(canv, mx, 97, label.upper(), "sans-semibold", 6.6, "light_muted", space=1.3, anchor="center")
+        needs = [max(text_width(value, "serif-bold", 21), text_width(label.upper(), "sans-semibold", 6.6, 1.3)) + 14
+                 for value, label in metrics]
+        left = cx - span / 2
+        for index, ((value, label), width) in enumerate(zip(metrics, fit_columns(needs, span))):
+            room, mx = width - 14, left + width / 2
+            value_size = 21 * min(1.0, room / max(text_width(value, "serif-bold", 21), 1e-6))
+            label_scale = min(1.0, room / max(text_width(label.upper(), "sans-semibold", 6.6, 1.3), 1e-6))
+            draw_text(canv, mx, 112, value, "serif-bold", value_size, "gold", anchor="center")
+            draw_text(canv, mx, 97, label.upper(), "sans-semibold", 6.6 * label_scale, "light_muted",
+                      space=1.3 * label_scale, anchor="center")
             if index:
                 canv.saveState()
                 canv.setStrokeColor(c("edge"))
                 canv.setLineWidth(0.7)
-                canv.line(x0 + step * index, 94, x0 + step * index, 132)
+                canv.line(left, 94, left, 132)
                 canv.restoreState()
+            left += width
         stepfret(canv, 60, 70, W - 120, 2.4, "copper", 0.6, 0.55)
         draw_text(canv, cx, 50, "Created by Angela López Mendoza  ·  @angelahack1", "sans-semibold", 9.4,
                   "ivory", anchor="center")

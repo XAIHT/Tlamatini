@@ -443,7 +443,8 @@ def release_statements(rel: dict, version: str) -> tuple[list[str], list[list[st
         f"**The latest released version is {version}.** The application, user guides, "
         "PDF dossier and PowerPoint deck all use this one release version.",
         f"This guide covers the reviewed working tree based on commit `{rel['head_short']}`, "
-        "including talking over her in Voice Mode, the speech model loaded from disk, "
+        "including spoken commands, Multi-Turn and Ask Execs by voice, her voice files and listening on "
+        "the graphics card, talking over her in Voice Mode, the speech model loaded from disk, "
         "steering, Voice Mode answers spoken sentence by sentence, "
         "the hosted xaiht.org onboarding page, canonical tool names for Ask Execs, "
         "the PDFer, PPTXer, LaTeXer and Torrenter fixes, the multi-document Canvas, the Tlamatini-RC remote "

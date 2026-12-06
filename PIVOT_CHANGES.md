@@ -122,10 +122,10 @@ Spanish `e98ccab`) and pushed. This pass adds the
 [v1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md), moves every
 current-version header, `package.json`, the self-knowledge marker, README, Book and
 VERSIONING to 1.102.0-beta.1, and summarizes spoken commands, Multi-Turn and Ask Execs by
-voice, Config → Voice Mode with her voice files, and the Ear on the graphics card. The PDF,
-PPTX and atlas were not regenerated. To roll back, return the headers and `package.json` to
-1.101.0 and delete the new record. Historical records, dated evidence, dependency pins and
-Git history keep their identities.
+voice, Config → Voice Mode with her voice files, and the Ear on the graphics card. The PDF
+dossier and PowerPoint deck were then regenerated; the atlas was not. To roll back, return the
+headers and `package.json` to 1.101.0, delete the new record and restore the PDF and deck from
+Git. Historical records, dated evidence, dependency pins and Git history keep their identities.
 
 ## 2026-12-03 — Released v1.101.0 documentation
 

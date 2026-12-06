@@ -810,14 +810,27 @@ def cover_slide(deck: Deck):
                (str(f["skills"]), "skills"), (f"v{f['version']}",
                 "current release" if f"v{f['version']}" == (f.get("release") or {}).get("latest_published")
                 else "version")]
-    mw = 5.8 / 4
-    for index, (value, label) in enumerate(metrics):
-        mx = x + index * mw
+    from dossier_pdf import fit_columns
+
+    def label_width(label: str) -> float:
+        """Width a cover label needs at full size; a label of several words may take two lines."""
+        words = label.upper().split()
+        splits = [(words, [])] + [(words[:cut], words[cut:]) for cut in range(1, len(words))]
+        return min(max(measure(" ".join(part), "sans-semibold", 9.5, 1.2) for part in split) for split in splits)
+
+    # Each column is as wide as what it holds (measured): a label may take two lines, and when the row
+    # is still short only the widest column (a long version such as a pre-release number) gives way.
+    pad = 0.1 + 2 * INSET_X + 0.02
+    needs = [max(measure(value, "serif-bold", 30), label_width(label)) / (72 * WIDTH_SAFETY) + pad
+             for value, label in metrics]
+    mx = x
+    for index, ((value, label), mw) in enumerate(zip(metrics, fit_columns(needs, 5.8))):
         text(sc, mx, 4.78, mw - 0.1, 0.6, one(value, "serif-bold", 30, "gold"), label="cover metric")
-        text(sc, mx, 5.40, mw - 0.1, 0.3, one(label.upper(), "sans-semibold", 9.5, "light_muted", spacing=1.2),
+        text(sc, mx, 5.40, mw - 0.1, 0.46, one(label.upper(), "sans-semibold", 9.5, "light_muted", spacing=1.2),
              label="cover metric label")
         if index:
             line(sc, mx - 0.1, 4.86, mx - 0.1, 5.6, "edge", 0.9)
+        mx += mw
     text(sc, x, 6.12, 5.8, 0.34, one("Created by Angela López Mendoza  ·  @angelahack1", "sans-semibold",
                                      13, "ivory"), label="cover credit")
     text(sc, x, 6.46, 5.8, 0.3, one(f"{f['generated_date']}  ·  github.com/XAIHT/Tlamatini  ·  MIT",
