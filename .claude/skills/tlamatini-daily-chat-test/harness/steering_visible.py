@@ -12,18 +12,22 @@ HEADED real Chrome drives the real chat page of the SOURCE server on :8001
 and Shoter photographs the WHOLE desktop at every checkpoint.
 
   Run 1 - Multi-Turn: a message typed while a tool runs is read at the next step
-    1  while she works the box stays open, the button still says Cancel, and
-       Enter on an empty box does nothing (no Cancel dialog)
-    2  the message shows as a waiting chip ("her next step")
+    1  while she works the box stays open, the button still says Cancel, the
+       Steer button stands beside it (dimmed while the box is empty), and Steer
+       or Enter on an empty box does nothing (no Cancel dialog, nothing sent)
+    2  the message (sent with Enter) shows as a waiting chip ("her next step")
     3  she reads it: its card appears with the "read while working" badge, the
        server log says so, and her answer follows the new instruction
-    4  at the end the button says Send again and no chip is left
-  Run 2 - without Multi-Turn the message goes next
-    5  the chip says she answers it right after this reply
+    4  at the end the button says Send again, the Steer button is gone, and no
+       chip is left
+  Run 2 - without Multi-Turn the message goes next (sent with the Steer button)
+    5  a click on Steer sends it, and the chip says she answers it right after
+       this reply
     6  after the first answer, the message runs as the next request and is answered
   Run 3 - Cancel gives the words back
-    7  a waiting message, then Cancel: it is not sent, it is back in the message
-       box, and a note says why
+    7  typing wakes the Steer button beside Cancel; a click on Steer queues the
+       message; then Cancel: it is not sent, it is back in the message box, and
+       a note says why
   Run 4 - "stop" works like Cancel
     8  typing stop and Enter cancels the run at once, with no dialog
 
@@ -56,6 +60,7 @@ EDITION = "en"
 SEND_LABEL = "Send"
 CANCEL_LABEL = "Cancel"
 CONTINUE_LABEL = "Continue"
+STEER_LABEL = "Steer"
 TASK = ("Please use your execute_command tool to run exactly this command: {cmd} . "
         "Wait for it to finish, then tell me in one short sentence that it finished.")
 STEER = "Also end your reply with the word PINEAPPLE."
@@ -90,6 +95,7 @@ with open(LATEST_LOG, "w", encoding="utf-8"):
 
 INPUT = "#chat-message-input"
 SUBMIT = "#chat-message-submit"
+STEER_BUTTON = "#chat-steer-button"
 RESULTS = []        # (name, ok, detail)
 PHOTOS = []         # (name, path)
 PAGE_ERRORS = []
@@ -146,7 +152,11 @@ BOX_JS = r"""() => {
       note: (c.querySelector('.steer-chip-note') || {}).textContent || '' })) : [];
   const note = strip ? strip.querySelector('.steer-note') : null;
   const dialogs = Array.from(document.querySelectorAll('.ui-dialog')).filter(d => d.offsetParent !== null);
-  return { readOnly: i ? i.readOnly : null, steering: i ? (i.dataset.steering || '') : '',
+  const sb = document.getElementById('chat-steer-button');
+  return { steerShown: !!(sb && !sb.hidden && sb.offsetParent !== null),
+           steerLabel: sb ? (sb.textContent || '').trim() : '',
+           steerDimmed: sb ? sb.getAttribute('aria-disabled') === 'true' : null,
+           readOnly: i ? i.readOnly : null, steering: i ? (i.dataset.steering || '') : '',
            value: i ? i.value : '', placeholder: i ? i.placeholder : '',
            button: b ? (b.textContent || '').trim() : '', spinner: !!document.getElementById('wait-spinner'),
            stripHidden: strip ? strip.hidden : true, chips, note: note ? (note.textContent || '') : '',
@@ -341,7 +351,19 @@ def run_one(page):
           state.get("readOnly") is False and state.get("steering") == "on",
           "readOnly=%s steering=%r placeholder=%r" % (state.get("readOnly"), state.get("steering"), state.get("placeholder")))
     check("1 the button still says Cancel", state.get("button") == CANCEL_LABEL, state.get("button"))
+    check("1 the Steer button stands beside Cancel, dimmed while the box is empty",
+          state.get("steerShown") and STEER_LABEL in (state.get("steerLabel") or "") and state.get("steerDimmed") is True,
+          "shown=%s label=%r dimmed=%s" % (state.get("steerShown"), state.get("steerLabel"), state.get("steerDimmed")))
     page.fill(INPUT, "")
+    # The dimmed button carries aria-disabled, and Playwright waits forever for
+    # "enabled": click it the way a person would (force skips that wait).
+    page.click(STEER_BUTTON, force=True)
+    page.wait_for_timeout(900)
+    state = box(page)
+    check("1 Steer on an empty box sends nothing",
+          not state.get("dialog") and state.get("button") == CANCEL_LABEL and not state.get("chips"),
+          "dialog=%s button=%r chips=%d note=%r" % (state.get("dialog"), state.get("button"),
+                                                    len(state.get("chips") or []), state.get("note")))
     page.press(INPUT, "Enter")
     page.wait_for_timeout(900)
     state = box(page)
@@ -374,9 +396,11 @@ def run_one(page):
     answer = next((c for c in reversed(cards(page)) if c["bot"]), {"text": ""})
     check("3 her answer follows the new instruction", STEER_WORD in words(answer["text"]), answer["text"][:200])
     state = box(page)
-    check("4 the button says Send and no chip is left",
-          state.get("button") == SEND_LABEL and not state.get("chips") and state.get("stripHidden"),
-          "button=%r chips=%d" % (state.get("button"), len(state.get("chips") or [])))
+    check("4 the button says Send, the Steer button is gone, and no chip is left",
+          state.get("button") == SEND_LABEL and not state.get("steerShown")
+          and not state.get("chips") and state.get("stripHidden"),
+          "button=%r steer=%s chips=%d" % (state.get("button"), state.get("steerShown"),
+                                           len(state.get("chips") or [])))
     shot(page, "3_answer")
 
 
@@ -389,9 +413,15 @@ def run_two(page):
     if why:
         check("5 the request started", False, why)
         return
-    type_and_enter(page, NEXT_QUESTION)
+    # Sent with the Steer button this time (Run 1 used Enter). No photo between
+    # typing and the click: a one-shot answer can end within seconds.
+    page.fill(INPUT, NEXT_QUESTION)
+    page.click(STEER_BUTTON)
     chip = wait_for(page, lambda: next((c for c in box(page).get("chips") or [] if c["state"] == "queued"), None),
                     10, "waiting for the chip")
+    check("5 a click on Steer sent it and emptied the box",
+          bool(chip) and has_words(chip["text"], [NEXT_QUESTION]) and box(page).get("value") == "",
+          json.dumps(chip or box(page).get("chips"))[:200])
     check("5 the chip says she answers it right after this reply", bool(chip) and NEXT_NOTE in chip["note"].lower(),
           chip["note"] if chip else json.dumps(box(page).get("chips"))[:200])
     shot(page, "4_goes_next_chip")
@@ -433,7 +463,14 @@ def run_three(page):
     if offset is None:
         wait_idle(page, 240)
         return
-    type_and_enter(page, RETURNED)
+    page.fill(INPUT, RETURNED)
+    page.wait_for_timeout(300)
+    ready = box(page)
+    check("7 typing wakes the Steer button beside Cancel",
+          ready.get("steerShown") and ready.get("steerDimmed") is False and ready.get("button") == CANCEL_LABEL,
+          "shown=%s dimmed=%s button=%r" % (ready.get("steerShown"), ready.get("steerDimmed"), ready.get("button")))
+    shot(page, "6a_steer_button_ready")
+    page.click(STEER_BUTTON)
     chip = wait_for(page, lambda: next((c for c in box(page).get("chips") or [] if c["state"] == "queued"), None),
                     10, "waiting for the chip")
     check("7 the message is waiting", bool(chip), json.dumps(box(page).get("chips"))[:200])

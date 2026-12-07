@@ -97,6 +97,7 @@ function clearConnectionStatus() {
 function applyDisconnectedSocketUi(message) {
     window.TlamatiniCanvasTabs?.connectionLost();
     window.TlamatiniPdfProgress?.connectionLost();
+    window.TlamatiniSteering?.closeComposer();
     if (typeof setTitleBusy === 'function') {
         setTitleBusy(false);
     }

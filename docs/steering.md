@@ -8,10 +8,12 @@
 ## Using it
 
 While Tlamatini works on a request, the message box stays open. Its placeholder says
-*"Tlamatini is working. Type here and press Enter to steer her, or type stop to cancel."*
-The **Cancel** button stays where it is and works as before.
+*"Tlamatini is working. Type here, then press Enter or click Steer to steer her. Type stop to
+cancel."* A **✍ Steer** button stands beside **Cancel** for as long as she works: it is dimmed
+while the box is empty and lights up as soon as you type. It does exactly what Enter does. The
+**Cancel** button stays where it is and works as before.
 
-1. Type a correction, an addition or a new detail, and press **Enter**.
+1. Type a correction, an addition or a new detail, and press **Enter** or click **Steer**.
 2. A small chip above the message box shows your message while it waits.
 3. What happens next depends on **Multi-Turn**:
 
@@ -22,9 +24,10 @@ The **Cancel** button stays where it is and works as before.
 
 | You type | What happens |
 |---|---|
-| **stop** alone (or *cancel*, *abort*, *halt*), then Enter | Cancels the request at once, like the **Cancel** button, without the confirmation dialog. |
+| **stop** alone (or *cancel*, *abort*, *halt*), then Enter or **Steer** | Cancels the request at once, like the **Cancel** button, without the confirmation dialog. |
 | A longer sentence that contains "stop" | An ordinary message: *"stop the email part"* is read as an instruction. |
 | Enter on an empty box | Nothing. |
+| **Steer** on an empty box | Nothing is sent; a short note asks you to type your message first. |
 
 **Cancel gives your words back.** Messages that were still waiting are not sent: they go back
 into the message box, ahead of anything you were typing, with the note *"Not sent: the
@@ -69,8 +72,10 @@ agent/consumers.py  AgentConsumer._route_steer() → steering.SteerBox, one per 
 | `agent/mcp_agent.py` | `_read_steers()`: reads the box at every step and before the final answer |
 | `agent/remote_controller_runtime.py` | `STEERING = False` for phone requests |
 | `agent/constants.py` | `MSG_STEER_QUEUE_FULL` |
-| `static/agent/js/chat_steering.js` | The open box, Enter, chips, notes, words given back, the read badge |
-| `static/agent/css/chat_steering.css` | Chips, notes, the open box's outline, the badge |
+| `static/agent/js/chat_steering.js` | The open box, Enter, the Steer button, chips, notes, words given back, the read badge |
+| `static/agent/css/chat_steering.css` | Chips, notes, the open box's outline, the Steer button and the wider button row, the badge |
+| `templates/agent/agent_page.html` | `#chat-steer-button`, beside `#chat-message-submit`, hidden until a request runs |
+| `static/agent/js/agent_page_state.js` | A lost connection closes the open box and hides the Steer button |
 | `static/agent/js/agent_page_init.js` | `cancelCurrentRequest()`, shared by the Cancel button and a typed stop; `TlamatiniChat.cancelRun()` |
 | `static/agent/js/agent_page_chat.js` | Enter routing, `steer-update` frames, the card of a read message |
 | `agent/test_steering.py` | The box, stop words, the executor, the consumer, the page contracts |
@@ -101,7 +106,9 @@ The server answers with `steer-update` frames:
 4. The busy page is unchanged: the card of a read message is drawn render-only, so the button
    never turns from Cancel to Send early; the message box opens only for requests, never for
    context loading; `#steer-queue` counts in the composer height (`computeFormMinHeight()` and
-   its ResizeObserver).
+   its ResizeObserver). The **Steer** button shows only while the box is open and only adds a
+   second way to send what Enter sends: Cancel keeps its place, its label and its confirmation.
+   Its dimmed state is `aria-disabled`, so it stays focusable and a click explains itself.
 5. A stop word cancels only when it is the whole message (case and closing punctuation are
    ignored).
 6. `agent/steering.py` uses the standard library only and never raises into a caller; a failed
@@ -119,10 +126,12 @@ The server answers with `steer-update` frames:
 ## Checks
 
 * Unit tests (visible console): `python Tlamatini/manage.py test agent.test_steering`
-* Visible suite (headed Chrome, Shoter photos), four runs and 22 checks:
-  `python .claude/skills/tlamatini-daily-chat-test/harness/steering_visible.py` — 22 of 22 on
-  1 December 2026 in both editions. It starts a fresh source server on :8001 and needs
-  Ollama: without it, it stops before Chrome opens, with exit code 4 and the reason.
+* Visible suite (headed Chrome, Shoter photos), four runs and 26 checks:
+  `python .claude/skills/tlamatini-daily-chat-test/harness/steering_visible.py` — 26 of 26 on
+  6 December 2026 in both editions, with the Steer button (22 of 22 on 1 December 2026, before
+  it). Runs 1 and 4 send with Enter, runs 2 and 3 with the Steer button. It starts a fresh
+  source server on :8001 and needs Ollama: without it, it stops before Chrome opens, with exit
+  code 4 and the reason.
 * After changing `chat_steering.js` or the other chat scripts, run
   `python Tlamatini/manage.py collectstatic --noinput`: `test_terminater_reliability` compares
   the collected copy of `agent_page_chat.js` with the source.

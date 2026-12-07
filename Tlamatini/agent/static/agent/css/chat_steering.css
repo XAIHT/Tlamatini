@@ -41,6 +41,25 @@
   color: #062925; background: #7fe3d2; white-space: nowrap;
 }
 
+/* The Steer button, beside Cancel while she works (chat_steering.js). It sends
+   what you typed to the running request, exactly like Enter. Two buttons share
+   the Send slot then, so the row widens and Cancel keeps its room. */
+.chat-composer-actions[data-steering="on"] { min-width: 320px; }
+#chat-steer-button {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  flex: 0 0 auto; min-width: 0; height: 60px; margin: 0; padding: 0 12px;
+  border: 1px solid #7fe3d2; border-radius: 8px; cursor: pointer;
+  color: #effffb; font-size: 1em; font-weight: 600; white-space: nowrap;
+  background: linear-gradient(135deg, #1e5d57, #2a4870);
+  box-shadow: 0 3px 10px #0d151f55;
+  transition: filter .15s, border-color .15s, opacity .15s;
+}
+#chat-steer-button[hidden] { display: none; }
+#chat-steer-button:hover { filter: brightness(1.18); border-color: #c4fff4; }
+#chat-steer-button:focus-visible { outline: 2px solid #bbf8f1; outline-offset: 3px; }
+#chat-steer-button[aria-disabled="true"] { opacity: .5; filter: saturate(.55); cursor: not-allowed; }
+.steer-button-icon { color: #9ff0e2; font-size: 1.05em; }
+
 @media (prefers-reduced-motion: no-preference) {
   .steer-chip[data-state="sending"] { animation: steer-sending 1.2s ease-in-out infinite; }
 }
