@@ -1,7 +1,15 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v1.102.0-beta.1](../../docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
+> Latest released version: **[v1.103.0](../../docs/changes/2026-12-06-v1.103.0.md)**.
 
-## v1.102.0-beta.1 — Spoken commands, her voice files and the Ear on the graphics card
+## v1.103.0 — The Steer button
+
+While she works, a **Steer** button (**Guiar** in Spanish) stands beside Cancel and does what
+Enter does (`chat_steering.js`: `syncSteerButton()`, `steerFromButton()`); it is dimmed while
+the box is empty, a stop word still cancels, and a lost connection hides it. See
+[Steering](../../docs/steering.md) and
+[the v1.103.0 record](../../docs/changes/2026-12-06-v1.103.0.md).
+
+## Carried from v1.102.0-beta.1 — Spoken commands, her voice files and the Ear on the graphics card
 
 A whole-sentence "stop", "hush" or "repeat" is a command, never chat. With Multi-Turn on, a
 spoken request runs the full chain; steering and Ask Execs work by voice. Config → Voice

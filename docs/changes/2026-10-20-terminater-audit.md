@@ -6,7 +6,7 @@ Tlamatini Author Banner — do not remove
 
 # Terminater audit — 2026-10-20
 
-> Latest released version: **[v1.102.0-beta.1](2026-12-05-v1.102.0-beta.1.md)**.
+> Latest released version: **[v1.103.0](2026-12-06-v1.103.0.md)**.
 
 This is a source-checkout audit and a set of demonstrated corrections, not a
 certificate that Tlamatini has no bugs. The checkout started clean at

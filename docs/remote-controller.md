@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Tlamatini and Remote-Controller
 
-> Latest released version: **[v1.102.0-beta.1](changes/2026-12-05-v1.102.0-beta.1.md)**.
+> Latest released version: **[v1.103.0](changes/2026-12-06-v1.103.0.md)**.
 
 The 13 November source integration connects your Tlamatini account to the separate
 **Tlachihuani-RC Server**, managed in XT as **Remote-Controller**. It provides

@@ -8,9 +8,20 @@
 -->
 # Tlamatini — Change Pivot / Rollback Log
 
-> Latest released version: **[v1.102.0-beta.1](docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
+> Latest released version: **[v1.103.0](docs/changes/2026-12-06-v1.103.0.md)**.
 
-## v1.102.0-beta.1 — Spoken commands, her voice files and the Ear on the graphics card
+## v1.103.0 — The Steer button: steer her from the message box
+
+While a chat request runs, the message box stays open and a **Steer** button (**Guiar** in
+the Spanish edition) stands beside Cancel. It shows only while she works, is dimmed while the
+box is empty (a click then shows a hint and sends nothing), and a click does exactly what
+Enter does: `chat_steering.js` (`syncSteerButton()`, `steerFromButton()`) sends the words
+through the same `sendFromInput()`, so a stop word still cancels and Cancel keeps its place,
+label and confirmation. A lost connection hides it (`applyDisconnectedSocketUi()` closes the
+composer). See [Steering](docs/steering.md) and the
+[v1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md).
+
+## Carried from v1.102.0-beta.1 — Spoken commands, her voice files and the Ear on the graphics card
 
 In Voice Mode a whole-sentence "stop", "hush" or "repeat" is a command that never reaches
 the chat. With Multi-Turn on, a spoken request runs the full chain, steering works by voice,
@@ -112,6 +123,19 @@ removed with it. It now begins clean with only the change that survived a real,
 evidence-backed diagnosis.)
 
 ---
+
+## 2026-12-06 — v1.103.0 documentation
+
+Verbatim request: "Please tag it, commit, push, and then update all the documentation, the
+version in the complete documentation, PDF, the PPTX, everywhere." The Steer button was
+committed, and the annotated tag v1.103.0 was made and pushed on 2026-12-06 (English
+`c9cb334b`, Spanish `3f36aaa`). This pass adds the
+[v1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md), moves every current-version
+header, `package.json`, the self-knowledge marker, README, Book and VERSIONING to 1.103.0,
+adds the Steer button to the steering notes, and regenerates the PDF dossier, the PowerPoint
+deck and the architecture atlas. To roll back, return the headers and `package.json` to
+1.102.0-beta.1, delete the new record and restore the PDF, deck and atlas from Git.
+Historical records, dated evidence, dependency pins and Git history keep their identities.
 
 ## 2026-12-06 — v1.102.0-beta.1 documentation
 

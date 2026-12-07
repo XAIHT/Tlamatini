@@ -23,7 +23,7 @@
 > **Setting up Tlamatini for the first time?** [▶ Watch the English setup walkthrough on YouTube](https://www.youtube.com/watch?v=8bQcWyqL9kg) and follow along on your Windows PC. Prefer to read? Jump to the [installation steps](#installation).
 
 <p align="center">
-  <a href="https://github.com/XAIHT/Tlamatini/releases/tag/v1.102.0-beta.1"><img src="https://img.shields.io/badge/RELEASE-v1.102.0--beta.1-38BDF8?style=for-the-badge&labelColor=101827" alt="Tlamatini release v1.102.0-beta.1" /></a>
+  <a href="https://github.com/XAIHT/Tlamatini/releases/tag/v1.103.0"><img src="https://img.shields.io/badge/RELEASE-v1.103.0-38BDF8?style=for-the-badge&labelColor=101827" alt="Tlamatini release v1.103.0" /></a>
   <a href="#installation"><img src="https://img.shields.io/badge/WINDOWS-10%20%7C%2011-14B8A6?style=for-the-badge&labelColor=101827" alt="Windows 10 and 11" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/OPEN%20SOURCE-MIT-E9C46A?style=for-the-badge&labelColor=101827" alt="MIT open source" /></a>
   <a href="https://discord.gg/WFQsrskgc"><img src="https://img.shields.io/badge/DISCORD-JOIN%20US-818CF8?style=for-the-badge&labelColor=101827&logo=discord&logoColor=white" alt="Join the community on Discord" /></a>
@@ -34,7 +34,7 @@
   <a href="https://xaiht.org">Website</a> ·
   <a href="BookOfTlamatini.md">Full guide</a> ·
   <a href="Tlamatini-Architecture.pdf">Architecture atlas</a> ·
-  <a href="docs/changes/2026-12-05-v1.102.0-beta.1.md">What's new</a>
+  <a href="docs/changes/2026-12-06-v1.103.0.md">What's new</a>
 </p>
 
 > [!IMPORTANT]
@@ -55,9 +55,18 @@
 </p>
 
 
-> Latest released version: **[v1.102.0-beta.1](docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
+> Latest released version: **[v1.103.0](docs/changes/2026-12-06-v1.103.0.md)**.
 
-## v1.102.0-beta.1 — Voice commands, Multi-Turn by voice, and she hears you on the graphics card
+## v1.103.0 — A Steer button: guide her while she works
+
+While she works on your request, the message box stays open and a **Steer** button sits
+next to **Cancel**. Type a new instruction, then click **Steer** or press Enter: with
+Multi-Turn she reads it at her next step, and without Multi-Turn it runs right after her
+current answer. The button shows only while she works and stays dimmed until you type, and
+typing "stop" still cancels her. See [Steering](docs/steering.md) and the
+[v1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md).
+
+## Carried from v1.102.0-beta.1 — Voice commands, Multi-Turn by voice, and she hears you on the graphics card
 
 In Voice Mode you can now say "stop", "hush" or "repeat" and she does it. With Multi-Turn
 ticked, a spoken request runs with all her tools, you can steer her by voice while she
@@ -162,7 +171,7 @@ The combined builder predicts both editions’ actual emitted version before bui
 
 ## Edit, learn, run
 
-Release 1.102.0-beta.1 keeps Tlamatini close to the work itself: **a Canvas with independent document tabs, a tutor that follows your live text, and real terminals you can watch.**
+Release 1.103.0 keeps Tlamatini close to the work itself: **a Canvas with independent document tabs, a tutor that follows your live text, and real terminals you can watch.**
 
 ### ✍️ Edit the file beside the conversation
 
@@ -207,13 +216,13 @@ teaching segment, choose what she says and when, and let speech finish before
 typing. **Standard** and **Guided learning** presets give you a starting point;
 Preview lets you try the draft before saving. [Explore the settings →](docs/interaction-settings.md)
 
-**Release [1.102.0-beta.1](docs/changes/2026-12-05-v1.102.0-beta.1.md).** Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint.
+**Release [1.103.0](docs/changes/2026-12-06-v1.103.0.md).** Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint.
 
 **Since [v1.91.0](docs/changes/2026-10-23-v1.91.0.md):** the shared configuration
 dialog controls the real editor and terminal behavior across chat and both control
-panels. These settings are included in release **1.102.0-beta.1**.
+panels. These settings are included in release **1.103.0**.
 
-**Release trail:** canvas editing arrived with v1.89.0; live editor tutoring headlines [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), alongside the visible terminals introduced in [v1.88.0](docs/changes/2026-10-20-v1.88.0.md). The [1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) added the multi-document Canvas, the [1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md) added Voice Mode, the [1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md) added steering and spoken answers, the [1.101.0 release record](docs/changes/2026-12-03-v1.101.0.md) added talking over her, and the [1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md) covers the latest release.
+**Release trail:** canvas editing arrived with v1.89.0; live editor tutoring headlines [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), alongside the visible terminals introduced in [v1.88.0](docs/changes/2026-10-20-v1.88.0.md). The [1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) added the multi-document Canvas, the [1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md) added Voice Mode, the [1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md) added steering and spoken answers, the [1.101.0 release record](docs/changes/2026-12-03-v1.101.0.md) added talking over her, the [1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md) added voice commands and listening on the graphics card, and the [1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md) covers the latest release.
 
 ## Speak and be heard
 
@@ -396,7 +405,8 @@ Pick a doorway and go as deep as your project needs.
 | :--- | :--- |
 | [Book of Tlamatini](BookOfTlamatini.md) | The full guide, architecture, workflows and development history. |
 | [Every agent](agents_descriptions.md) | The specialist catalog and each agent's role. |
-| [v1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md) | The latest release: spoken commands, Multi-Turn and Ask Execs by voice, her voice files, and listening on the graphics card. |
+| [v1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md) | The latest release: a Steer button beside Cancel to steer her from the message box while she works. |
+| [v1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md) | Spoken commands, Multi-Turn and Ask Execs by voice, her voice files, and listening on the graphics card. |
 | [v1.101.0 release record](docs/changes/2026-12-03-v1.101.0.md) | Talk over her in Voice Mode, and the speech model from disk. |
 | [v1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md) | Steering and Voice Mode answers sentence by sentence. |
 | [v1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md) | Voice Mode, hosted xaiht.org onboarding and carried fixes. |

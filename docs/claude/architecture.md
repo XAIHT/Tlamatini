@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v1.102.0-beta.1](../changes/2026-12-05-v1.102.0-beta.1.md)**.
+> Latest released version: **[v1.103.0](../changes/2026-12-06-v1.103.0.md)**.
 
 ## Voice Mode — talking over her and the speech model from disk (v1.101.0)
 

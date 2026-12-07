@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Frontend Architecture
 
-> Latest released version: **[v1.102.0-beta.1](../changes/2026-12-05-v1.102.0-beta.1.md)**.
+> Latest released version: **[v1.103.0](../changes/2026-12-06-v1.103.0.md)**.
 
 ## Voice Mode — talking over her and lips from her voice (v1.101.0)
 
@@ -54,6 +54,13 @@ read message is drawn by `TlamatiniSteeredCard` with `buildingInitial = true` (r
 so the catch-all branch cannot turn Cancel into Send. `#steer-queue` holds the chips and
 counts in `computeFormMinHeight()` and the composer's ResizeObserver; `chat_steering.css`
 loads before `dialog_theme.css`. See [Steering](../steering.md).
+
+Since v1.103.0 a **Steer** button (`#chat-steer-button`, label **Guiar** in Spanish) stands
+beside Cancel: `syncSteerButton()` shows it only while the composer is open and sets
+`aria-disabled` while the box is empty, and `steerFromButton()` sends through the same
+`sendFromInput()` path as Enter (an empty box shows a hint instead). The action row widens to
+320 px (`.chat-composer-actions[data-steering="on"]`), and a lost connection hides the button
+(`applyDisconnectedSocketUi()` calls `closeComposer()`).
 
 ## Canvas document ownership
 

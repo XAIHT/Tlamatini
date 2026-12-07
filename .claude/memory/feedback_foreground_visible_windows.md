@@ -6,7 +6,7 @@ type: feedback
 
 # All execution must be visible — Angela, reaffirmed 2026-09-23
 
-> Latest released version: **[v1.102.0-beta.1](../../docs/changes/2026-12-05-v1.102.0-beta.1.md)**.
+> Latest released version: **[v1.103.0](../../docs/changes/2026-12-06-v1.103.0.md)**.
 
 
 **HEADLESS IS FORBIDDEN.** Every command, automated test, diagnostic, script,
