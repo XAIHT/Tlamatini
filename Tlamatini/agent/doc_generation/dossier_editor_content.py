@@ -282,6 +282,24 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release11030_steerbutton", f"RELEASED · v{facts['version']}", "Steer her from the message box",
+                "A Steer button beside Cancel sends what you typed to her running request, like Enter.",
+                body=[
+                    "While a chat request runs, the message box stays open and a Steer button (Guiar in the "
+                    "Spanish edition) stands beside Cancel. It appears only while she works and disappears when "
+                    "she finishes or the connection drops. It is dimmed while the box is empty, and a click then "
+                    "shows a short hint and sends nothing; it lights up as soon as you type.",
+                    "A click does exactly what Enter does: with Multi-Turn on she reads the words at her next "
+                    "step, and without Multi-Turn they run right after the current answer. A message that is "
+                    "only a stop word still cancels her, and Cancel keeps its place, label and confirmation. "
+                    "Verified on December 6, 2026: the visible steering suite passed 26 of 26 checks in each "
+                    "edition with the Steer button.",
+                ], deck_points=[
+                    ("Button", "Steer stands beside Cancel while she works."),
+                    ("Like Enter", "Multi-Turn reads it at her next step."),
+                    ("Empty box", "Dimmed; a click only shows a hint."),
+                    ("Evidence", "26/26 visible checks per edition."),
+                ]),
         section("release11020_voicecommands", f"RELEASED · v{facts['version']}", "Voice commands and faster listening",
                 "Stop, hush and repeat by voice, Multi-Turn and Ask Execs by voice, and listening on the GPU.",
                 body=[

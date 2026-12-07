@@ -2264,32 +2264,32 @@ def sheet_torrenter():
 
 
 def sheet_current_release():
-    sh = new_sheet('Talking over her in Voice Mode',
+    sh = new_sheet('The Steer button and voice commands',
                    f"Latest released version {TAG}", "presentation")
     cards = [
-        ['Talk over her', 'Lpresentation', [
-            'While she speaks in her own voice the Ear keeps listening; your speech pauses her in about a quarter second.',
-            'Keep talking and she stops and listens; the chat keeps only what you heard of her answer.',
+        ['Steer while she works', 'Lpresentation', [
+            'While she works the message box stays open and a Steer button stands beside Cancel.',
+            'Type, then click Steer or press Enter: Multi-Turn reads it at her next step.',
         ]],
-        ['Short sounds and echo', 'Lintelligence', [
-            'A short "okay", "mm-hm" or "yeah" lets her go on where she paused.',
-            'Her own echo, her recent words and phantom sounds are dropped before they can stop her.',
+        ['Only while she works', 'Lintelligence', [
+            'The button shows only during a request and stays dimmed until you type.',
+            'A click on an empty box only shows a hint; a stop word still cancels her.',
         ]],
-        ['What the model reads', 'Ltransport', [
-            'A cut answer is saved as heard, plus the interruption mark the chat shows.',
-            'The conversation lane removes the mark and adds a note saying where she was cut.',
+        ['Spoken commands', 'Ltransport', [
+            'A whole-sentence "stop", "hush" or "repeat" is a command that never reaches the chat.',
+            'With Multi-Turn on, a spoken request runs the full chain; Ask Execs takes a spoken yes or no.',
         ]],
-        ['Turns and lips', 'Lplatform', [
-            'Smart Turn v3.2 ends a turn at once when it is sure you have finished speaking.',
-            'Her lips follow the 20 ms loudness envelope of her real voice.',
+        ['Her voice files', 'Lplatform', [
+            'In Config, the Voice Mode page chooses the preset, the language and her voice.',
+            'On the first Talk with a fitting NVIDIA card she offers her own voice files once.',
         ]],
-        ['Speech model from disk', 'Lintegration', [
-            'The Ear, the Mic, Whisperer and Video-Analyzer load faster-whisper from this computer first.',
-            'On a broken IPv6 path the first words had waited 170 s; now the model loads in about half a second.',
+        ['Listening on the GPU', 'Lintegration', [
+            'Version 2 of her voice files adds cuBLAS 12: 78 ms instead of 782 ms for a 3-second sentence.',
+            'Without the card or the files the Ear listens on the processor exactly as before.',
         ]],
         ['Recorded verification', 'Lquality', [
-            'December 2: talk-over 16/16 per edition (she paused about 230 ms after the first word).',
-            '15 short sounds and 15 interruptions passed per edition; a 10-minute echo soak had no false pauses.',
+            'December 6: the visible steering suite passed 26/26 per edition with the Steer button.',
+            'December 4-5: commands 32/32, voice files 17/17, notices 55/55 and one voice 29/29 per edition.',
         ]],
     ]
     for i, (title, color, lines) in enumerate(cards):
