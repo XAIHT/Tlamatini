@@ -282,6 +282,39 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release11050_voiceturns", f"RELEASED · v{facts['version']}", "Voice Mode and her avatar take turns",
+                "Talk silences the avatar at once, and both voices say every checkbox in the same words.",
+                body=[
+                    "Voice Mode owns the speakers from Talk until it ends. Click Talk while the avatar is "
+                    "speaking and the avatar stops at once, so you hear Voice Mode start; while Voice Mode is "
+                    "on, no other Tlamatini page speaks, and they may speak again when it ends or its page "
+                    "closes.",
+                    "When you tick a toolbar checkbox, the avatar (with Voice Mode off) and Voice Mode say the "
+                    "same words about it, each in its own voice, and unticking says nothing in both. Verified "
+                    "on December 7, 2026 in each edition: same words 97/97, avatar yields 53/53, checkbox "
+                    "notices 55/55 and one voice 29/29 visible checks.",
+                ], deck_points=[
+                    ("Talk", "The avatar stops at once."),
+                    ("One voice", "No other page speaks over Voice Mode."),
+                    ("Same words", "Both voices say every checkbox alike."),
+                    ("Evidence", "97/97 and 53/53 visible checks per edition."),
+                ]),
+        section("release11050_setupwindows", f"RELEASED · v{facts['version']}", "Setup installs exactly where you say",
+                "The folder you type is the installation folder, and Abort undoes everything.",
+                body=[
+                    "The folder you type or pick is exactly where Tlamatini installs: nothing is appended or "
+                    "guessed, a drive alone or a relative path is refused, and a live preview shows where it "
+                    "will go and the space it needs. Free space and the Windows long-path limit are checked first.",
+                    "While it installs, Abort installation stops it and the recovery journal undoes every "
+                    "change. Every problem is explained in plain words, and --install-dir with --unattended "
+                    "runs Installer.exe and Uninstaller.exe from a script with clear exit codes; the "
+                    "uninstaller runs its copy from your own Temp folder.",
+                ], deck_points=[
+                    ("Exact folder", "Nothing appended, nothing guessed."),
+                    ("Abort", "Stops and undoes every change."),
+                    ("Plain words", "Every problem explained for people."),
+                    ("Scripts", "--install-dir and --unattended."),
+                ]),
         section("release11030_steerbutton", f"RELEASED · v{facts['version']}", "Steer her from the message box",
                 "A Steer button beside Cancel sends what you typed to her running request, like Enter.",
                 body=[

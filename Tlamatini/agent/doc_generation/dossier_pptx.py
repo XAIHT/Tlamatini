@@ -728,6 +728,40 @@ def visual_chain(sc, items, caption, x=MX, y=CONTENT_TOP, w=CONTENT_W, h=1.0):
         text(sc, x, y + 0.78, w, 0.36, one(caption, "sans-italic", 12.5, "light_muted"), label="chain caption")
 
 
+def timeline_subject(sc, x, y, w, h, subject):
+    """Place one tag subject in its timeline box.
+
+    Git treats a tag message's whole first paragraph as its subject, so a release
+    note can be much longer than the box. Keep the full subject when it fits,
+    otherwise its first sentence, otherwise as many whole words as fit followed by
+    an ellipsis. The PDF timeline still prints the full subject.
+    """
+    def place(value):
+        try:
+            text(sc, x, y, w, h, one(value, "sans", 12, "light_muted"), anchor="middle",
+                 label="tl subject", min_scale=0.6)
+            return True
+        except LayoutError:
+            return False
+
+    if place(subject):
+        return
+    cut = len(subject)
+    for mark in (". ", "; ", "! ", "? "):
+        found = subject.find(mark)
+        if 0 < found < cut:
+            cut = found + 1
+    first = subject[:cut]
+    if first != subject and place(first):
+        return
+    words = first.split()
+    while len(words) > 1:
+        words.pop()
+        if place(" ".join(words).rstrip(",;:") + chr(0x2026)):
+            return
+    raise LayoutError(f"Slide {sc.number}: text does not fit {w:.2f}x{h:.2f} in (tl subject): {subject[:60]!r}")
+
+
 def visual_timeline(sc, rows, x=MX, y=CONTENT_TOP, w=CONTENT_W, h=CONTENT_BOTTOM - CONTENT_TOP):
     n = len(rows)
     per_col = math.ceil(n / 2)
@@ -747,8 +781,7 @@ def visual_timeline(sc, rows, x=MX, y=CONTENT_TOP, w=CONTENT_W, h=CONTENT_BOTTOM
         text(sc, cx + 1.72, cy + 0.02, 1.25, rh - 0.04, one(row["tag"], "serif-bold", 16,
                                                             "gold" if last else "ivory"),
              anchor="middle", label="tl tag")
-        text(sc, cx + 3.0, cy + 0.02, cw - 3.0, rh - 0.04, one(row["subject"], "sans", 12, "light_muted"),
-             anchor="middle", label="tl subject", min_scale=0.6)
+        timeline_subject(sc, cx + 3.0, cy + 0.02, cw - 3.0, rh - 0.04, row["subject"])
 
 
 def visual_bars(sc, rows, x=MX, y=CONTENT_TOP, w=CONTENT_W, h=CONTENT_BOTTOM - CONTENT_TOP, title=""):

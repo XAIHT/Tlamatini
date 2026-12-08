@@ -2264,32 +2264,32 @@ def sheet_torrenter():
 
 
 def sheet_current_release():
-    sh = new_sheet('The Steer button and voice commands',
+    sh = new_sheet('Voice Mode takes turns, setup installs exactly',
                    f"Latest released version {TAG}", "presentation")
     cards = [
-        ['Steer while she works', 'Lpresentation', [
-            'While she works the message box stays open and a Steer button stands beside Cancel.',
-            'Type, then click Steer or press Enter: Multi-Turn reads it at her next step.',
+        ['Talk stops the avatar', 'Lpresentation', [
+            'Click Talk while the avatar speaks and it stops at once, so you hear Voice Mode start.',
+            'While Voice Mode is on, no other Tlamatini page speaks over it.',
         ]],
-        ['Only while she works', 'Lintelligence', [
-            'The button shows only during a request and stays dimmed until you type.',
-            'A click on an empty box only shows a hint; a stop word still cancels her.',
+        ['Same words, two voices', 'Lintelligence', [
+            'Tick a toolbar box and the avatar or Voice Mode says the same words, each in its own voice.',
+            'Unticking says nothing; Compact mode and Self-modify replies stay in the chat unread.',
         ]],
-        ['Spoken commands', 'Ltransport', [
-            'A whole-sentence "stop", "hush" or "repeat" is a command that never reaches the chat.',
-            'With Multi-Turn on, a spoken request runs the full chain; Ask Execs takes a spoken yes or no.',
+        ['Exact folder', 'Ltransport', [
+            'The folder you type is where Tlamatini installs: nothing appended, nothing guessed.',
+            'A live preview shows where it goes and the space it needs; long paths are checked first.',
         ]],
-        ['Her voice files', 'Lplatform', [
-            'In Config, the Voice Mode page chooses the preset, the language and her voice.',
-            'On the first Talk with a fitting NVIDIA card she offers her own voice files once.',
+        ['Abort undoes it all', 'Lplatform', [
+            'While it installs, Abort installation stops it and the recovery journal undoes every change.',
+            'Every problem is explained in plain words; the setup log keeps the technical detail.',
         ]],
-        ['Listening on the GPU', 'Lintegration', [
-            'Version 2 of her voice files adds cuBLAS 12: 78 ms instead of 782 ms for a 3-second sentence.',
-            'Without the card or the files the Ear listens on the processor exactly as before.',
+        ['Scripted setup', 'Lintegration', [
+            '--install-dir with --unattended runs Installer.exe and Uninstaller.exe from a script.',
+            'Exit codes tell the caller: installed, not started, aborted, failed or needs attention.',
         ]],
         ['Recorded verification', 'Lquality', [
+            'December 7: same words 97/97, avatar yields 53/53, notices 55/55 and one voice 29/29 per edition.',
             'December 6: the visible steering suite passed 26/26 per edition with the Steer button.',
-            'December 4-5: commands 32/32, voice files 17/17, notices 55/55 and one voice 29/29 per edition.',
         ]],
     ]
     for i, (title, color, lines) in enumerate(cards):
