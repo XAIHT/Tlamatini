@@ -509,6 +509,97 @@ class Phase3PageWiringTests(unittest.TestCase):
         self.assertLess(click.index("if(vm){ showBubble(phrase); return; }"),  # quiet: the balloon only
                         click.index("announce(null,phrase,0);"))
 
+    def test_voice_mode_owns_the_speakers_while_it_is_on(self):
+        # Angela, 2026-12-07: she ticked Self-modify, the avatar began to explain it, and she pressed Talk;
+        # Voice Mode, warm, greeted her at once OVER the avatar. Voice Mode's voice is the one that matters:
+        # from Talk until it ends the shared voice engine plays nothing else, here or in her other pages.
+        engine = read(AGENT / "static/agent/js/voice_runtime.js")
+        claim = engine[engine.index("function claim(name"):engine.index("function release(name")]
+        self.assertIn("halt('muted', true);", claim)                  # stops at once: page, host, other pages
+        self.assertIn("tell({ type: 'claim', owner, ttl: CLAIM_TTL_MS });", claim)
+        self.assertIn("setInterval(() => tell({ type: 'claim'", claim)  # ... and says so while it lasts
+        plays = engine[engine.index("function mayPlay(item) {"):engine.index("function tell(message)")]
+        self.assertIn("if (owner) return item.owner === owner;", plays)
+        self.assertIn("return Date.now() >= elsewhereUntil;", plays)
+        self.assertIn("if (!mayPlay(item) || listening", engine)      # anyone else's speech is muted
+        self.assertIn("&& mayPlay(options)) halt();", engine)         # ... and never cuts hers
+        for needle in ("data.type === 'claim'", "} else if (data.type === 'release') elsewhereUntil = 0;",
+                       "data.type === 'who' && owner", "tell({ type: 'who' });",
+                       "isSpeaking, claim, release,", "get owner()",
+                       "window.addEventListener('pagehide', () => { if (owner) release(owner); });"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, engine)
+        # Narration cut by Voice Mode goes on without voice (a muted sentence is skipped, not cancelled).
+        self.assertIn("if (status === 'muted') return 'skip';", read(AGENT / "static/agent/js/interaction_speech.js"))
+        js = read(AGENT / "static/agent/js/voice_mode.js")
+        paint = js[js.index("function paint(next, text) {"):js.index("function note(text) {")]
+        self.assertIn("if (live) window.TLM_VOICE?.claim?.(OWNER); else window.TLM_VOICE?.release?.(OWNER);", paint)
+        self.assertLess(paint.index("if (wasLive !== live) {"), paint.index("claim?.(OWNER)"))
+        self.assertEqual(js.count("voice.speak("), js.count("{ force: true, owner: OWNER, signal: controller.signal }"))
+        start = js[js.index("async function start() {"):js.index("function end(reason, sayGoodbye, message) {")]
+        self.assertIn("paint('starting', T.starting);", start)        # the claim: the moment Talk is pressed
+
+    def test_the_avatar_explains_every_box_in_voice_modes_words(self):
+        # Angela, 2026-12-07: "uniformize the avatar voice with the rendered voice mode, ... the explanation
+        # of when every checkbox is set, not just Self-modify". With Voice Mode off the avatar says a ticked
+        # box in the words Voice Mode uses; the server's own "is ON" line is not said a second time.
+        js = read(AGENT / "static/agent/js/voice_mode.js")
+        settle = js[js.index("function onBoxesChanged("):js.index("Ask Execs by voice (Phase 3)")]
+        for needle in ("if (!isLive()) { avatarSays(fresh); return; }", "freshBoxes(before, boxBatch)",
+                       "(boxAskedUntil[id] || 0) > now", "else if (settleTimer) return;",
+                       "avatar.say(text, 'box:' + id)", "stats.avatarBoxNotices += 1;"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, settle)
+        self.assertIn("SERVER_BOXES = ['compact-mode-enabled', 'self-modify-enabled']", js)
+        self.assertIn("document.addEventListener('tlm:compact-mode-state', () => onBoxesChanged(false));", js)
+        self.assertIn("onBoxesChanged(true);", js)
+        self.assertIn("boxAsked: id => (boxAskedUntil[id] || 0) > Date.now(),", js)
+        start = js[js.index("async function start() {"):js.index("function end(reason, sayGoodbye, message) {")]
+        self.assertLess(start.index("freshBoxes(boxesBefore, boxBatch)"), start.index("paint('starting', T.starting);"))
+        self.assertLess(start.index("paint('starting', T.starting);"), start.index("sayBoxes();"))
+        avatar = read(AGENT / "static/agent/js/avatar.js")
+        self.assertIn("window.TlmAvatar={ say:function(text,key){ return announce(key||null,text,1500); } };", avatar)
+        message = avatar[avatar.index("function onTlamatiniMessage(message){"):avatar.index("let _hooked=false;")]
+        self.assertLess(message.index("if(isBoxConfirmation(text))return;"),
+                        message.index("announce('t:'+text.slice(0,80),text,2500);"))
+        from agent import constants                                   # the confirmations the server really sends
+        for key, phrase in (("MSG_SELF_MODIFY_ON", "self-modify is on:"), ("MSG_COMPACT_ON", "compact mode is on:")):
+            with self.subTest(constant=key):
+                self.assertIn(phrase, getattr(constants, key).lower())
+                self.assertIn("'%s'" % phrase, avatar)
+
+    def test_both_voices_say_every_box_in_the_same_words_and_unticking_is_silent(self):
+        # Angela, 2026-12-07: "both must say exactly the same but in its corresponding voice generation's
+        # nature" - Voice Mode (her own, rendered voice) and the avatar alone (the browser voice). Both take
+        # a box's words from ONE place, boxText(id) -> T[...], so they cannot drift apart, and all eight
+        # boxes have words. Unticking says nothing in either voice: the server's own "is OFF" answer to a
+        # click on Compact mode or Self-modify stays in the chat, unread, as it does while Voice Mode is on.
+        js = read(AGENT / "static/agent/js/voice_mode.js")
+        voice_mode = js[js.index("function sayBoxes() {"):js.index("Ask Execs by voice (Phase 3)")]
+        avatar_alone = js[js.index("function avatarSays(ids) {"):js.index("function sayBoxes() {")]
+        for part, voice in ((voice_mode, "Voice Mode"), (avatar_alone, "the avatar alone")):
+            with self.subTest(voice=voice):
+                self.assertIn("const text = boxText(id);", part)
+        self.assertIn("return entry ? T[entry[1]] : '';", js)
+        table = js[js.index("const T = {"):js.index("const BOXES = [")]
+        boxes = js[js.index("const BOXES = ["):js.index("const WITH_MULTI_TURN")]
+        for box_id, key in (("multi-turn-enabled", "multiTurnSlow"), ("exec-report-enabled", "execReportOn"),
+                            ("ask-execs-enabled", "askExecsOn"), ("acpx-enabled", "acpxOn"),
+                            ("step-by-step-enabled", "stepByStepOn"), ("compact-mode-enabled", "compactModeOn"),
+                            ("self-modify-enabled", "selfModifyOn"), ("internetEnabled", "internetOn")):
+            with self.subTest(box=box_id):
+                self.assertIn("['%s', '%s']" % (box_id, key), boxes)
+                self.assertEqual(table.count("\n    %s: '" % key), 1)
+        avatar = read(AGENT / "static/agent/js/avatar.js")
+        from agent import constants                                   # the answers the server really sends
+        answers = (("MSG_SELF_MODIFY_ON", "self-modify is on:"), ("MSG_COMPACT_ON", "compact mode is on:"),
+                   ("MSG_SELF_MODIFY_OFF", "self-modify is off:"), ("MSG_COMPACT_OFF", "compact mode is off:"))
+        for key, phrase in answers:
+            with self.subTest(constant=key):
+                self.assertIn("'%s'" % phrase, avatar)
+                # The phrase is in its own answer and in none of the other three.
+                self.assertEqual([k for k, _ in answers if phrase in getattr(constants, k).lower()], [key])
+
 
 class VoiceModeReleaseGateTests(unittest.TestCase):
     def test_the_frozen_build_runs_the_voice_mode_gate_before_packaging(self):

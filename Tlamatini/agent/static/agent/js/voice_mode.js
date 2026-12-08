@@ -148,6 +148,7 @@
   const VOICES = ['auto', 'processor', 'orpheus', 'browser'];   // Config → Voice Mode (voice_mode_config.js)
   const SAY_WAIT_MS = 4000;             // "say" not answered this soon: the browser voice says it
   const ASK_TRIES = 2;                  // her question unanswered this often: the dialog stays for the mouse
+  const OWNER = 'voice-mode';           // Voice Mode owns the speakers while it is on (voice_runtime.js)
 
   let state = 'off';
   let socket = null, ctx = null, stream = null, node = null, sink = null, source = null;
@@ -164,10 +165,12 @@
   let sayPending = null, sayQueue = [];
   let packPoll = null;                  // her voice files downloading: progress in the note line
   let boxesSeen = {}, boxesWaiting = [], boxTimer = null, settleTimer = null;   // her toolbar's boxes, said aloud
+  let boxBatch = false;                 // a click (not the page or the server) changed a box since the last settle
+  const boxAskedUntil = {};             // Compact mode / Self-modify clicked: their words wait for the server
   const stats = { answers: 0, sentences: 0, neuralSentences: 0, firstSoundMs: null, engine: '',
     watches: 0, pauses: 0, resumes: 0, interruptions: 0, pauseMs: null, cuts: 0, lipFrames: 0, lipMax: 0,
     commands: 0, repeats: 0, stops: 0, steers: 0, says: 0, thinkingWatches: 0, asked: 0, answered: 0,
-    boxNotices: 0, yields: 0, portraitStops: 0 };
+    boxNotices: 0, avatarBoxNotices: 0, yields: 0, portraitStops: 0 };
 
   // ------------------------------------------------------------------ helpers
   function isLive() { return state !== 'off'; }
@@ -230,6 +233,10 @@
     setVoiceListening(next === 'listening' || next === 'hearing');
     if (next !== 'listening' && next !== 'hearing') setLevel(0);
     if (wasLive !== live) {
+      // One voice at a time (Angela, 2026-12-07): the moment Talk is pressed whatever the avatar or the
+      // narration is saying stops, so you hear that Voice Mode is starting, and nothing of theirs plays
+      // over her until Voice Mode ends - here and in your other pages of Tlamatini.
+      try { if (live) window.TLM_VOICE?.claim?.(OWNER); else window.TLM_VOICE?.release?.(OWNER); } catch (e) { /* The voice engine is optional. */ }
       document.dispatchEvent(new CustomEvent('tlm-voice-mode-changed', { detail: { live, state: next } }));
     }
   }
@@ -630,6 +637,10 @@
     ['internetEnabled', 'internetOn']];
   const WITH_MULTI_TURN = ['exec-report-enabled', 'ask-execs-enabled'];   // they work only with Multi-Turn
   const BOX_SETTLE_MS = 500;            // one click can tick more than one box (Step-by-Step, a catalog card)
+  // Compact mode and Self-modify are switched by the server a moment after the click: their words wait
+  // for its answer, this long at most.
+  const SERVER_BOXES = ['compact-mode-enabled', 'self-modify-enabled'];
+  const BOX_ASKED_MS = 10000;
   function boxOn(id) {
     const box = document.getElementById(id);
     return !!(box && box.checked) && (!WITH_MULTI_TURN.includes(id) || multiTurnOn());
@@ -644,15 +655,24 @@
     return seen;
   }
   // A box changed: once the click has settled, she says every box that is on now and was not;
-  // a box unticked before she said it is not said.
-  function onBoxesChanged() {
+  // a box unticked before she said it is not said. With Voice Mode off the avatar says it, in the
+  // same words (Angela, 2026-12-07: "uniformize the avatar voice with the rendered voice mode").
+  // Only what you change is said: a box the page or the server sets by itself (a restored toolbar,
+  // a model that locks Compact mode) only moves what she has seen.
+  function onBoxesChanged(byClick) {
+    if (byClick) boxBatch = true;
+    else if (settleTimer) return;      // a settle is on its way: it reads the server's answer too
     clearTimeout(settleTimer);
     settleTimer = setTimeout(() => {
+      settleTimer = null;
       const before = boxesSeen;
       boxesSeen = seeBoxes();
-      if (!isLive() || ending) return;
+      const fresh = freshBoxes(before, boxBatch);
+      boxBatch = false;
+      if (ending) return;
+      if (!isLive()) { avatarSays(fresh); return; }
       BOXES.forEach(([id]) => {
-        if (boxesSeen[id] && !before[id]) boxesWaiting.push(id);
+        if (fresh.includes(id)) boxesWaiting.push(id);
         if (!boxesSeen[id]) {
           boxesWaiting = boxesWaiting.filter(item => item !== id);
           sayQueue = sayQueue.filter(item => item.text !== boxText(id));
@@ -660,6 +680,25 @@
       });
       sayBoxes();
     }, BOX_SETTLE_MS);
+  }
+  // The boxes ticked since `before`: by a click, or by the server answering a click on Compact mode
+  // or Self-modify.
+  function freshBoxes(before, batch) {
+    const now = Date.now();
+    return BOXES.map(([id]) => id).filter(id => boxesSeen[id] && !before[id]
+      && (batch || (boxAskedUntil[id] || 0) > now));
+  }
+  // With Voice Mode off the avatar says a ticked box - its balloon and her browser voice, in the
+  // order Voice Mode says them; Silent mode keeps only the balloon (avatar.js: TlmAvatar.say).
+  function avatarSays(ids) {
+    const avatar = window.TlmAvatar;
+    if (!ids.length || !avatar || typeof avatar.say !== 'function') return;
+    ids.forEach(id => {
+      const text = boxText(id);
+      if (!text) return;
+      stats.avatarBoxNotices += 1;
+      try { avatar.say(text, 'box:' + id); } catch (e) { /* The avatar is optional. */ }
+    });
   }
   function sayBoxes() {
     clearTimeout(boxTimer);
@@ -877,7 +916,7 @@
     try { voice.prime?.(); } catch (e) { /* Optional. */ }
     const speakNow = () => {
       if (speech !== controller) return;
-      voice.speak(words, { force: true, signal: controller.signal }).then(done, done);
+      voice.speak(words, { force: true, owner: OWNER, signal: controller.signal }).then(done, done);
     };
     if (quieted) setTimeout(speakNow, FADE_MS + 20); else speakNow();
   }
@@ -1065,7 +1104,7 @@
     playing = current;
     const done = () => { if (playing === current) playing = null; after(); };
     try { voice.prime?.(); } catch (e) { /* Optional. */ }
-    voice.speak(text, { force: true, signal: controller.signal }).then(done, done);
+    voice.speak(text, { force: true, owner: OWNER, signal: controller.signal }).then(done, done);
   }
   function finishReply(r) {
     if (reply !== r) return;
@@ -1350,12 +1389,16 @@
     reply = null; neural = false; finalAt = 0;
     lastAnswer = ''; thinkingWatch = false; asking = null; sayPending = null; sayQueue = []; englishNoted = false;
     clearTimeout(sayTimer);
-    boxesSeen = seeBoxes(); boxesWaiting = []; clearTimeout(boxTimer); clearTimeout(settleTimer);
+    // A box ticked a moment before Talk and not said yet: she says it right after her greeting.
+    const boxesBefore = boxesSeen;
+    boxesSeen = seeBoxes(); clearTimeout(boxTimer); clearTimeout(settleTimer); settleTimer = null;
+    boxesWaiting = freshBoxes(boxesBefore, boxBatch); boxBatch = false;
     muted = false; ending = false; turnId = 0; seq = 0; mediaMs = 0;
     farewell = ''; awaiting = null; badgeText = '';
     if (caption) caption.textContent = '';
     if (noteLine) noteLine.textContent = '';
     paint('starting', T.starting);
+    sayBoxes();
     try {
       await openAudio();
     } catch (error) {
@@ -1374,7 +1417,7 @@
     streaming = false;
     awaiting = null;
     thinkingWatch = false; asking = null; sayPending = null; sayQueue = [];
-    clearTimeout(sayTimer); clearTimeout(boxTimer); clearTimeout(settleTimer); boxesWaiting = [];
+    clearTimeout(sayTimer); clearTimeout(boxTimer); clearTimeout(settleTimer); settleTimer = null; boxBatch = false; boxesWaiting = [];
     transmit({ action: 'end', reason });
     const bye = sayGoodbye ? farewell : '';
     releaseAudio();
@@ -1387,7 +1430,7 @@
     streaming = false; awaiting = null; badgeText = ''; ending = false; muted = false;
     watching = false; paused = false;
     thinkingWatch = false; asking = null; sayPending = null; sayQueue = [];
-    clearTimeout(sayTimer); clearTimeout(boxTimer); clearTimeout(settleTimer); boxesWaiting = [];
+    clearTimeout(sayTimer); clearTimeout(boxTimer); clearTimeout(settleTimer); settleTimer = null; boxBatch = false; boxesWaiting = [];
     if (speech) { const old = speech; speech = null; try { old.abort(); } catch (e) { /* Already done. */ } }
     reply = null;
     closePlayer();
@@ -1450,8 +1493,16 @@
   // A toolbar box ticked by hand, by a catalog card or by Step-by-Step: she says what it does.
   document.addEventListener('change', event => {
     const id = event.target && event.target.id;
-    if (BOXES.some(item => item[0] === id)) onBoxesChanged();
+    if (!BOXES.some(item => item[0] === id)) return;
+    if (SERVER_BOXES.includes(id)) boxAskedUntil[id] = Date.now() + BOX_ASKED_MS;
+    onBoxesChanged(true);
   });
+  // Compact mode and Self-modify change when the server answers; what the page or the server sets
+  // by itself (a restored toolbar, a model that locks a box) only moves what she has seen.
+  document.addEventListener('tlm:compact-mode-state', () => onBoxesChanged(false));
+  function seeRestoredBoxes() { if (!isLive() && !settleTimer) boxesSeen = seeBoxes(); }
+  if (document.readyState === 'complete') setTimeout(seeRestoredBoxes, 1500);
+  else window.addEventListener('load', () => setTimeout(seeRestoredBoxes, 1500));
   window.TlmVoiceMode = {
     isLive, start, end: () => end('user', false), state: () => state,
     asking: () => !!asking, thinking: () => thinkingWatch,
@@ -1461,6 +1512,9 @@
     stats: () => Object.assign({}, stats, { neural }),
     // ... and the words each toolbar box makes her say.
     boxNotices: () => BOXES.map(([id, key]) => ({ id, text: T[key] })),
+    // A click on Compact mode or Self-modify is waiting for the server: the avatar does not read the
+    // server's "is ON" confirmation, because it says that box in these words (avatar.js).
+    boxAsked: id => (boxAskedUntil[id] || 0) > Date.now(),
   };
   paint('off');
 }());

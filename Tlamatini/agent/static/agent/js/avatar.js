@@ -81,6 +81,22 @@
       return true;
     }
 
+    // A toolbar box ticked while Voice Mode is off: the avatar says what it does in Voice Mode's
+    // own words (voice_mode.js: avatarSays), so both voices explain every box the same way
+    // (Angela, 2026-12-07). Silent mode keeps only the balloon, as for every phrase of hers.
+    window.TlmAvatar={ say:function(text,key){ return announce(key||null,text,1500); } };
+    // ... and the server's own "is ON" / "is OFF" answer to that click is not read aloud: Voice
+    // Mode says neither (voice_mode.js: boxAsked), so neither does the avatar. It stays in the chat.
+    const BOX_CONFIRMED=[['self-modify-enabled','self-modify is on:'],['compact-mode-enabled','compact mode is on:'],
+      ['self-modify-enabled','self-modify is off:'],['compact-mode-enabled','compact mode is off:']];
+    function isBoxConfirmation(text){
+      try{
+        const vm=window.TlmVoiceMode, t=String(text||'').toLowerCase();
+        if(!vm||typeof vm.boxAsked!=='function')return false;
+        return BOX_CONFIRMED.some(function(b){ return t.indexOf(b[1])>=0&&vm.boxAsked(b[0]); });
+      }catch(e){ return false; }
+    }
+
     // What KIND of message is this? Every non-'answer' kind is a fixed/system
     // message that Tlamatini must speak with her own matching phrase.
     function classify(txt){
@@ -351,6 +367,8 @@
       const text=plainText(message);
       if(!text)return;
       const kind=classify(message);
+      // Compact mode or Self-modify just ticked: the avatar says that box in Voice Mode's words.
+      if(isBoxConfirmation(text))return;
       // The server's own "I'm working on your request" after a voice send: she
       // already said it. Matched by MEANING, not by exact text - the server may
       // name the user by first name while the page only knows the username.

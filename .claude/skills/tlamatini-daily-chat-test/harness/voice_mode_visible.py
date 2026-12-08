@@ -549,12 +549,85 @@ def chat_refused(start_index):
     return check_page
 
 
+def front_test_chrome():
+    """Bring THIS test's Chrome window to the front (Windows). Returns True when it is in front.
+
+    page.bring_to_front() only picks the tab: Windows lets a console that opened a moment earlier
+    keep the front (2026-12-07: all 13 photos of an English boxes run showed the server's console,
+    not the page). Only the chrome.exe Playwright started - its command line carries
+    --remote-debugging-pipe - is touched, never Angela's own Chrome. Never raises.
+    """
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        import psutil
+        ours = set()
+        for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+            try:
+                if ((proc.info["name"] or "").lower() in ("chrome.exe", "chromium.exe")
+                        and "--remote-debugging-pipe" in " ".join(proc.info["cmdline"] or [])):
+                    ours.add(proc.info["pid"])
+            except Exception:                       # noqa: BLE001
+                continue
+        if not ours:
+            return False
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        each_window = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        user32.EnumWindows.argtypes = [each_window, wintypes.LPARAM]
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        for name in ("IsWindowVisible", "IsIconic", "BringWindowToTop", "SetForegroundWindow",
+                     "GetWindowTextLengthW"):
+            getattr(user32, name).argtypes = [wintypes.HWND]
+        user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+        found = []
+
+        def visit(hwnd, _param):
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value in ours and user32.IsWindowVisible(hwnd) and user32.GetWindowTextLengthW(hwnd):
+                kind = ctypes.create_unicode_buffer(64)
+                user32.GetClassNameW(hwnd, kind, 64)
+                if kind.value == "Chrome_WidgetWin_1":
+                    found.append(hwnd)
+            return True
+
+        user32.EnumWindows(each_window(visit), 0)
+        if not found:
+            return False
+        hwnd = found[0]                             # the topmost of its windows
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)              # SW_RESTORE
+        me = kernel32.GetCurrentThreadId()
+        threads = {user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None),
+                   user32.GetWindowThreadProcessId(hwnd, None)} - {0, me}
+        attached = [thread for thread in threads if user32.AttachThreadInput(me, thread, True)]
+        try:
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+        finally:
+            for thread in attached:
+                user32.AttachThreadInput(me, thread, False)
+        return user32.GetForegroundWindow() == hwnd
+    except Exception:                               # noqa: BLE001
+        return False
+
+
 def shot(page, name):
     """Photograph the WHOLE desktop with Shoter - the browser in front first."""
     try:
         page.bring_to_front()
         page.wait_for_timeout(400)
         focused = page.evaluate("document.hasFocus()")
+        if not focused and front_test_chrome():     # Windows kept another window in front
+            page.wait_for_timeout(500)
+            focused = page.evaluate("document.hasFocus()")
         state = page.evaluate(STATE_JS)
     except Exception:                               # noqa: BLE001
         focused, state = False, "?"

@@ -108,6 +108,40 @@
         if (everywhere) { try { channel?.postMessage({ type: 'stop', reason }); } catch { /* Other pages keep their own controls. */ } }
         window.dispatchEvent(new CustomEvent('tlm:voice-stopped', { detail: reason }));
     }
+    // ── VOICE MODE OWNS THE SPEAKERS (Angela, 2026-12-07) ──────────────────────
+    // "the most important voice is the one from Voice Mode, and the avatar voice
+    // must be interrupted to let the user know the Voice Mode is starting".
+    // From the moment Talk is pressed until Voice Mode ends, nothing else this
+    // engine is asked to say is played - the avatar, the editor and terminal
+    // narration, a voice test: they are muted, so narration goes on without voice
+    // as in Silent mode - and what was being said stops at once, here, on her host
+    // voice and in her other pages of this site. Voice Mode's own browser-voice
+    // sentences carry `owner: 'voice-mode'` (voice_mode.js).
+    const CLAIM_BEAT_MS = 5000;            // the owning page says it still owns them this often
+    const CLAIM_TTL_MS = 90000;            // ...and the other pages believe it this long without news
+    let owner = '';                        // who owns this page's speakers ('' = nobody)
+    let elsewhereUntil = 0;                // another page's Voice Mode owns them until then
+    let claimBeat = null;
+    function mayPlay(item) {
+        if (owner) return item.owner === owner;
+        return Date.now() >= elsewhereUntil;
+    }
+    function tell(message) { try { channel?.postMessage(message); } catch { /* Other pages keep their own controls. */ } }
+    function claim(name = 'voice-mode') {
+        owner = String(name);
+        // 'muted', never 'cancelled': cut narration goes on without voice instead of cancelling its step.
+        halt('muted', true);
+        clearInterval(claimBeat);
+        tell({ type: 'claim', owner, ttl: CLAIM_TTL_MS });
+        claimBeat = setInterval(() => tell({ type: 'claim', owner, ttl: CLAIM_TTL_MS }), CLAIM_BEAT_MS);
+    }
+    function release(name = 'voice-mode') {
+        if (!owner || owner !== String(name)) return;
+        owner = '';
+        clearInterval(claimBeat);
+        claimBeat = null;
+        tell({ type: 'release' });
+    }
     function pump() {
         if (active || !queue.length) return;
         const item = queue.shift();
@@ -115,7 +149,7 @@
         const settings = item.settings || loadSettings();
         item.settings = settings;
         if (item.signal?.aborted) return finish(item, 'cancelled');
-        if (listening || settings.mode === 'silent' && !item.force || Number(settings.volume) === 0) return finish(item, 'muted');
+        if (!mayPlay(item) || listening || settings.mode === 'silent' && !item.force || Number(settings.volume) === 0) return finish(item, 'muted');
         item.pieces = chunks(prepareSpeech(item.text, settings));
         item.index = 0;
         // While her host voice is still finishing a closed page's sentence,
@@ -243,7 +277,7 @@
     function speak(text, options = {}) {
         text = String(text || '').trim();
         if (!text) return Promise.resolve('spoken');
-        if (!options.queue && !active?.interaction) halt();
+        if (!options.queue && !active?.interaction && mayPlay(options)) halt();   // never cuts Voice Mode's own voice
         return new Promise(resolve => {
             const item = { ...options, text, resolve, done: false };
             item.abort = () => {
@@ -278,13 +312,27 @@
     // Speech begins only from a user-enabled feature. A click can resume a paused browser engine.
     function prime() { try { window.speechSynthesis?.resume(); } catch { /* Optional browser capability. */ } }
     const stop = (reason = 'cancelled') => halt(reason, true);
-    window.TLM_VOICE = { speak, stop, prime, loadSettings, saveSettings, femaleVoices, pickVoice, setSilent, isSpeaking,
+    window.TLM_VOICE = { speak, stop, prime, loadSettings, saveSettings, femaleVoices, pickVoice, setSilent, isSpeaking, claim, release,
         notify: () => speak("I've finished your request."),
         setListening: on => { listening = !!on; if (on) halt('muted', true); },
-        get listening() { return listening; } };
+        get listening() { return listening; },
+        // Who owns the speakers now: 'voice-mode' on the page where it is on, 'elsewhere' on her other pages.
+        get owner() { return owner || (Date.now() < elsewhereUntil ? 'elsewhere' : ''); } };
     try {
         channel = new BroadcastChannel('tlm-voice');
-        channel.onmessage = event => { if (event.data?.type === 'stop') halt(event.data.reason || 'cancelled', false); };
+        channel.onmessage = event => {
+            const data = event.data || {};
+            if (data.type === 'stop') halt(data.reason || 'cancelled', false);
+            // Another page's Voice Mode owns the speakers: this page stays quiet until it ends.
+            else if (data.type === 'claim') {
+                const news = Date.now() >= elsewhereUntil;
+                elsewhereUntil = Date.now() + (Number(data.ttl) || CLAIM_TTL_MS);
+                if (news && !owner) halt('muted', false);
+            } else if (data.type === 'release') elsewhereUntil = 0;
+            // A page that has just opened asks who owns the speakers.
+            else if (data.type === 'who' && owner) tell({ type: 'claim', owner, ttl: CLAIM_TTL_MS });
+        };
+        tell({ type: 'who' });
     } catch { /* A browser without BroadcastChannel keeps per-page controls. */ }
     // Escape stops her, unless a dialog used that Escape to close itself.
     window.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.defaultPrevented) stop(); });
@@ -302,6 +350,7 @@
     document.addEventListener('visibilitychange', () => { try { if (window.speechSynthesis?.paused) window.speechSynthesis.resume(); } catch { /* Best-effort. */ } });
     setInterval(() => { try { if (active && window.speechSynthesis?.paused) window.speechSynthesis.resume(); } catch { /* Best-effort. */ } }, 5000);
     window.addEventListener('pagehide', handOff);
+    window.addEventListener('pagehide', () => { if (owner) release(owner); });   // her other pages may speak again
     try { window.speechSynthesis?.addEventListener?.('voiceschanged', syncHost); } catch { /* Optional. */ }
     document.addEventListener('click', prime, { once: true });
     syncHost();
