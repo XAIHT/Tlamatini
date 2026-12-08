@@ -40,7 +40,7 @@ metadata:
 
 # Jira skill
 
-> Latest released version: **[v1.103.0](../../../../docs/changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](../../../../docs/changes/2026-12-07-v1.105.0.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. VISIBLE FOREGROUND EXECUTION ONLY.** Every command, automated test, diagnostic, script, build, agent and browser must run in a visible foreground window on Angela's real desktop. Use forked CMD/PowerShell windows, `execute_forked_window: true`, and `headless: false`. Monitor live; if visibility cannot be confirmed, do not run. Read the [mandatory execution policy](../../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).

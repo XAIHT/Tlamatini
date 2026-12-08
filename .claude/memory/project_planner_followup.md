@@ -12,7 +12,7 @@ originSessionId: dcafd649-e5a5-45e2-bebd-f267bccc46c9
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v1.103.0](../../docs/changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](../../docs/changes/2026-12-07-v1.105.0.md)**.
 
 
 On 2026-04-16, analyzed tlamatini.log from an MXNet installation session that required 5+ user attempts over ~50 minutes. Identified and fixed 5 root causes:

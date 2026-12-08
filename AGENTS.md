@@ -6,9 +6,25 @@ Tlamatini Author Banner — do not remove
 
 # Tlamatini instructions for Codex and every coding agent
 
-> Latest released version: **[v1.103.0](docs/changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](docs/changes/2026-12-07-v1.105.0.md)**.
 
-## v1.103.0 — The Steer button: steer her from the message box
+## v1.105.0 — Voice Mode and the avatar take turns; setup installs exactly where you say
+
+Voice Mode owns the speakers from Talk until it ends: `voice_runtime.js`
+(`TLM_VOICE.claim('voice-mode')`) cuts the avatar off at once and tells her other Tlamatini
+pages on the `tlm-voice` BroadcastChannel, so none of them speaks until `release()` or the page
+closes. Every toolbar checkbox is said in the same words by both voices: `voice_mode.js`
+(`boxText()`) is the one source, Voice Mode speaks it, and with Voice Mode off `avatarSays()`
+hands it to `avatar.js` (`TlmAvatar.say()`); unticking is silent in both, and the server's
+"is ON"/"is OFF" line for Compact mode and Self-modify stays in the chat unread. The setup
+windows (`install.py`, `uninstall.py`, `setup_*.py`) install to exactly the folder typed
+(nothing appended or guessed, with a live preview), offer **Abort installation** (the recovery
+journal undoes every change), explain every failure in plain words, and take `--install-dir`
+and `--unattended` with exit codes; the uninstaller runs its copy from the user's own Temp
+folder. See [Voice Mode](docs/voice-mode.md), [Setup windows](docs/setup-wizards.md) and the
+[v1.105.0 release record](docs/changes/2026-12-07-v1.105.0.md).
+
+## Carried from v1.103.0 — The Steer button: steer her from the message box
 
 While a chat request runs, the message box stays open and a **Steer** button (**Guiar** in
 the Spanish edition) stands beside Cancel. It shows only while she works, is dimmed while the
@@ -440,7 +456,7 @@ Contract: [CLAUDE.md](CLAUDE.md) → *Self-modify*,
 for every page: each dropped file is recognised by its bytes and sent to its own mechanism, so an MCP
 .json imports everywhere and never errors, opens as text or navigates away."* It was published on GitHub
 on 2026-10-14 ("Tlamatini Release v1.83.0 Win11x64", marked Latest), so self-update delivered `v1.83.0` then;
-that historical runtime version was `1.83.0`. The current release is `v1.103.0`. `v1.83.0` carried everything in `v1.82.0` plus the three
+that historical runtime version was `1.83.0`. The current release is `v1.105.0`. `v1.83.0` carried everything in `v1.82.0` plus the three
 changes below. `v1.83.0` added no migration after 0213 (0214 arrived in v1.87.0); the frontend has 60 JS modules and 26
 stylesheets, and the live `STATIC_VERSION` cache suffix is now `-agent-catalog-1-quality-cleanup-1-usage-status-2`.
 

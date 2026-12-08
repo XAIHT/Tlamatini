@@ -8,7 +8,18 @@
 -->
 # Tlamatini — Frontend Architecture
 
-> Latest released version: **[v1.103.0](../changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](../changes/2026-12-07-v1.105.0.md)**.
+
+## Voice Mode — one owner for the speakers (v1.105.0)
+
+`voice_runtime.js` gives the page's speakers an owner: `TLM_VOICE.claim('voice-mode')` (Talk)
+cuts the avatar off at once and announces the claim on the `tlm-voice` BroadcastChannel, renewed
+on a timer, so her other Tlamatini pages stay quiet; `release()` or `pagehide` frees them, and
+`TLM_VOICE.owner` reads `'voice-mode'`, `'elsewhere'` or `''`. `voice_mode.js` keeps the words for
+every toolbar checkbox in one place, `boxText(id)`: Voice Mode speaks them, and with Voice Mode
+off `avatarSays()` passes the same words to `avatar.js` (`TlmAvatar.say()`). Unticking is silent
+in both; Compact mode and Self-modify (`SERVER_BOXES`) speak only after the server answers, and
+`avatar.js` leaves that server's "is ON"/"is OFF" line unread. See [Voice Mode](../voice-mode.md).
 
 ## Voice Mode — talking over her and lips from her voice (v1.101.0)
 

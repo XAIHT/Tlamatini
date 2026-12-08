@@ -1,7 +1,17 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v1.103.0](../../docs/changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](../../docs/changes/2026-12-07-v1.105.0.md)**.
 
-## v1.103.0 — The Steer button
+## v1.105.0 — Voice Mode and the avatar take turns; setup installs exactly where you say
+
+Talk cuts the avatar off and no other page speaks while Voice Mode is on
+(`voice_runtime.js`: `TLM_VOICE.claim()`, `release()`, the `tlm-voice` BroadcastChannel); both
+voices say every checkbox in the words of `voice_mode.js` `boxText()`, and unticking is silent.
+Setup installs to exactly the folder typed, **Abort installation** undoes everything, failures are
+explained in plain words, and `--install-dir`/`--unattended` run it from scripts. See
+[Voice Mode](../../docs/voice-mode.md), [Setup windows](../../docs/setup-wizards.md) and
+[the v1.105.0 record](../../docs/changes/2026-12-07-v1.105.0.md).
+
+## Carried from v1.103.0 — The Steer button
 
 While she works, a **Steer** button (**Guiar** in Spanish) stands beside Cancel and does what
 Enter does (`chat_steering.js`: `syncSteerButton()`, `steerFromButton()`); it is dimmed while

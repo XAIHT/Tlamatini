@@ -8,9 +8,25 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v1.103.0](../changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](../changes/2026-12-07-v1.105.0.md)**.
 
-## v1.103.0 — The Steer button: steer her from the message box
+## v1.105.0 — Voice Mode and the avatar take turns; setup installs exactly where you say
+
+Voice Mode owns the speakers from Talk until it ends: `voice_runtime.js`
+(`TLM_VOICE.claim('voice-mode')`) cuts the avatar off at once and tells her other Tlamatini
+pages on the `tlm-voice` BroadcastChannel, so none of them speaks until `release()` or the page
+closes. Every toolbar checkbox is said in the same words by both voices: `voice_mode.js`
+(`boxText()`) is the one source, Voice Mode speaks it, and with Voice Mode off `avatarSays()`
+hands it to `avatar.js` (`TlmAvatar.say()`); unticking is silent in both, and the server's
+"is ON"/"is OFF" line for Compact mode and Self-modify stays in the chat unread. The setup
+windows (`install.py`, `uninstall.py`, `setup_*.py`) install to exactly the folder typed
+(nothing appended or guessed, with a live preview), offer **Abort installation** (the recovery
+journal undoes every change), explain every failure in plain words, and take `--install-dir`
+and `--unattended` with exit codes; the uninstaller runs its copy from the user's own Temp
+folder. See [Voice Mode](../voice-mode.md), [Setup windows](../setup-wizards.md) and the
+[v1.105.0 release record](../changes/2026-12-07-v1.105.0.md).
+
+## Carried from v1.103.0 — The Steer button: steer her from the message box
 
 While a chat request runs, the message box stays open and a **Steer** button (**Guiar** in
 the Spanish edition) stands beside Cancel. It shows only while she works, is dimmed while the

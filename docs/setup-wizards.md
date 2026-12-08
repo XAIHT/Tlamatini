@@ -1,12 +1,41 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Installation and removal windows
 
-> Latest released version: **[v1.103.0](changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](changes/2026-12-07-v1.105.0.md)**.
 
 
 **Status: shipped in the published `v1.82.0` release (tag at `880a335e`, 2026-10-12).**
 The validation campaign below describes that released implementation and is dated
 2026-10-11/12. The following removal redesign is newer: it is part of v1.87.0 (it landed on `main` right after the tag, 2026-10-18).
+
+## Exact folder, Abort and scripted runs — v1.105.0
+
+- **Exact folder.** The folder typed or picked with Browse is exactly where Tlamatini installs:
+  nothing is appended and nothing is guessed (`setup_recovery.parse_folder`). A drive alone
+  (`C:`), `C:folder` and other relative paths are refused. A live preview under the box says
+  "Installs exactly in: ..." with the space needed and free, or why the folder cannot be used;
+  a tiny write test runs and removes itself.
+- **Space and long paths.** A folder whose deepest file would be too long for Windows is refused
+  unless long paths are enabled, and the copy re-checks free space as it goes, stopping cleanly
+  (and undoing) before the disk fills.
+- **Abort.** While files are copied, **Abort installation** (or Escape, the title-bar close
+  button or Cancel) asks to stop; the recovery journal then undoes every change. Once the
+  installation is being committed, stopping is no longer offered.
+- **Plain words.** Every failure is explained for people (`setup_logging.explain()`): sizes in
+  KB or MB, and the program holding a file in use is named when Windows can tell. The setup log
+  keeps the exception, the Windows code and the traceback.
+- **Scripted runs.** `Installer.exe` and `Uninstaller.exe` accept `--install-dir <folder>`
+  (`/DIR=<folder>`) and `--unattended` (`/SILENT`, `/VERYSILENT`). Unattended windows close by
+  themselves so the exit code reaches the caller. Installer: 0 installed, 1 not started (nothing
+  changed), 2 aborted (undone), 3 failed (undone), 4 needs attention. Uninstaller: 0 removed,
+  1 not started (nothing removed), 3 failed (everything put back), 4 needs attention, 5 the
+  window could not open.
+- **Uninstaller copy.** The uninstaller runs its copy from the signed-in person's own Temp
+  folder, never `C:\Windows\Temp` (where Tk cannot start), and reports when its window is on
+  screen; if the copy closes first, the installed uninstaller runs in place.
+
+Tests: `Tests/test_setup_exact_abort.py`, `Tests/test_setup_powershell.py`,
+`Tests/test_setup_release_paths.py` and `agent/test_uninstaller_lifecycle.py`.
 
 ## Removal redesign in the working tree — 2026-10-18
 

@@ -1,6 +1,6 @@
 # Voice Mode — talk with Tlamatini hands-free
 
-> Latest released version: **[v1.103.0](changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](changes/2026-12-07-v1.105.0.md)**.
 
 > **The Ear on the graphics card (2026-12-05), in v1.102.0-beta.1.** With
 > an NVIDIA card and her voice files, the Ear writes your words down on the card: 78 ms
@@ -98,6 +98,28 @@ the music in the next song"*) is an ordinary message. Both languages work in bot
   Please say yes or no."* A short *"Yes"* or *"Go ahead"* runs it; *"No"* or *"Don't"*
   refuses it, and the Proceed/Deny dialog follows your answer. If she cannot tell after two
   tries, the dialog stays on the screen for the mouse.
+
+## Voice Mode and the avatar take turns (v1.105.0)
+
+Voice Mode and the avatar share the same speakers, and Voice Mode comes first:
+
+- Click **Talk** while the avatar is speaking and the avatar stops at once, so you hear Voice
+  Mode start.
+- While Voice Mode is on, no other Tlamatini page speaks; the other pages may speak again when
+  Voice Mode ends or its page closes.
+- When you tick a toolbar checkbox, the avatar (with Voice Mode off) and Voice Mode say the
+  same words about it, each in its own voice. Unticking a box says nothing in both.
+- For **Compact mode** and **Self-modify**, the server's own "is ON" or "is OFF" line stays in
+  the chat and is not read aloud.
+
+How it works: `voice_runtime.js` gives the speakers an owner. `TLM_VOICE.claim('voice-mode')`
+stops the avatar and tells her other pages through the `tlm-voice` BroadcastChannel, renewed
+while Voice Mode runs; `release()` or closing the page frees them. `voice_mode.js` keeps one
+source for the words of every checkbox, `boxText()`: Voice Mode speaks them and, with Voice
+Mode off, `avatarSays()` hands the same words to `avatar.js` (`TlmAvatar.say()`). Compact mode
+and Self-modify speak only after the server answers (`SERVER_BOXES`). Checks:
+`agent/test_voice_mode_phase3.py` and the visible suites `voice_mode_same_words_visible.py`
+and `voice_mode_avatar_yields_visible.py`.
 
 ## Config → Voice Mode
 

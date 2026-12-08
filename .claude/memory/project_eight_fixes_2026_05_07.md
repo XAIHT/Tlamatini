@@ -12,7 +12,7 @@ originSessionId: 161aebfa-f2df-4d28-bcdf-e79b7579c58e
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v1.103.0](../../docs/changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](../../docs/changes/2026-12-07-v1.105.0.md)**.
 
 
 The 2026-05-07 desktop-UI Multi-Turn run (`open notepad, type "Hi!, I'm Tlamatini", wait 30s, close`) got force-stopped at iteration 15 before reaching Keyboarder. Root cause was a stack of bugs; all 8 are now fixed in one batch on `main`.

@@ -1,6 +1,6 @@
 # Desktop input and flow contracts
 
-> Latest released version: **[v1.103.0](changes/2026-12-06-v1.103.0.md)**.
+> Latest released version: **[v1.105.0](changes/2026-12-07-v1.105.0.md)**.
 
 
 Implementation update, 2026-09-15. GUI-Manager is still **design only**; it is not an installed agent or tool. See [its design](GUI-Manager-design.md). The [generated inventory](agent-coverage.md) lists every installed agent.
