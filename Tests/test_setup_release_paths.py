@@ -488,7 +488,9 @@ class RemovalRenameRecoveryTests(unittest.TestCase):
         original_id = self.payload.stat().st_ino
         self.run_pipeline(app)
         app._show_success.assert_not_called()
-        self.assertIn('were restored', app._show_error.call_args.args[0])
+        self.assertEqual(app._show_error.call_args.args[0],
+                         sys.modules['uninstall'].UNINSTALL_TEXT['failed_restored'].format(
+                             cause='late integration failure'))
         self.assertEqual(self.payload.stat().st_ino, original_id)
         self.assertEqual(app.deferred_in_place, [])
         self.assertEqual(app.removal_target, '')

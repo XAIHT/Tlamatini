@@ -19,6 +19,98 @@ RECOVERY_REL = "Temp/.setup-recovery"
 FILE_ACCESS_RETRY_SECONDS = 5
 JOURNAL_REPLACE_RETRY_SECONDS = 2
 
+FOLDER_TEXT = {
+    "empty": "Type the folder where {product} should go, for example {example}.",
+    "device": "“{text}” is a Windows device path. Type a normal folder path, for example {example}.",
+    "drive_only": ("“{text}” is not a complete folder path: after the drive letter comes a backslash and a "
+                   "folder. Type the full path, for example {suggestion}."),
+    "relative": ("“{text}” is not a complete folder path. Type the full path, starting with the drive, "
+                 "for example {example}."),
+    "bad_character": "A folder name cannot contain {characters}: “{part}”.",
+    "control_character": "a control character",
+    "trailing": ("A folder name cannot end with a space or a dot: “{part}”. Windows would quietly change "
+                 "the name."),
+    "reserved": "“{part}” is a name Windows reserves for devices. Choose another folder name.",
+    "root": ("“{folder}” is the root of a whole drive. {product} is never installed into, or removed from, "
+             "a drive root, because that would mix its files with everything else on the drive. Use a "
+             "folder such as {suggestion}."),
+}
+
+RECOVERY_TEXT = {
+    "space": ("Not enough free space on drive {drive}: setup needs {needed} there (the program plus a safety "
+              "copy of the files it replaces), and the drive has {free} free. Free at least {missing} or "
+              "choose another drive, then try again."),
+    "bad_parent": ("Unrecognized recovery journal (an unexpected parent folder). Keep it for inspection: "
+                   "{folder}"),
+}
+
+
+class SetupCancelled(Exception):
+    """The person running setup chose Abort. Everything already done is undone."""
+
+
+_RESERVED_NAMES = frozenset(["con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
+                             *(f"lpt{i}" for i in range(1, 10))])
+
+
+def _size(count):
+    value = float(max(count, 0))
+    for unit in ("bytes", "KB", "MB", "GB"):
+        if value < 1024 or unit == "GB":
+            return f"{int(value):,} {unit}" if unit == "bytes" else f"{value:,.1f} {unit}"
+        value /= 1024
+    return f"{value:,.1f} GB"
+
+
+def parse_folder(raw, *, product, name):
+    """Turn what a person typed into ONE exact absolute folder, or explain why not.
+
+    Nothing is guessed. "C:" alone, "C:folder" (relative to whatever folder
+    Windows last used on that drive) and other relative paths are refused
+    instead of being resolved against the current folder: that resolution once
+    sent an installation into the release folder. Returns (folder, problem).
+    """
+    text = (raw or "").strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
+        text = text[1:-1].strip()
+    system_drive = (os.environ.get("SystemDrive") or "C:").rstrip("\\/")
+    example = system_drive + "\\" + name
+    if not text:
+        return None, FOLDER_TEXT["empty"].format(product=product, example=example)
+    text = text.replace("/", "\\")
+    if text.startswith(("\\\\?\\", "\\\\.\\")):
+        return None, FOLDER_TEXT["device"].format(text=text, example=example)
+    has_drive = len(text) >= 2 and text[0].isascii() and text[0].isalpha() and text[1] == ":"
+    if has_drive and (len(text) == 2 or text[2] != "\\"):
+        return None, FOLDER_TEXT["drive_only"].format(text=text, suggestion=text[0].upper() + ":\\" + name)
+    unc = text.startswith("\\\\")
+    if not has_drive and not unc:
+        return None, FOLDER_TEXT["relative"].format(text=text, example=example)
+    parts = [part for part in (text[2:] if unc else text[3:]).split("\\") if part]
+    if unc and len(parts) < 2:
+        return None, FOLDER_TEXT["relative"].format(text=text, example=example)
+    for part in parts:
+        if part in (".", ".."):
+            continue
+        bad = []
+        for character in part:
+            if character in '<>:"|?*' or ord(character) < 32:
+                shown = FOLDER_TEXT["control_character"] if ord(character) < 32 else "“" + character + "”"
+                if shown not in bad:
+                    bad.append(shown)
+        if bad:
+            return None, FOLDER_TEXT["bad_character"].format(characters=", ".join(bad), part=part)
+        if part.rstrip(" .") != part:
+            return None, FOLDER_TEXT["trailing"].format(part=part)
+        if part.split(".")[0].rstrip(" ").casefold() in _RESERVED_NAMES:
+            return None, FOLDER_TEXT["reserved"].format(part=part)
+    folder = os.path.normpath(text)
+    drive, rest = os.path.splitdrive(folder)
+    if not rest.strip("\\"):
+        return None, FOLDER_TEXT["root"].format(folder=folder, product=product,
+                                                suggestion=os.path.join(drive + "\\", name))
+    return folder, None
+
 
 def retry_file_access(action, path, status):
     """Allow short-lived scanners/closing handles to release a file, then stop."""
@@ -50,7 +142,7 @@ def check_readable(path):
         pass
 
 
-def checked_path(root, relative):
+def checked_path(root, relative, seen=None):
     path = PurePosixPath(relative)
     if (not relative or path.is_absolute() or path.as_posix() != relative
             or any(p in (".", "..") or p.rstrip(" .") != p for p in path.parts)
@@ -58,15 +150,27 @@ def checked_path(root, relative):
             or any(ord(c) < 32 for c in relative)):
         raise ValueError(f"Unsafe recovery path: {relative}")
     result = Path(root).joinpath(*path.parts)
-    return _check_redirects(Path(root), result)
+    return _check_redirects(Path(root), result, seen)
 
 
-def _check_redirects(root, result):
+def _check_redirects(root, result, seen=None):
+    """Refuse a symlink or junction anywhere between root and result.
+
+    With `seen`, every folder proven here is remembered: a journal of tens of
+    thousands of files proves each shared folder once, not once per file.
+    """
     current = result
-    while current != Path(root).parent:
+    stop = Path(root).parent
+    proven = []
+    while current != stop:
+        if seen is not None and current in seen:
+            break  # this folder and every folder above it were already proven
         if current.is_symlink() or getattr(current, "is_junction", lambda: False)():
             raise RuntimeError(f"Redirected setup path is not supported: {current}")
+        proven.append(current)
         current = current.parent
+    if seen is not None:
+        seen.update(proven)
     return result
 
 
@@ -170,23 +274,40 @@ class Recovery:
         self.data = None
 
     @classmethod
+    def _peek(cls, target):
+        """Read only the journal's header: cheap enough for the window's own thread.
+
+        load() also proves every one of tens of thousands of paths. Running that
+        on the window's thread after an interrupted install froze the window
+        ("Not Responding") for minutes. The full proof still runs, off the window
+        thread, before anything is restored. Read fresh every time: a cache keyed
+        by time and size could miss a rewrite within the same clock tick.
+        """
+        recovery = cls(target)
+        with open(recovery.journal, encoding="utf-8") as stream:
+            data = json.load(stream)
+        header = {field: data.get(field) for field in ("schema", "target", "state", "mode", "outcome")}
+        if (header["schema"] not in (1, 2)
+                or os.path.normcase(header["target"] or "") != os.path.normcase(str(recovery.target))
+                or header["state"] not in ("preparing", "active", "restoring", "committed")):
+            raise ValueError(str(recovery.journal))
+        return header
+
+    @classmethod
     def pending(cls, target):
         try:
-            recovery = cls(target)
-            recovery.load()
-            return recovery.data["state"] in ("active", "restoring")
-        except (OSError, ValueError, KeyError, RuntimeError):
+            return cls._peek(target)["state"] in ("active", "restoring")
+        except (OSError, ValueError, KeyError, RuntimeError, TypeError, AttributeError):
             return False
 
     @classmethod
     def removal_cleanup_pending(cls, target):
         try:
-            recovery = cls(target)
-            recovery.load()
-            return (recovery.data.get("mode") == "removal"
-                    and recovery.data["state"] == "committed"
-                    and recovery.data.get("outcome") == "removed")
-        except (OSError, ValueError, KeyError, RuntimeError):
+            header = cls._peek(target)
+            return (header["mode"] == "removal"
+                    and header["state"] == "committed"
+                    and header["outcome"] == "removed")
+        except (OSError, ValueError, KeyError, RuntimeError, TypeError, AttributeError):
             return False
 
     def load(self):
@@ -196,15 +317,19 @@ class Recovery:
                 or os.path.normcase(data.get("target", "")) != os.path.normcase(str(self.target))
                 or data.get("state") not in ("preparing", "active", "restoring", "committed")):
             raise RuntimeError(f"Unrecognized recovery journal. Keep it for inspection: {self.folder}")
+        seen_target, seen_backup = set(), set()
         for name in data["files"]:
             if name.casefold().startswith(RECOVERY_REL.casefold()):
                 raise RuntimeError("Recovery journal cannot target itself")
-            checked_path(self.target, name)
-            checked_path(self.folder / "files", name)
+            checked_path(self.target, name, seen_target)
+            checked_path(self.folder / "files", name, seen_backup)
         for name in data["directories"]:
-            checked_path(self.target, name)
+            checked_path(self.target, name, seen_target)
         for name in data.get("restore_directories", []):
-            checked_path(self.target, name)
+            checked_path(self.target, name, seen_target)
+        for parent in data.get("created_parents", []):
+            if Path(parent) not in self.target.parents:
+                raise RuntimeError(RECOVERY_TEXT["bad_parent"].format(folder=self.folder))
         if data.get("schema") == 2:
             if data.get("mode") != "removal" or not isinstance(data.get("moves"), dict):
                 raise RuntimeError("Unrecognized removal recovery journal")
@@ -235,25 +360,33 @@ class Recovery:
         self.data = None
         return True
 
-    def prepare(self, names, *, required_space=0, windows=True, restore_directories=(), created_directories=()):
-        """Finish and verify ALL backup copies before allowing any mutation."""
+    def prepare(self, names, *, required_space=0, windows=True, restore_directories=(), created_directories=(),
+                cancelled=None):
+        """Finish and verify ALL backup copies before allowing any mutation.
+
+        ``cancelled`` (a callable) lets the person abort: it is checked between
+        files, and an abort leaves nothing behind (``discard`` runs).
+        """
         if self.folder.exists():
             raise RuntimeError("Recover the previous operation before starting another")
         names = sorted(set(names), key=str.casefold)
         records, directories, inspected_directories = {}, set(), set()
+        seen, seen_backup = set(), set()  # each folder is proven free of redirections once
         total = 0
         # ZIPs carry intentionally empty folders too. They have no file receipt
         # entry, but must still be removed if this installation rolls back.
         for name in created_directories:
-            path = checked_path(self.target, name)
+            path = checked_path(self.target, name, seen)
             if path.exists() and not path.is_dir():
                 raise RuntimeError(f"A directory destination is occupied by a file: {path}")
             relative = PurePosixPath(name)
             for item in (relative, *relative.parents):
-                if item.as_posix() != "." and not checked_path(self.target, item.as_posix()).exists():
+                if item.as_posix() != "." and not checked_path(self.target, item.as_posix(), seen).exists():
                     directories.add(item.as_posix())
         for index, name in enumerate(names, 1):
-            path = checked_path(self.target, name)
+            if cancelled is not None and cancelled():
+                raise SetupCancelled()
+            path = checked_path(self.target, name, seen)
             if name.casefold().startswith(RECOVERY_REL.casefold()):
                 raise RuntimeError("A package cannot overwrite setup recovery data")
             if path.is_dir():
@@ -265,11 +398,11 @@ class Recovery:
                 total += path.stat().st_size
             for parent in PurePosixPath(name).parents:
                 relative = parent.as_posix()
-                # File paths are still independently checked for redirections.
-                # Only deduplicate the unchanged parent-existence inventory.
+                # Every file path is still checked itself; each folder is proven
+                # once (seen). The parent-existence inventory is deduplicated too.
                 if relative != "." and relative not in inspected_directories:
                     inspected_directories.add(relative)
-                    if not checked_path(self.target, relative).exists():
+                    if not checked_path(self.target, relative, seen).exists():
                         directories.add(relative)
             if index == 1 or index % 250 == 0 or index == len(names):
                 self.status(f"Checking destination… {index:,} / {len(names):,} files")
@@ -277,15 +410,27 @@ class Recovery:
         anchor = self.target
         while not anchor.exists():
             anchor = anchor.parent
-        if shutil.disk_usage(anchor).free < total + required_space + 32*1024*1024:
-            raise RuntimeError("Not enough free disk space for setup and its recovery copy. Free space on the destination drive and retry.")
+        needed = total + required_space + 32*1024*1024
+        free = shutil.disk_usage(anchor).free
+        if free < needed:
+            raise RuntimeError(RECOVERY_TEXT["space"].format(
+                drive=os.path.splitdrive(str(anchor))[0] or str(anchor), needed=_size(needed),
+                free=_size(free), missing=_size(needed - free)))
         target_existed = self.target.exists()
         temp_existed = (self.target / "Temp").exists()
+        # Parent folders that setup creates for an exact path are removed again
+        # if the installation is undone (deepest first, and only when empty).
+        created_parents = []
+        parent = self.target.parent
+        while not parent.exists() and parent != parent.parent:
+            created_parents.append(str(parent))
+            parent = parent.parent
         self.folder.mkdir(parents=True)
         self.data = {"schema": 1, "target": str(self.target), "state": "preparing",
                      "files": records, "directories": sorted(directories),
                      "restore_directories": list(restore_directories),
-                     "target_existed": target_existed, "temp_existed": temp_existed}
+                     "target_existed": target_existed, "temp_existed": temp_existed,
+                     "created_parents": created_parents}
         for name in self.data["restore_directories"]:
             checked_path(self.target, name)
         atomic_json(self.journal, self.data)
@@ -293,9 +438,11 @@ class Recovery:
             copied_bytes = 0
             self.status(f"Preparing recovery copy… 0 / {total / (1024*1024):,.1f} MB")
             for i, (name, record) in enumerate(records.items(), 1):
+                if cancelled is not None and cancelled():
+                    raise SetupCancelled()
                 if record["existed"]:
-                    source = checked_path(self.target, name)
-                    backup = checked_path(self.folder / "files", name)
+                    source = checked_path(self.target, name, seen)
+                    backup = checked_path(self.folder / "files", name, seen_backup)
                     backup.parent.mkdir(parents=True, exist_ok=True)
                     retry_file_access(lambda: shutil.copy2(source, backup), source, self.status)
                     mode = backup.stat().st_mode
@@ -411,16 +558,17 @@ class Recovery:
         self.rollback_progress(0)
         self._restore_moves()
         failures = []
+        seen_target, seen_backup = set(), set()  # each folder is proven free of redirections once
         for name in self.data.get("restore_directories", []):
             try:
-                checked_path(self.target, name).mkdir(parents=True, exist_ok=True)
+                checked_path(self.target, name, seen_target).mkdir(parents=True, exist_ok=True)
             except OSError as exc:
                 failures.append(f"{name}: {exc}")
         for i, (name, record) in enumerate(self.data["files"].items(), 1):
             try:
-                path = checked_path(self.target, name)
+                path = checked_path(self.target, name, seen_target)
                 if record["existed"]:
-                    backup = checked_path(self.folder / "files", name)
+                    backup = checked_path(self.folder / "files", name, seen_backup)
                     if not backup.is_file() or digest(backup) != record["sha256"]:
                         raise RuntimeError("Recovery copy is missing or damaged")
                     if not path.is_file() or digest(path) != record["sha256"]:
@@ -449,7 +597,7 @@ class Recovery:
                 failures.append(f"Windows integration: {exc}")
         for name in sorted(self.data["directories"], key=len, reverse=True):
             try:
-                checked_path(self.target, name).rmdir()
+                checked_path(self.target, name, seen_target).rmdir()
             except OSError:
                 pass  # Never recursively erase a directory created by another actor.
         if failures:
@@ -500,6 +648,12 @@ class Recovery:
                 self.target.rmdir()
             except OSError:
                 pass
+            else:
+                for parent in self.data.get("created_parents", []):
+                    try:
+                        Path(parent).rmdir()
+                    except OSError:
+                        break  # not empty (or not ours to remove): stop here
 
 
 def remove_tree(path, status=lambda _message: None, *, deadline=None):

@@ -1,5 +1,7 @@
 # Tlamatini Author Banner — Angela López Mendoza · @angelahack1
 """Real Windows helper regressions. Run from a verified visible console."""
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -44,8 +46,12 @@ class SetupPowerShellTests(unittest.TestCase):
         self.assertFalse((self.folder / "Temp" / ".setup-helpers").exists())
 
     def test_native_failure_exit_is_not_hidden(self):
-        with self.assertRaisesRegex(RuntimeError, "exit 7"):
+        # The failure still stops setup. The window gets words; the setup log keeps the exit code.
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), self.assertRaises(RuntimeError) as raised:
             self.invoke("& cmd.exe /d /c exit 7")
+        self.assertNotIn("exit 7", str(raised.exception))
+        self.assertIn("exit code 7", printed.getvalue())
 
     def test_child_uses_owned_scratch_and_parent_environment_is_unchanged(self):
         names = ("TEMP", "TMP", "TMPDIR", "TLAMATINI_TEMP", "PSModuleAnalysisCachePath")

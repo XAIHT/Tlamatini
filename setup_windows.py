@@ -278,7 +278,8 @@ def run_powershell(script, *, env=None, timeout=120):
                 process.wait(timeout=5)
             raise RuntimeError(f"{script.name} exceeded {timeout} seconds. Its helper processes were stopped; retry after checking Windows permissions.") from exc
         if process.returncode:
-            raise RuntimeError(f"{script.name} failed (exit {process.returncode}):\n{(error.strip() or output.strip())[-4000:]}")
+            print(f"Setup helper {script.name} exit code {process.returncode}", flush=True)
+            raise RuntimeError(f"The Windows helper {script.name} could not finish:\n{(error.strip() or output.strip())[-4000:] or 'it gave no reason.'}")
         if output.strip():
             print(output.strip(), flush=True)
         return output

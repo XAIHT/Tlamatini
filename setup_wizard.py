@@ -21,6 +21,33 @@ RED = "#ff9eaa"
 GREEN = "#91e3b5"
 FONT = "Segoe UI"
 
+WIZARD_TEXT = {
+    "abort": "Abort installation",
+    "aborting_button": "Stopping…",
+    "aborting_eyebrow": "STOPPING THE INSTALLATION",
+    "aborting_hint": "Stopping safely. Setup is undoing everything it did so far; please wait.",
+    "keep_open": "Please keep this window open.",
+    "elapsed": "elapsed",
+    "still_running": "{operation} is still running.\nThis window will be ready to close when it finishes.",
+    "selected": "Selected: ",
+    "restoring_label": "Restoring installation",
+    "undoing_label": "Undoing the installation",
+    "recovery_phase": "02    Recovery",
+    "recovering_eyebrow": "RECOVERING YOUR INSTALLATION",
+    "recovering_heading": "Restoring your installation.",
+    "recovering_subtitle": "The operation could not finish. Your previous installation is being restored.",
+    "undoing_eyebrow": "UNDOING THE INSTALLATION",
+    "undoing_heading": "Undoing every change.",
+    "undoing_subtitle": "Setup is removing what it added and putting back what it changed.",
+    "reason": "Reason:\n{reason}",
+    "recovery_start": "Starting recovery…",
+    "aborted_title": "Tlamatini — Installation stopped",
+    "aborted_eyebrow": "INSTALLATION STOPPED",
+    "aborted_heading": "Installation stopped.",
+    "aborted_subtitle": "You stopped the installation. What setup did about it is described below.",
+    "aborted_footer": "You can install again, change the folder, or close this window.",
+}
+
 
 def native_frame(window):
     """Use the product icon and Windows dark title bar when available."""
@@ -129,8 +156,12 @@ class WizardView:
     """A responsive shell whose action row never competes with the checklist."""
 
     def __init__(self, root, *, removal, version, path, steps, start, browse,
-                 preserved=()):
+                 preserved=(), abort=None, describe=None):
         self.root, self.removal = root, removal
+        # abort(): stop an installation and undo it. describe(raw) -> (text, ok):
+        # the live preview of EXACTLY where the typed folder leads.
+        self.abort_command, self.describe = abort, describe
+        self._footer_hint, self._footer_color = WIZARD_TEXT["keep_open"], MUTED
         native_frame(root)
         self._base_title = root.title()
         self.path, self.steps, self.start = path, steps, start
@@ -297,6 +328,8 @@ class WizardView:
         self.cancel_btn.pack(side="left", padx=(0, 10))
         self.primary_btn = button(self.button_row, self.action, start, primary=True, danger=removal)
         self.primary_btn.pack(side="left")
+        # Shown only while an installation runs: stops it and undoes everything.
+        self.abort_btn = button(footer, WIZARD_TEXT["abort"], self._abort_clicked, danger=True)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<Escape>", lambda _e: self.close())
         root.bind("<Return>", self._enter)
@@ -311,10 +344,15 @@ class WizardView:
         return control
 
     def _path_changed(self, *_):
-        import os
         raw = self.path.get().strip()
-        target = raw if self.removal else os.path.join(raw, "Tlamatini") if raw else ""
-        self.target_label.configure(text=("Selected: " if self.removal else "Install to: ") + target if target else "A Tlamatini folder will be created inside your selected directory.")
+        if self.describe is not None:
+            try:
+                text, ok = self.describe(raw)
+            except Exception as exc:  # a preview must never break typing
+                text, ok = str(exc), False
+            self.target_label.configure(text=text, fg=self.accent if ok else AMBER)
+            return
+        self.target_label.configure(text=WIZARD_TEXT["selected"] + raw if raw else "", fg=self.accent)
 
     def _resize_content(self, event):
         self.canvas.itemconfigure(self.content_id, width=event.width)
@@ -394,6 +432,7 @@ class WizardView:
         self.primary_btn.configure(text=self.action, command=self.start, state="normal")
         self.cancel_btn.configure(text="Cancel", command=self.close)
         self.button_row.grid()
+        self.abort_btn.grid_remove()
         self.path_entry.configure(state="normal")
         self.browse_btn.configure(state="normal")
         self._page(self.setup_frame)
@@ -413,6 +452,10 @@ class WizardView:
         self.heading.configure(text="A considered departure." if self.removal else "Your workspace is taking shape.", fg=TEXT)
         self.subtitle.configure(text=target)
         self.button_row.grid_remove()
+        self._footer_hint, self._footer_color = WIZARD_TEXT["keep_open"], MUTED
+        if self.abort_command is not None:
+            self.abort_btn.configure(text=WIZARD_TEXT["abort"], state="normal")
+            self.abort_btn.grid(row=0, column=1, sticky="e")
         self.path_entry.configure(state="disabled")
         self.browse_btn.configure(state="disabled")
         for i, (desc, _) in enumerate(self.steps):
@@ -422,18 +465,19 @@ class WizardView:
         self._page(self.progress_frame)
         self._tick()
 
-    def begin_recovery(self, reason):
-        """Explain the failure immediately while measured restoration runs."""
-        self._working_label = "Restoring installation"
-        self.phases[1].configure(text="02    Recovery")
-        self.eyebrow.configure(text="RECOVERING YOUR INSTALLATION", fg=AMBER)
-        self.heading.configure(text="Restoring your installation.", fg=TEXT)
-        self.subtitle.configure(text="The operation could not finish. Your previous installation is being restored.")
+    def begin_recovery(self, reason, *, aborted=False):
+        """Explain the failure (or the Abort) at once while measured restoration runs."""
+        self._working_label = WIZARD_TEXT["undoing_label"] if aborted else WIZARD_TEXT["restoring_label"]
+        self.phases[1].configure(text=WIZARD_TEXT["recovery_phase"])
+        self.eyebrow.configure(text=WIZARD_TEXT["undoing_eyebrow" if aborted else "recovering_eyebrow"], fg=AMBER)
+        self.heading.configure(text=WIZARD_TEXT["undoing_heading" if aborted else "recovering_heading"], fg=TEXT)
+        self.subtitle.configure(text=WIZARD_TEXT["undoing_subtitle" if aborted else "recovering_subtitle"])
         for label in self.check_labels:
             label.pack_forget()
-        self.recovery_detail.configure(text="Reason:\n" + reason)
+        self.recovery_detail.configure(text=reason if aborted else WIZARD_TEXT["reason"].format(reason=reason))
         self.recovery_detail.pack(fill="x", pady=(0, 12))
-        self.update_progress(0, "Starting recovery…")
+        self.abort_btn.configure(state="disabled")
+        self.update_progress(0, WIZARD_TEXT["recovery_start"])
         self._tick()
 
     def update_progress(self, value, status=None):
@@ -470,7 +514,10 @@ class WizardView:
         self._stop_timer()
         if self.state == "working":
             seconds = int(time.monotonic()-self._started)
-            self.footer_label.configure(text=f"{self._working_label}  ·  {seconds//60:02}:{seconds%60:02} elapsed\nPlease keep this window open.", fg=MUTED)
+            self.footer_label.configure(
+                text=f"{self._working_label}  ·  {seconds//60:02}:{seconds%60:02} {WIZARD_TEXT['elapsed']}"
+                     f"\n{self._footer_hint}",
+                fg=self._footer_color)
             self._timer = self.root.after(1000, self._tick)
 
     def _stop_timer(self):
@@ -478,10 +525,11 @@ class WizardView:
             self.root.after_cancel(self._timer)
             self._timer = None
 
-    def finish(self, *, success, detail, target="", cleanup_retry=None):
+    def finish(self, *, success, detail, target="", cleanup_retry=None, aborted=False):
         from setup_logging import result_detail
         pending = success and cleanup_retry is not None
-        result = "CLEANUP INCOMPLETE" if pending else "COMPLETE" if success else "FAILED"
+        result = ("CLEANUP INCOMPLETE" if pending else "COMPLETE" if success
+                  else "ABORTED" if aborted else "FAILED")
         print(f"{result} {self.operation}: {detail}", flush=True)
         detail = result_detail(detail)
         self.state = "cleanup_pending" if pending else "complete" if success else "error"
@@ -515,14 +563,49 @@ class WizardView:
             self.cancel_btn.configure(text="Close", command=self.close)
             self.cancel_btn.pack(side="left", padx=(0, 10), before=self.primary_btn)
             self.footer_label.configure(text="Cleanup is incomplete. Remaining paths are listed above.", fg=AMBER)
+        self.abort_btn.grid_remove()
+        if aborted and not success:
+            self.root.title(WIZARD_TEXT["aborted_title"])
+            self.eyebrow.configure(text=WIZARD_TEXT["aborted_eyebrow"], fg=AMBER)
+            self.heading.configure(text=WIZARD_TEXT["aborted_heading"])
+            self.subtitle.configure(text=WIZARD_TEXT["aborted_subtitle"])
+            self.result_label.configure(fg=AMBER)
+            self.footer_label.configure(text=WIZARD_TEXT["aborted_footer"], fg=AMBER)
         self.primary_btn.focus_set()
 
     def close(self):
         if self.state == "working":
-            self.footer_label.configure(text=f"{self.operation} is still running.\nThis window will be ready to close when it finishes.", fg=self.accent)
+            if self.abort_command is not None:
+                # Escape, the title-bar X and Cancel all mean: ask to abort.
+                self.abort_command()
+                return
+            self.footer_label.configure(text=WIZARD_TEXT["still_running"].format(operation=self.operation),
+                                        fg=self.accent)
             self.root.bell()
             return
         self.root.destroy()
+
+    def _abort_clicked(self):
+        if self.state == "working" and self.abort_command is not None:
+            self.abort_command()
+
+    def aborting(self):
+        """Abort was confirmed: say so at once while the work stops and is undone."""
+        self.abort_btn.configure(text=WIZARD_TEXT["aborting_button"], state="disabled")
+        self.eyebrow.configure(text=WIZARD_TEXT["aborting_eyebrow"], fg=AMBER)
+        self.note(WIZARD_TEXT["aborting_hint"], AMBER)
+
+    def lock_abort(self):
+        """The installation is being committed; stopping is no longer offered."""
+        self.abort_btn.configure(state="disabled")
+
+    def note(self, text, color=None):
+        """A short message in the footer, kept under the running clock."""
+        self._footer_hint, self._footer_color = text, color or self.accent
+        if self.state == "working":
+            self._tick()
+        else:
+            self.footer_label.configure(text=text, fg=self._footer_color)
 
     def _destroyed(self, event):
         if event.widget == self.root:

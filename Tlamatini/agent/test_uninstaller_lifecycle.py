@@ -263,15 +263,24 @@ class UninstallerLifecycleTests(unittest.TestCase):
         stage = self.temp.parent / (self.temp.name + "-worker")
         stage.mkdir()
         self.addCleanup(shutil.rmtree, stage, True)
+
+        def launch_worker(command, cwd=None, env=None, **_ignored):
+            # The relocated copy reports that its window is on screen.
+            Path(env[uninstall.READY_ENV]).write_text("1", encoding="utf-8")
+            return Mock(poll=Mock(return_value=None))
         with patch.object(sys, "frozen", True, create=True), \
              patch.object(sys, "platform", "win32"), \
              patch.object(sys, "executable", str(exe)), \
+             patch.object(uninstall, "user_temp_directory", return_value=str(self.temp.parent)), \
              patch.object(uninstall.tempfile, "mkdtemp", return_value=str(stage)), \
-             patch.object(uninstall.subprocess, "Popen") as launch:
+             patch.object(uninstall.subprocess, "Popen", side_effect=launch_worker) as launch:
             self.assertTrue(uninstall.relocate_installed_uninstaller())
         self.assertEqual((stage / exe.name).read_bytes(), exe.read_bytes())
         self.assertEqual(launch.call_args.args[0], [str(stage / exe.name), "--install-dir", str(self.temp)])
-        self.assertEqual(launch.call_args.kwargs["env"]["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+        env = launch.call_args.kwargs["env"]
+        self.assertEqual(env["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+        # Never C:\Windows\Temp: the copy extracts into the person's own Temp folder.
+        self.assertEqual(env["TEMP"], str(self.temp.parent))
 
     @unittest.skipUnless(sys.platform == "win32", "Windows registry")
     def test_foreign_installed_apps_owner_is_not_removed(self):
