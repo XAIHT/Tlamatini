@@ -240,9 +240,9 @@ pauses. Only the preset's gate of silence ends it, and its words are written dow
 turn lasts three minutes at most (`MAX_TURN_S`); then the words so far are written down. A
 turn longer than one Whisper window (30 s) is written down with timestamps, so no word is lost
 where Whisper cuts it. Angela's 34-second request had been sent after a 0.9 s pause because
-its last words looked finished. The Ear and the page keep up to 12,000 characters of one turn
-(`MAX_TURN_TEXT`; they were cut at 4,000, and at 400 while she works); the conversation lane
-(`voice_brain.py`) still reads at most 4,000 characters of a question (`QUESTION_CHARS`).
+its last words looked finished. The Ear, the page and the conversation lane keep up to 12,000
+characters of one turn (`MAX_TURN_TEXT`, and `QUESTION_CHARS` in `voice_brain.py`); they were
+cut at 4,000, and at 400 while she works.
 
 | Preset | Words check after | Answers anyway after | A long request ends after |
 |---|---|---|---|

@@ -28,7 +28,7 @@ HISTORY_CHARS = 1500        # one earlier message, at most
 PASSAGES = 4
 PASSAGE_CHARS = 1200
 CONTEXT_CHARS = 4000
-QUESTION_CHARS = 4000
+QUESTION_CHARS = 12000      # a whole spoken turn, as voice_mode_settings.MAX_TURN_TEXT keeps it
 
 _WEEKDAYS = {
     "en": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
