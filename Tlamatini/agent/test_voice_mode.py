@@ -203,11 +203,74 @@ class EndpointerTests(unittest.TestCase):
         self.assertEqual((kind, result["text"]), ("final", "Turn on the light"))
         self.assertEqual(result["speech_seconds"], 0.8)
 
-    def test_one_minute_is_the_longest_turn(self):
+    def test_three_minutes_is_the_longest_turn(self):
+        # Angela, 2026-12-08: "maybe 3 minutes at most, but not 20-25 seconds" (it was one minute).
+        self.assertEqual(vms.MAX_TURN_S, 180.0)
+        self.assertEqual(self.ear.MAX_UTTERANCE_S, vms.MAX_TURN_S)
         ep = self.ear.Endpointer(0.3, 0.8, self.unfinished, window_s=1.0)
-        actions = [a for a in (ep.feed([1], 0.9) for _ in range(61)) if a]
-        self.assertEqual(actions[0], ("start",))
-        self.assertEqual(actions[-1][0], "decode")
+        actions = [a for a in (ep.feed([1], 0.9) for _ in range(181)) if a]
+        self.assertEqual([a[0] for a in actions], ["start", "decode"])
+        self.assertEqual(len(actions[-1][1]), 180)          # every second of it is written down
+
+    # ------------------------------------------------ the sound gate (2026-12-08)
+    def gated(self):
+        """gate 1.5 s = 15 windows; a long request after 1.0 s = 10 windows of speech."""
+        self.ep = self.ear.Endpointer(0.3, 0.8, self.unfinished, window_s=0.1, gate_s=1.5, gate_after_s=1.0)
+        return self.ep
+
+    def test_a_long_request_is_not_cut_by_a_pause_after_a_finished_sentence(self):
+        # Angela's 34-second request was sent after a 0.9 s pause because its last words
+        # ("...and a lot of that.") looked finished, and she was still talking.
+        ep = self.gated()
+        self.feed([0.9] * 12)
+        self.assertTrue(ep.gated())
+        self.assertEqual(self.feed([0.0] * (ep.gate - 1)), [])   # a pause to think: no check, no end
+        self.feed([0.9] * 3)                                      # she goes on
+        actions = self.feed([0.0] * ep.gate)                      # the gate's silence closes it
+        self.assertEqual([a[0] for a in actions], ["decode"])     # written down once, every word
+        kind, result = ep.decoded("final", None, {"text": "Check this. And a lot of that.", "language": "en"})
+        self.assertEqual((kind, result["text"]), ("final", "Check this. And a lot of that."))
+
+    def test_with_the_gate_a_short_question_still_ends_at_the_words_check(self):
+        ep = self.gated()
+        self.feed([0.9] * 6)                                      # 0.6 s: a quick question
+        self.assertFalse(ep.gated())
+        trial = self.feed([0.0] * 3)[0]
+        self.assertEqual(trial[0], "trial")
+        kind, result = ep.decoded("trial", trial[1], {"text": "What time is it?", "language": "en"})
+        self.assertEqual((kind, result["text"]), ("final", "What time is it?"))
+
+    def test_a_check_begun_before_the_request_grew_long_never_ends_it(self):
+        ep = self.gated()
+        self.feed([0.9] * 6)
+        early = self.feed([0.0] * 3)[0]                           # a words check of the first words...
+        self.feed([0.9] * 6)                                      # ...then she goes on: a long request
+        self.assertIsNone(ep.decoded("trial", early[1], {"text": "Check this.", "language": "en"}))
+        self.assertEqual(self.feed([0.0] * (ep.gate - 1)), [])
+        self.assertEqual(self.feed([0.0])[0][0], "decode")
+
+    def test_every_preset_has_a_sound_gate_longer_than_its_cap(self):
+        for name, preset in vms.PRESETS.items():
+            self.assertGreater(preset["gate"], preset["cap"], name)
+        gates = [vms.PRESETS[name]["gate"] for name in ("snappy", "balanced", "patient")]
+        self.assertEqual(gates, sorted(set(gates)))
+        self.assertEqual(vms.PRESETS[vms.DEFAULTS["preset"]]["gate"], 3.5)   # Whisperer's sound gate
+        self.assertLess(vms.GATE_AFTER_S, 10.0)                  # long after a few seconds, not tens
+
+    def test_a_turn_longer_than_one_whisper_window_is_written_down_with_timestamps(self):
+        import numpy as np
+        asked = []
+
+        class Model:
+            def transcribe(self, audio, **options):
+                asked.append(options["without_timestamps"])
+                return iter(()), SimpleNamespace(language="en")
+
+        recognizer = self.ear.Recognizer(None, {"threads": 1}, lambda code: None)
+        recognizer._load = lambda: (Model(), "base", "cpu")
+        for seconds in (10, 30, 40, 180):
+            recognizer.transcribe(np.zeros(seconds * vms.SAMPLE_RATE, dtype=np.float32), "en")
+        self.assertEqual(asked, [True, True, False, False])
 
 
 # ------------------------------------------------------------- machine profile

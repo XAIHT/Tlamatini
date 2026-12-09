@@ -282,6 +282,25 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release11050_soundgate", f"ON MAIN AFTER v{facts['version']}", "Voice Mode waits until you finish",
+                "Past 5 seconds of speech, only the sound-gate silence ends a spoken turn.",
+                body=[
+                    "A spoken turn used to end after a short pause as soon as its last words looked finished: "
+                    "a 34-second request was sent after a 0.9 s pause. Now, once you have spoken for 5 seconds, "
+                    "the turn is a long request: a pause to think, or words that sound finished, no longer end "
+                    "it; only the preset's sound-gate silence does (Quick 2.5 s, Balanced 3.5 s, Patient 5 s). "
+                    "A short question still ends as before.",
+                    "A turn may last three minutes (it was 60 s); then the words so far are written down. What "
+                    "you say while she works is kept for up to three minutes (it was 30 s) and reaches her as "
+                    "one message. The Ear and the page keep up to 12,000 characters of one turn (they were cut "
+                    "at 4,000, and at 400 while she works), and a turn longer than 30 s is transcribed with "
+                    "timestamps, so no word is lost where Whisper cuts it.",
+                ], deck_points=[
+                    ("Long turns", "Past 5 s of speech, only the gate's silence ends it."),
+                    ("Gate", "Quick 2.5 s, Balanced 3.5 s, Patient 5 s."),
+                    ("Three minutes", "A turn, and talk while she works (were 60 s and 30 s)."),
+                    ("Every word", "12,000 characters; timestamps past 30 s."),
+                ]),
         section("release11050_voiceturns", f"RELEASED · v{facts['version']}", "Voice Mode and her avatar take turns",
                 "Talk silences the avatar at once, and both voices say every checkbox in the same words.",
                 body=[

@@ -30,6 +30,12 @@
 4. She reads her answer aloud, sentence by sentence with Multi-Turn off (see below). Code and
    tables stay on the screen and are not read. Then she listens again.
 
+**Long requests (the sound gate, 2026-12-08).** Talk as long as you need, up to **three
+minutes**. A quick question still ends after a short pause. Once you have talked for about
+5 seconds, a pause to think no longer ends your turn: she waits until you have been quiet for
+**3.5 seconds** (2.5 s with Quick, 5 s with Patient), the same sound gate as Whisperer's.
+Words you say while she works are kept for up to three minutes too (they were dropped after 30 s).
+
 | Key / words | What happens |
 |---|---|
 | **Esc** | Ends Voice Mode at once |
@@ -228,11 +234,21 @@ computer that written-down version can still be in progress when the longer paus
 the Ear then waits for it instead of writing the same words down a second time (on the V1
 test machine a second decode added 3–4 s to every turn).
 
-| Preset | Words check after | Answers anyway after |
-|---|---|---|
-| snappy | 0.6 s | 1.6 s |
-| **balanced** (default) | 0.9 s | 2.6 s |
-| patient | 1.4 s | 4.0 s |
+**The sound gate (2026-12-08).** After 5 s of speech (`GATE_AFTER_S`) the turn is a long
+request: neither Smart Turn nor finished-looking words end it, and no words check runs on its
+pauses. Only the preset's gate of silence ends it, and its words are written down once. A
+turn lasts three minutes at most (`MAX_TURN_S`); then the words so far are written down. A
+turn longer than one Whisper window (30 s) is written down with timestamps, so no word is lost
+where Whisper cuts it. Angela's 34-second request had been sent after a 0.9 s pause because
+its last words looked finished. The Ear and the page keep up to 12,000 characters of one turn
+(`MAX_TURN_TEXT`; they were cut at 4,000, and at 400 while she works); the conversation lane
+(`voice_brain.py`) still reads at most 4,000 characters of a question (`QUESTION_CHARS`).
+
+| Preset | Words check after | Answers anyway after | A long request ends after |
+|---|---|---|---|
+| snappy | 0.6 s | 1.6 s | 2.5 s |
+| **balanced** (default) | 0.9 s | 2.6 s | 3.5 s |
+| patient | 1.4 s | 4.0 s | 5.0 s |
 
 **Config → Voice Mode** saves the preset, the language (`auto`, `en`, `es`) and her voice
 (`auto`, `processor`, `orpheus`, `browser`) in browser storage `tlm_voice_mode_v1`
@@ -265,6 +281,9 @@ test machine a second decode added 3–4 s to every turn).
    the web process never imports them. Their cuBLAS 12 is loaded only by the listening
    worker, by full path; a library that cannot be loaded is reported as an error, never as a
    Windows box the worker would wait on.
+9. A long request ends only on its preset's sound gate, and a turn, like talk while she works
+   (`HOLD_MAX_S`), may last `MAX_TURN_S` (three minutes). Never shorten either: a cut request
+   is sent half-said, and words dropped while she works are lost.
 
 ## Limits
 

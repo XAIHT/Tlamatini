@@ -13,7 +13,9 @@ relays into the main Tlamatini log with a ``[VoiceEar]`` prefix.
 Listening: Silero VAD (the ONNX model faster-whisper already ships), one 512-sample
 window at a time. End of turn: a pause, then the words so far are written down; if
 they end like an unfinished sentence ("and", "the", "que", "se llama"...) the Ear
-keeps listening until the preset's cap. Recognition: faster-whisper with the model
+keeps listening until the preset's cap. A long request (the sound gate, 2026-12-08):
+after GATE_AFTER_S of speech only the preset's gate of silence ends the turn, and a
+turn lasts three minutes at most. Recognition: faster-whisper with the model
 chosen in Config -> Models, on the graphics card when it works, else the processor.
 
 Phase 2: Smart Turn v3.2 hears HOW the user spoke after a short pause; when it is
@@ -46,7 +48,8 @@ START_WINDOWS = 2                 # speech starts after two windows (64 ms)
 MIN_SPEECH_S = 0.25               # shorter bursts are clicks, coughs and keys
 ANSWER_MIN_SPEECH_S = 0.12        # ...except when her question waits for a quick "sí" or "no" (Phase 3)
 PREROLL_WINDOWS = 10              # ~0.3 s kept so the first syllable is never cut
-MAX_UTTERANCE_S = 60.0            # then she takes the turn
+MAX_UTTERANCE_S = vms.MAX_TURN_S  # three minutes, then the words so far are written down
+WHISPER_WINDOW_S = 30             # Whisper hears 30 s at a time
 LEVEL_EVERY_S = 0.1               # at most ten level events a second
 QUEUE_FRAMES = 3000               # 60 s of audio waiting while a decode runs
 BARGE_END_S = 0.3                 # silence that ends a short sound made over her voice
@@ -56,9 +59,11 @@ ECHO_MARGIN_DB = 6.0              # ...and how much louder a person talking over
 BARGE_MIN_DB = -55.0              # quieter than this never interrupts her
 # Phase 3, "hold" watch: a spoken request is running and she is silent. Words are written
 # down when the user stops for HOLD_END_S (a breath inside a sentence does not split it),
-# and nothing takes the turn; longer than HOLD_MAX_S is let go.
+# or, after GATE_AFTER_S of talk, for the preset's sound gate; nothing takes the turn, and
+# longer than HOLD_MAX_S is let go. It was 30 s, and Angela's words were thrown away
+# (2026-12-08: "30s of talk while she works; let go").
 HOLD_END_S = 0.8
-HOLD_MAX_S = 30.0
+HOLD_MAX_S = vms.MAX_TURN_S
 SMART_TURN_SECONDS = 8            # Smart Turn listens to the last 8 s of the turn
 SMART_TURN_WINDOWS = math.ceil(SMART_TURN_SECONDS / WINDOW_S)
 # Whisper writes down NOTHING for a lone short word heard near the start of the audio: a
@@ -135,15 +140,21 @@ class Endpointer:
     result comes back through ``decoded``. The token is the number of speech
     windows when the words check started: new speech makes an old check stale.
     At the limit the words check of the same words is the final; one still being
-    decoded is waited for, never decoded again ("decode" is the one-minute limit).
+    decoded is waited for, never decoded again ("decode": the three-minute limit, or
+    the sound gate of a long request).
 
     Smart Turn (Phase 2): after ``turn_s`` of silence ``sure(windows)`` says whether
     the user has finished. When it is sure, the words check runs at once and a
     finished sentence ends the turn without waiting for ``check``.
+
+    The sound gate (Angela, 2026-12-08): after ``gate_after_s`` of speech the turn is a
+    long request. Neither Smart Turn nor finished-looking words end it and no words check
+    runs on its pauses: only ``gate_s`` of silence closes it, and it is written down once.
+    Without ``gate_s`` every turn ends as above.
     """
 
     def __init__(self, check_s, cap_s, unfinished, window_s=WINDOW_S, turn_s=None, sure=None,
-                 min_speech_s=MIN_SPEECH_S):
+                 min_speech_s=MIN_SPEECH_S, gate_s=None, gate_after_s=vms.GATE_AFTER_S):
         self.window_s = window_s
         self.check = max(1, math.ceil(check_s / window_s))
         self.cap = max(self.check + 1, math.ceil(cap_s / window_s))
@@ -152,6 +163,8 @@ class Endpointer:
         self.unfinished = unfinished
         self.turn = max(1, math.ceil(turn_s / window_s)) if (turn_s and sure) else None
         self.sure_check = sure
+        self.gate = max(self.check + 1, math.ceil(gate_s / window_s)) if gate_s else None
+        self.gate_after = max(1, math.ceil(gate_after_s / window_s))
         self.reset()
 
     def reset(self):
@@ -212,6 +225,11 @@ class Endpointer:
                 self.reset()
                 return ("dropped", "too_short")
             return None
+        if self.gated():
+            # A long request: a pause to think is not its end. No words check on its pauses
+            # either: on a computer without a graphics card each one would decode the whole
+            # growing turn again. It is written down once, when the gate closes.
+            return self._end() if self.silence >= self.gate else None
         if (self.turn and self.silence == self.turn and self.turn < self.check
                 and self.pending != self.speech):
             if self.sure_check(self.windows):
@@ -224,16 +242,24 @@ class Endpointer:
                 self.pending = self.speech
                 return ("trial", self.speech, list(self.windows))
         if self.silence >= self.cap:
-            if self.trial and self.trial[0] == self.speech:
-                return self._finish(self.trial[1])
-            if self.pending == self.speech:
-                # A slow computer: the words check of exactly these words is still being
-                # decoded. Wait for it - decoding the same words again only adds a decode.
-                self.closing = True
-                self.awaiting = self.speech
-                return None
-            return self._close()
+            return self._end()
         return None
+
+    def gated(self):
+        """A long request (the sound gate): only the gate's silence ends it."""
+        return self.gate is not None and self.speech >= self.gate_after
+
+    def _end(self):
+        """The longest pause has come: the cap, or the sound gate of a long request."""
+        if self.trial and self.trial[0] == self.speech:
+            return self._finish(self.trial[1])
+        if self.pending == self.speech:
+            # A slow computer: the words check of exactly these words is still being
+            # decoded. Wait for it - decoding the same words again only adds a decode.
+            self.closing = True
+            self.awaiting = self.speech
+            return None
+        return self._close()
 
     def _close(self):
         self.closing = True
@@ -247,7 +273,8 @@ class Endpointer:
         if not self.active or self.closing or token != self.speech:
             return None   # the user spoke again: this words check is stale
         self.trial = (token, result)
-        if (self.silence >= self.check or self.sure == token) and self._finished(result):
+        if (not self.gated() and (self.silence >= self.check or self.sure == token)
+                and self._finished(result)):
             return self._finish(result)
         return None
 
@@ -269,15 +296,19 @@ class BargeWatch:
     BACKCHANNEL_MAX_S (a real interruption), or ("short", windows, speech, silence)
     when it stops before that (maybe only "mm-hm": the Ear writes it down and the
     session decides). After "short" the audio is still kept, in case the user goes on.
+    With ``gate_s`` (while she works), talk longer than ``gate_after_s`` is "short" only
+    after the sound gate's silence: one long message to steer her, not its pieces.
     """
 
     def __init__(self, barge_s, window_s=WINDOW_S, backchannel_s=vms.BACKCHANNEL_MAX_S, end_s=BARGE_END_S,
-                 gap_s=BARGE_GAP_S):
+                 gap_s=BARGE_GAP_S, gate_s=None, gate_after_s=vms.GATE_AFTER_S):
         self.window_s = window_s
         self.confirm = max(1, math.ceil(barge_s / window_s))
         self.long = max(self.confirm + 1, math.ceil(backchannel_s / window_s))
         self.end = max(1, math.ceil(end_s / window_s))
         self.gap = max(0, round(gap_s / window_s))
+        self.gate = max(self.end, math.ceil(gate_s / window_s)) if gate_s else None
+        self.gate_after = max(1, math.ceil(gate_after_s / window_s))
         self.reset()
 
     def reset(self):
@@ -320,7 +351,8 @@ class BargeWatch:
         if self.speech >= self.long:
             self.state = "long"
             return ("long", list(self.windows), self.speech, self.silence)
-        if self.state == "talking" and self.silence >= self.end:
+        end = self.gate if (self.gate is not None and self.speech >= self.gate_after) else self.end
+        if self.state == "talking" and self.silence >= end:
             self.state = "short"
             self.short_speech = self.speech
             return ("short", list(self.windows), self.speech, self.silence)
@@ -551,11 +583,14 @@ class Recognizer:
         while True:
             model, name, device = self._load()
             try:
+                # One Whisper window (30 s) is written down without timestamps, as before. A
+                # longer turn needs them: without, faster-whisper cuts it blindly every 30 s
+                # and a word on the cut can be lost (a long request may last three minutes).
                 segments, info = model.transcribe(
                     audio, language=language or None, task="transcribe",
                     beam_size=2 if device == "cuda" else 1, vad_filter=False,
                     condition_on_previous_text=False, initial_prompt=hint or None,
-                    without_timestamps=True)
+                    without_timestamps=len(audio) <= WHISPER_WINDOW_S * vms.SAMPLE_RATE)
                 pieces = list(segments)
             except Exception as exc:
                 if device == "cuda" and not self.cuda_failed:
@@ -627,13 +662,15 @@ class Ear:
         return Endpointer(preset["check"], preset["cap"], vms.looks_unfinished,
                           turn_s=preset["turn"] if self.smart else None,
                           sure=self._smart_sure if self.smart else None,
-                          min_speech_s=ANSWER_MIN_SPEECH_S if answer else MIN_SPEECH_S)
+                          min_speech_s=ANSWER_MIN_SPEECH_S if answer else MIN_SPEECH_S,
+                          gate_s=preset["gate"])
 
     def _barge(self):
-        barge_s = vms.PRESETS[self.settings["preset"]]["barge"]
+        preset = vms.PRESETS[self.settings["preset"]]
         if self.hold:
-            return BargeWatch(barge_s, backchannel_s=HOLD_MAX_S, end_s=HOLD_END_S)
-        return BargeWatch(barge_s)
+            return BargeWatch(preset["barge"], backchannel_s=HOLD_MAX_S, end_s=HOLD_END_S,
+                              gate_s=preset["gate"])
+        return BargeWatch(preset["barge"])
 
     def describe(self):
         name, device, compute = self.recognizer.describe()
@@ -799,6 +836,13 @@ class Ear:
         elif kind == "trial":
             self.decodes.put(("trial", self.turn_seq, action[1], action[2]))
         elif kind == "decode":
+            ep = self.endpointer
+            if len(ep.windows) >= ep.limit:
+                print(f"VOICE-EAR turn {self.turn_id}: {MAX_UTTERANCE_S:.0f}s reached; "
+                      "writing down what was said", flush=True)
+            elif ep.gated():
+                print(f"VOICE-EAR turn {self.turn_id}: a long request ({ep.speech * WINDOW_S:.1f}s of speech) "
+                      f"ended after {ep.silence * WINDOW_S:.1f}s of silence (the sound gate)", flush=True)
             self.decodes.put(("final", self.turn_seq, None, action[1]))
         elif kind == "final":
             self._final(action[1])
@@ -854,7 +898,8 @@ class Ear:
             result = {"text": "", "stats": [], "language": ""}
         self.barge_result = result
         self.send({"event": "barge_short", "session_id": self.session, "turn_id": self.watch_turn,
-                   "token": token, "text": result.get("text", "")[:400], "language": result.get("language") or "",
+                   "token": token, "text": result.get("text", "")[:vms.MAX_TURN_TEXT],
+                   "language": result.get("language") or "",
                    "stats": result.get("stats") or [], "decode_ms": result.get("decode_ms")})
 
     def _decoded(self, kind, seq, token, result):
@@ -885,7 +930,7 @@ class Ear:
               f"speech={result.get('speech_seconds')}s, decode={result.get('decode_ms')}ms "
               f"on {result.get('device')}", flush=True)
         self.send({"event": "final", "session_id": self.session, "turn_id": self.turn_id,
-                   "text": result["text"][:4000], "language": result.get("language") or "",
+                   "text": result["text"][:vms.MAX_TURN_TEXT], "language": result.get("language") or "",
                    "speech_seconds": result.get("speech_seconds"), "decode_ms": result.get("decode_ms")})
 
     # ---------------------------------------------------------- recognition

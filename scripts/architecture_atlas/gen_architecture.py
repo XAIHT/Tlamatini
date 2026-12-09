@@ -2298,6 +2298,33 @@ def sheet_current_release():
     return sh
 
 
+def sheet_sound_gate():
+    sh = new_sheet('Voice Mode waits until you finish',
+                   f"On main after {TAG}", "presentation")
+    cards = [
+        ['Long requests', 'Lpresentation', [
+            'After 5 s of speech the turn is a long request: a pause to think no longer ends it.',
+            'A short question still ends after a short pause, as before.',
+        ]],
+        ['The sound gate', 'Lintelligence', [
+            "Only the preset's silence ends a long request: Quick 2.5 s, Balanced 3.5 s, Patient 5 s.",
+            'Smart Turn and finished-looking words wait; the words are written down once, at the gate.',
+        ]],
+        ['Three minutes', 'Ltransport', [
+            'A turn may last three minutes (it was 60 s); then the words so far are written down.',
+            'Talk while she works is kept for three minutes (it was 30 s) and arrives as one message.',
+        ]],
+        ['Every word kept', 'Lplatform', [
+            'The Ear and the page keep up to 12,000 characters of one turn (they were cut at 4,000).',
+            'A turn longer than 30 s is transcribed with timestamps, so no word is lost at a cut.',
+        ]],
+    ]
+    for i, (title, color, lines) in enumerate(cards):
+        box(sh.body, 12 if i % 2 == 0 else 215, TOP - 82 * (i // 2),
+            193, color, title, lines, h=72, size=14, tsize=14)
+    return sh
+
+
 def sheet_release_builds():
     sh = new_sheet("Matching releases and isolated builds",
                    f"Latest released version {TAG} — English and Spanish", "build")
@@ -2588,6 +2615,7 @@ sheet_canvas_documents()
 sheet_interaction_settings()
 sheet_torrenter()
 sheet_current_release()
+sheet_sound_gate()
 sheet_release_builds()
 autofit(sheet_intelligence, BOTTOM + 1.5)
 sheet_agents()

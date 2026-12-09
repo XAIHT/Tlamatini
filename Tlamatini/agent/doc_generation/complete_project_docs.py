@@ -443,7 +443,8 @@ def release_statements(rel: dict, version: str) -> tuple[list[str], list[list[st
         f"**The latest released version is {version}.** The application, user guides, "
         "PDF dossier and PowerPoint deck all use this one release version.",
         f"This guide covers the reviewed working tree based on commit `{rel['head_short']}`, "
-        "including Voice Mode and the avatar taking turns, setup windows that install exactly where you say, "
+        "including Voice Mode waiting until you finish a long request, "
+        "Voice Mode and the avatar taking turns, setup windows that install exactly where you say, "
         "the Steer button beside Cancel, spoken commands, Multi-Turn and Ask Execs by voice, "
         "her voice files and listening on "
         "the graphics card, talking over her in Voice Mode, the speech model loaded from disk, "

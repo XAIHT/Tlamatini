@@ -22,6 +22,15 @@ runs setup from a script. See [Voice Mode](docs/voice-mode.md),
 [Setup windows](docs/setup-wizards.md) and the
 [v1.105.0 release record](docs/changes/2026-12-07-v1.105.0.md).
 
+## On main after v1.105.0 — Voice Mode waits until you finish a long request
+
+In Voice Mode you can now talk for as long as you need, up to three minutes. A quick question
+still gets a quick answer, but once you have talked for about 5 seconds, a pause to think no
+longer ends your turn: she waits until you have been quiet for 3.5 seconds (2.5 s with Quick,
+5 s with Patient in **Config → Voice Mode**). Long requests are written down whole, and what you
+say while she works is kept for up to three minutes and reaches her as one message. See
+[Voice Mode](docs/voice-mode.md).
+
 ## Carried from v1.103.0 — A Steer button: guide her while she works
 
 While she works on your request, the message box stays open and a **Steer** button sits

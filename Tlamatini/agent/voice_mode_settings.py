@@ -126,11 +126,22 @@ def read_wire(stream):
 # "barge" (Phase 2): how long the user must talk over her before her voice pauses.
 # Measured 2026-12-02 on the visible test's recordings: "balanced" pauses her about
 # 230 ms after the first word in English and in Spanish (0.24 s took 330-500 ms).
+# "gate" (the sound gate, Angela 2026-12-08): once the user has talked for GATE_AFTER_S,
+# the turn is a long request being dictated, and a pause to think is normal there.
+# Smart Turn and finished-looking words no longer end it: only this much silence does,
+# as in Whisperer's sound gate (3.5 s). Her own 34-second request was cut after a 0.9 s
+# pause, because its last words ("...and a lot of that.") looked finished.
 PRESETS = {
-    "snappy": {"check": 0.6, "cap": 1.6, "turn": 0.20, "barge": 0.12},
-    "balanced": {"check": 0.9, "cap": 2.6, "turn": 0.25, "barge": 0.16},
-    "patient": {"check": 1.4, "cap": 4.0, "turn": 0.30, "barge": 0.32},
+    "snappy": {"check": 0.6, "cap": 1.6, "turn": 0.20, "barge": 0.12, "gate": 2.5},
+    "balanced": {"check": 0.9, "cap": 2.6, "turn": 0.25, "barge": 0.16, "gate": 3.5},
+    "patient": {"check": 1.4, "cap": 4.0, "turn": 0.30, "barge": 0.32, "gate": 5.0},
 }
+GATE_AFTER_S = 5.0
+# The longest turn, and the longest talk while she works that is still kept as words to
+# steer her: three minutes (Angela, 2026-12-08; they were 60 s and 30 s). At the limit the
+# words so far are written down. MAX_TURN_TEXT bounds the characters of one turn on every hop.
+MAX_TURN_S = 180.0
+MAX_TURN_TEXT = 12000
 # Smart Turn v3.2 (Phase 0, RESULTS.md section 9): the best rule measured answers at
 # once only when it is at least this sure; asking it again later only made it worse.
 SMART_TURN_SURE = 0.93

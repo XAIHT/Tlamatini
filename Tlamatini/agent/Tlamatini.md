@@ -21,6 +21,16 @@ types, **Abort installation** undoes everything, every problem is explained in p
 [Voice Mode](../../docs/voice-mode.md), [Setup windows](../../docs/setup-wizards.md) and the
 [v1.105.0 release record](../../docs/changes/2026-12-07-v1.105.0.md).
 
+### On main after v1.105.0 — In Voice Mode you wait for the user to finish a long request
+
+A spoken turn may now last three minutes. A short question still ends after a short pause,
+but once the user has spoken for 5 seconds the turn is a long request: a pause to think, or
+words that sound finished, no longer end it; only the preset's sound-gate silence does (3.5 s
+with Balanced, 2.5 s with Quick, 5 s with Patient). Long turns reach you whole, and what the
+user says while you work is kept for up to three minutes and reaches you as one message. If a
+user says you cut them off, tell them about this and about the Patient preset in Config →
+Voice Mode. See [Voice Mode](../../docs/voice-mode.md).
+
 ### Carried from v1.103.0 — A Steer button: the user steers you from the message box
 
 While you work on a chat request, the message box stays open and a **Steer** button

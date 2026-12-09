@@ -10,6 +10,18 @@
 
 > Latest released version: **[v1.105.0](../changes/2026-12-07-v1.105.0.md)**.
 
+## Voice Mode: failures to avoid (the sound gate, on main after v1.105.0)
+
+- Smart Turn and finished-looking words cut a 34-second request after a 0.9 s pause. Past
+  `GATE_AFTER_S` (5 s of speech) only the preset's `gate` silence may end a turn; keep both
+  out of a gated turn.
+- Do not run a words check on the pauses of a long request: on a computer without a graphics
+  card each check decodes the whole growing turn again. It is written down once, at the gate.
+- Whisper hears 30 s at a time: without timestamps faster-whisper cuts a longer turn blindly
+  and can lose the word on the cut. Keep `without_timestamps` only for audio of 30 s or less.
+- `HOLD_MAX_S` was 30 s and talk while she works was thrown away. Never shorten `MAX_TURN_S`,
+  `HOLD_MAX_S` or `MAX_TURN_TEXT` again.
+
 ## Voice Mode: failures to avoid (v1.101.0)
 
 - faster-whisper's `WhisperModel(name)` asks Hugging Face over the network on every load;

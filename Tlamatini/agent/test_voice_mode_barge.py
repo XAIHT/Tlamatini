@@ -146,6 +146,33 @@ class BargeWatchTests(unittest.TestCase):
         self.assertEqual(self.feed([0.9, 0.0, 0.0, 0.0])[0][0], "short")
         self.assertEqual(self.bw.short_speech, 3)
 
+    # ---------------------------------------- while she works: the sound gate (2026-12-08)
+    def working(self):
+        """The watch while she works: gate 1.5 s = 15 windows, a long message after 1.0 s."""
+        self.bw = self.ear.BargeWatch(0.2, window_s=0.1, backchannel_s=180.0, end_s=0.3,
+                                      gate_s=1.5, gate_after_s=1.0)
+        return self.bw
+
+    def test_while_she_works_long_talk_is_one_message_after_the_sound_gate(self):
+        # Angela, 2026-12-08: her words while she worked were thrown away after 30 s, and
+        # what was kept came in pieces. Now they are kept up to three minutes, in one piece.
+        bw = self.working()
+        self.assertEqual(self.feed([0.9, 0.9]), [("pause",)])
+        self.feed([0.9] * 10)                                      # past 1.0 s: a long message
+        self.assertEqual(self.feed([0.0] * (bw.gate - 1)), [])    # a pause to think: not the end
+        self.feed([0.9] * 3)
+        actions = self.feed([0.0] * bw.gate)
+        self.assertEqual([(a[0], a[2]) for a in actions], [("short", 15)])
+
+    def test_while_she_works_a_quick_stop_is_still_heard_at_once(self):
+        bw = self.working()
+        self.assertEqual([a[0] for a in self.feed([0.9] * 4 + [0.0] * 3)], ["pause", "short"])
+        self.assertEqual(bw.short_speech, 4)
+
+    def test_while_she_works_three_minutes_of_talk_is_kept(self):
+        self.assertEqual(self.ear.HOLD_MAX_S, vms.MAX_TURN_S)
+        self.assertEqual(vms.MAX_TURN_S, 180.0)
+
 
 # -------------------------------------------------------- the Ear: Smart Turn
 class SmartTurnEndpointerTests(unittest.TestCase):
@@ -198,6 +225,15 @@ class SmartTurnEndpointerTests(unittest.TestCase):
         self.feed(ep, [0.9] * 6)
         self.assertEqual(self.feed(ep, [0.0] * 4), [])
         self.assertEqual(self.feed(ep, [0.0])[0][0], "trial")
+
+    def test_a_long_request_does_not_ask_smart_turn(self):
+        # The sound gate (2026-12-08): only its silence ends a long request.
+        ep = self.ear.Endpointer(0.5, 1.0, vms.looks_unfinished, window_s=0.1, turn_s=0.2, sure=self.judge,
+                                 gate_s=2.0, gate_after_s=1.0)
+        self.feed(ep, [0.9] * 12)
+        self.assertEqual(self.feed(ep, [0.0] * (ep.gate - 1)), [])
+        self.assertEqual(self.asked, 0)
+        self.assertEqual(self.feed(ep, [0.0])[0][0], "decode")
 
     def test_a_turn_begun_over_her_answer_goes_on_from_its_first_words(self):
         ep = self.endpointer()

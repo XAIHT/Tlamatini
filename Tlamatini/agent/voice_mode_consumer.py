@@ -598,7 +598,8 @@ class VoiceModeConsumer(AsyncWebsocketConsumer):
         # Lengths only: the words are the user's, and the chat saves them if they are sent.
         log.info("[VOICE-MODE] Turn %s: heard while she works (%s, %s characters).", turn,
                  command or "words to steer her", len(text))
-        await self.emit({"event": "thinking_heard", "turn_id": turn, "text": text[:400], "command": command})
+        await self.emit({"event": "thinking_heard", "turn_id": turn, "text": text[:vms.MAX_TURN_TEXT],
+                         "command": command})
 
     # ------------------------------------------------------ talking over her
     async def _interrupt(self, turn, reason):

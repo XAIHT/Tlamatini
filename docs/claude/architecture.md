@@ -10,6 +10,21 @@
 
 > Latest released version: **[v1.105.0](../changes/2026-12-07-v1.105.0.md)**.
 
+## Voice Mode — the sound gate for long requests (on main after v1.105.0)
+
+| Piece | Where | Role |
+|---|---|---|
+| Sound gate | `voice_mode_settings.PRESETS`, `GATE_AFTER_S` | After 5 s of speech a turn is a long request; only the preset's `gate` silence ends it (snappy 2.5 s, balanced 3.5 s, patient 5.0 s) |
+| End of a long request | `voice_ear_worker.Endpointer.gated()`, `_end()` | While gated, Smart Turn and finished-looking words do not end the turn and no words check runs on its pauses; the words are written down once, when the gate closes |
+| Longest turn | `MAX_TURN_S` (180 s) = `MAX_UTTERANCE_S` | At three minutes the words so far are written down (it was 60 s) |
+| Talk while she works | `HOLD_MAX_S` (180 s), `BargeWatch(gate_s=...)` | Kept as words to steer her for up to three minutes (it was 30 s), as one message after the gate's silence; longer talk is let go |
+| Text limit | `MAX_TURN_TEXT` (12,000) | The Ear's `final` and `barge_short` events and the consumer's `thinking_heard` carry up to 12,000 characters (they were 4,000 and 400); `voice_brain.QUESTION_CHARS` still cuts a question to 4,000 |
+| Long transcripts | `Recognizer` | Audio longer than one Whisper window (`WHISPER_WINDOW_S`, 30 s) is transcribed with timestamps, so faster-whisper does not cut it blindly |
+
+The Ear logs `VOICE-EAR turn N: a long request (… of speech) ended after … of silence (the
+sound gate)` and `VOICE-EAR turn N: 180s reached; writing down what was said`. See
+[Voice Mode](../voice-mode.md).
+
 ## Voice Mode — talking over her and the speech model from disk (v1.101.0)
 
 | Piece | Where | Role |
