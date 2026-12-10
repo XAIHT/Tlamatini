@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Create an administrative Tlamatini account
 
-> Latest released version: **[v1.105.0](changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](changes/2026-12-09-v1.105.1.md)**.
 
 The integrated account wizard opens this instance's real Django account console.
 It returns control to the chat while you enter the account details. Passwords

@@ -12,9 +12,26 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v1.105.0](docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](docs/changes/2026-12-09-v1.105.1.md)**.
 
-## v1.105.0 — Voice Mode and the avatar take turns; setup installs exactly where you say
+## v1.105.1 — Voice Mode waits for long requests (the sound gate)
+
+A spoken turn used to end after a short pause as soon as its last words looked finished:
+Angela's 34-second request was sent after a 0.9 s pause. Now, once the user has spoken for
+5 s (`GATE_AFTER_S` in `agent/voice_mode_settings.py`), the turn is a long request: neither
+Smart Turn nor finished-looking words end it; only the preset's sound-gate silence does (the
+`gate` value in `PRESETS`: Quick 2.5 s, Balanced 3.5 s, Patient 5 s). A short question still
+ends as before. A turn may last three minutes (`MAX_TURN_S`; it was 60 s), then the words so
+far are written down; talk while she works is kept as words to steer her for up to three
+minutes (`HOLD_MAX_S`; it was 30 s) and arrives as one message. The Ear and the page keep up
+to 12,000 characters of one turn (`MAX_TURN_TEXT`; they were cut at 4,000, and at 400 while
+she works), and a turn longer than 30 s is transcribed with timestamps, so no word is lost
+where Whisper cuts it. Code: `Endpointer.gated()` / `_end()` and `BargeWatch` in
+`agents/whisperer/voice_ear_worker.py`. Never shorten these limits: a cut request is sent
+half-said. See [Voice Mode](docs/voice-mode.md) and the
+[v1.105.1 release record](docs/changes/2026-12-09-v1.105.1.md).
+
+## Carried from v1.105.0 — Voice Mode and the avatar take turns; setup installs exactly where you say
 
 Voice Mode owns the speakers from Talk until it ends: `voice_runtime.js`
 (`TLM_VOICE.claim('voice-mode')`) cuts the avatar off at once and tells her other Tlamatini
@@ -29,22 +46,6 @@ journal undoes every change), explain every failure in plain words, and take `--
 and `--unattended` with exit codes; the uninstaller runs its copy from the user's own Temp
 folder. See [Voice Mode](docs/voice-mode.md), [Setup windows](docs/setup-wizards.md) and the
 [v1.105.0 release record](docs/changes/2026-12-07-v1.105.0.md).
-
-## On main after v1.105.0 — Voice Mode waits for long requests (the sound gate)
-
-A spoken turn used to end after a short pause as soon as its last words looked finished:
-Angela's 34-second request was sent after a 0.9 s pause. Now, once the user has spoken for
-5 s (`GATE_AFTER_S` in `agent/voice_mode_settings.py`), the turn is a long request: neither
-Smart Turn nor finished-looking words end it; only the preset's sound-gate silence does (the
-`gate` value in `PRESETS`: Quick 2.5 s, Balanced 3.5 s, Patient 5 s). A short question still
-ends as before. A turn may last three minutes (`MAX_TURN_S`; it was 60 s), then the words so
-far are written down; talk while she works is kept as words to steer her for up to three
-minutes (`HOLD_MAX_S`; it was 30 s) and arrives as one message. The Ear and the page keep up
-to 12,000 characters of one turn (`MAX_TURN_TEXT`; they were cut at 4,000, and at 400 while
-she works), and a turn longer than 30 s is transcribed with timestamps, so no word is lost
-where Whisper cuts it. Code: `Endpointer.gated()` / `_end()` and `BargeWatch` in
-`agents/whisperer/voice_ear_worker.py`. Never shorten these limits: a cut request is sent
-half-said. See [Voice Mode](docs/voice-mode.md).
 
 ## Carried from v1.103.0 — The Steer button: steer her from the message box
 

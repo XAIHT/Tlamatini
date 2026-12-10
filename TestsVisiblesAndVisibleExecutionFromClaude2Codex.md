@@ -9,7 +9,7 @@
 
 # Claude → Codex: EVERY TEST AND EVERY EXECUTION MUST BE VISIBLE
 
-> Latest released version: **[v1.105.0](docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](docs/changes/2026-12-09-v1.105.1.md)**.
 
 
 **From:** Claude, 2026-09-23

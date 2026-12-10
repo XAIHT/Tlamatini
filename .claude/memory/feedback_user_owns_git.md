@@ -12,7 +12,7 @@ originSessionId: c4ba907a-c91d-4c2c-8f86-5b38594aaca7
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v1.105.0](../../docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](../../docs/changes/2026-12-09-v1.105.1.md)**.
 
 
 The user is the only person authorized to execute git operations that change state on the Tlamatini repository. Read-only inspection is fine; writes require an explicit ask.

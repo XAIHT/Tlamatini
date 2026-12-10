@@ -1,6 +1,6 @@
 # PDFer: the signature collection
 
-> Latest released version: **[v1.105.0](../../../../docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](../../../../docs/changes/2026-12-09-v1.105.1.md)**.
 
 
 PDFer now offers **24 selectable visual identities alongside its 20 existing

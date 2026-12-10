@@ -1,6 +1,6 @@
 # Voice Mode — talk with Tlamatini hands-free
 
-> Latest released version: **[v1.105.0](changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](changes/2026-12-09-v1.105.1.md)**.
 
 > **The Ear on the graphics card (2026-12-05), in v1.102.0-beta.1.** With
 > an NVIDIA card and her voice files, the Ear writes your words down on the card: 78 ms

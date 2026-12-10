@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Versioning
 
-> Latest released version: **[v1.105.0](docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](docs/changes/2026-12-09-v1.105.1.md)**.
 
 ## Mandatory release-version rule — every project and session, 2026-11-04
 
@@ -34,12 +34,12 @@ and the flow-knowledge regression suite before building. Regenerate the shipped 
 [the implementation guide](docs/desktop-input-and-flow-contracts.md) does not itself assign a version tag.
 
 1. **Standard**: [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH[-prerelease][+build]`.
-2. **One release version**: **1.105.0**, as requested by Angela. Git tags and explicit build overrides carry that same number into the package.
+2. **One release version**: **1.105.1**, as requested by Angela. Git tags and explicit build overrides carry that same number into the package.
 3. **Runtime/build versions are derived**: pass the release number explicitly or derive it from its tag; never hand-edit generated version files. The tracked `package.json` version mirrors the release as a manifest convention and does not control the runtime resolver.
 4. **Three injection points**, all computed automatically at build time:
    - `Tlamatini/agent/_version.py` (read at runtime by the About dialog, the startup banner, and `/agent/version/`)
    - PyInstaller `--version-file=…` → embedded into the Win32 `VERSIONINFO` resource of `Tlamatini.exe`, `Installer.exe`, and `Uninstaller.exe` (visible in Explorer → Properties → Details)
-   - The release folder name (`dist/Tlamatini_Release_v1.105.0/`)
+   - The release folder name (`dist/Tlamatini_Release_v1.105.1/`)
 5. **Fallback**: if you don't tag at HEAD, the version is the **bare base tag** that's reachable from HEAD (e.g. `1.1.1`). No `.devN`, no `+gSHA`, no `.dirty` suffix is ever emitted — the displayed version is always a clean SemVer. If no `v*` tag exists at all, the fallback is `0.0.0`.
 
 ---
@@ -53,9 +53,9 @@ MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]
 
 Examples:
   1.0.0
-  1.105.0
+  1.105.1
   2.0.0-rc.1
-  1.105.0+build.491
+  1.105.1+build.491
 ```
 
 **Bump rules** (when do you increment what?):
@@ -92,10 +92,10 @@ build.py / build_installer.py / build_uninstaller.py
    ▼  the build outputs ship with the version baked in
    ├─►  Tlamatini.exe / Installer.exe / Uninstaller.exe
    │       └── right-click → Properties → Details → ProductVersion
-   ├─►  dist/Tlamatini_Release_v1.105.0/             (release folder name)
+   ├─►  dist/Tlamatini_Release_v1.105.1/             (release folder name)
    └─►  Runtime surfaces:
-            ├── About dialog:   "Tlamatini v1.105.0"
-            ├── Console banner: "--- [VERSION] Tlamatini 1.105.0"
+            ├── About dialog:   "Tlamatini v1.105.1"
+            ├── Console banner: "--- [VERSION] Tlamatini 1.105.1"
             ├── tlamatini.log:  (same banner — tee'd)
             └── GET /agent/version/  →  { version, build, commit, date, source }
 ```
@@ -117,9 +117,9 @@ When you run `python build.py`, `build_installer.py`, or `build_uninstaller.py`,
 
 | # | Source | How to use it | Example value |
 |---|---|---|---|
-| 1 | **`--version X.Y.Z` CLI flag** | `python build.py --version 1.105.0` | `1.105.0` |
-| 2 | **`$env:TLAMATINI_VERSION`** | `$env:TLAMATINI_VERSION = "1.105.0"; python build.py` | `1.105.0` |
-| 3 | **`git describe --tags --abbrev=0 --match 'v[0-9]*'`** | `git tag -a vMAJOR.MINOR.PATCH -m "Release MAJOR.MINOR.PATCH: <summary>"; python build.py` | always the bare base tag → `1.105.0` (distance / dirty state never appear in the version string) |
+| 1 | **`--version X.Y.Z` CLI flag** | `python build.py --version 1.105.1` | `1.105.1` |
+| 2 | **`$env:TLAMATINI_VERSION`** | `$env:TLAMATINI_VERSION = "1.105.1"; python build.py` | `1.105.1` |
+| 3 | **`git describe --tags --abbrev=0 --match 'v[0-9]*'`** | `git tag -a vMAJOR.MINOR.PATCH -m "Release MAJOR.MINOR.PATCH: <summary>"; python build.py` | always the bare base tag → `1.105.1` (distance / dirty state never appear in the version string) |
 | 4 | **Sentinel** | _(no git, no tags, no flag)_ | `0.0.0+unknown` |
 
 The complete public and private release wrappers resolve the version **once at startup**,
@@ -181,7 +181,7 @@ git log --oneline (git describe --tags --abbrev=0)..HEAD
 
 ### Step 3 — Create the annotated tag
 
-The release version is **1.105.0**, including Voice Mode and the avatar taking turns (both voices say every checkbox in the same words), the setup windows that install to exactly the folder you type with an Abort that undoes everything, and everything in v1.103.0. Preserve the existing tag; use a new tag only when Angela requests a new release number.
+The release version is **1.105.1**, including Voice Mode waiting until you finish a long request (after 5 seconds of speech only the sound gate ends your turn, for up to three minutes and 12,000 characters), and everything in v1.105.0. Preserve the existing tag; use a new tag only when Angela requests a new release number.
 
 ```powershell
 git tag -a vMAJOR.MINOR.PATCH -m "Release MAJOR.MINOR.PATCH: <summary>"
@@ -199,25 +199,25 @@ git push origin vMAJOR.MINOR.PATCH
 ### Step 5 — Build
 
 ```powershell
-python build_complete_public_release.py --version 1.105.0
+python build_complete_public_release.py --version 1.105.1
 # For a private keyed release, use build_complete_private_release.py instead.
 ```
 
-The wrapper pins **1.105.0** and passes it explicitly to all three build stages.
+The wrapper pins **1.105.1** and passes it explicitly to all three build stages.
 Omit `--version` to resolve from the calling environment or reachable Git tag once
 at startup. Run only in a verified visible foreground console; a real build requires
 Angela's approval because `build.py` erases `Tlamatini/db.sqlite3` and `dist/`.
 
 You'll see this in each script's output:
 ```
-Tlamatini version : 1.105.0
+Tlamatini version : 1.105.1
 VERSIONINFO file  : C:\Development\Tlamatini\Tlamatini.version.txt
 …
   Build completed successfully in 240s
-  Version : 1.105.0
+  Version : 1.105.1
 ```
 
-The final artefact is **`dist/Tlamatini_Release_v1.105.0/`** — zip and distribute.
+The final artefact is **`dist/Tlamatini_Release_v1.105.1/`** — zip and distribute.
 
 ### Step 6 — Verify
 
@@ -225,12 +225,12 @@ The final artefact is **`dist/Tlamatini_Release_v1.105.0/`** — zip and distrib
 
 After install, the user (or you) should see:
 
-- **About dialog**: `Tlamatini v1.105.0`
-- **Right-click `Tlamatini.exe` → Properties → Details**: ProductVersion = `1.105.0`
-- **Console banner on startup**: `--- [VERSION] Tlamatini 1.105.0`
+- **About dialog**: `Tlamatini v1.105.1`
+- **Right-click `Tlamatini.exe` → Properties → Details**: ProductVersion = `1.105.1`
+- **Console banner on startup**: `--- [VERSION] Tlamatini 1.105.1`
 - **`curl http://localhost:8000/agent/version/`** (after login or with anonymous access since it's open):
   ```json
-  {"version":"1.105.0","build":"1.105.0","commit":"abc1234","date":"2026-11-01T12:00:00Z","source":"generated"}
+  {"version":"1.105.1","build":"1.105.1","commit":"abc1234","date":"2026-11-01T12:00:00Z","source":"generated"}
   ```
 
 If any of those four says something different, you missed Step 3 (the tag), or you've got a stale `_version.py` from a previous build — clean it up and re-run `build.py`.
@@ -340,15 +340,15 @@ PICK A NUMBER         MAJOR.MINOR.PATCH per SemVer 2.0.0
 TAG IT                git tag -a vMAJOR.MINOR.PATCH -m "Release MAJOR.MINOR.PATCH: <summary>"
                       git push origin vMAJOR.MINOR.PATCH
 
-BUILD IT (VISIBLE)    python build_complete_public_release.py --version 1.105.0
+BUILD IT (VISIBLE)    python build_complete_public_release.py --version 1.105.1
                       Private keyed release: use build_complete_private_release.py.
                       Real builds require approval (database/dist are erased).
 
-WHERE IT LANDS        dist/Tlamatini_Release_v1.105.0/
-                      About dialog : "Tlamatini v1.105.0"
-                      Exe → Properties → Details : ProductVersion = 1.105.0
-                      curl /agent/version/ : {"version":"1.105.0", …}
-                      Console banner : --- [VERSION] Tlamatini 1.105.0
+WHERE IT LANDS        dist/Tlamatini_Release_v1.105.1/
+                      About dialog : "Tlamatini v1.105.1"
+                      Exe → Properties → Details : ProductVersion = 1.105.1
+                      curl /agent/version/ : {"version":"1.105.1", …}
+                      Console banner : --- [VERSION] Tlamatini 1.105.1
 
 NO TAG AT HEAD?       Build still works.  Version becomes the most recent
                       reachable v* tag, bare (no dev/sha/dirty suffix), or

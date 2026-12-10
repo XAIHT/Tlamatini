@@ -1,7 +1,16 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v1.105.0](../../docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](../../docs/changes/2026-12-09-v1.105.1.md)**.
 
-## v1.105.0 — Voice Mode and the avatar take turns; setup installs exactly where you say
+## v1.105.1 — Voice Mode waits until you finish a long request
+
+After 5 s of speech (`GATE_AFTER_S`) a spoken turn is a long request: only the preset's
+sound-gate silence ends it (Quick 2.5 s, Balanced 3.5 s, Patient 5 s), never Smart Turn or
+words that sound finished. A turn, and talk while she works, may last three minutes; up to
+12,000 characters of one turn reach the Ear, the page and the model (`MAX_TURN_TEXT`,
+`voice_brain.QUESTION_CHARS`). See [Voice Mode](../../docs/voice-mode.md) and
+[the v1.105.1 record](../../docs/changes/2026-12-09-v1.105.1.md).
+
+## Carried from v1.105.0 — Voice Mode and the avatar take turns; setup installs exactly where you say
 
 Talk cuts the avatar off and no other page speaks while Voice Mode is on
 (`voice_runtime.js`: `TLM_VOICE.claim()`, `release()`, the `tlm-voice` BroadcastChannel); both

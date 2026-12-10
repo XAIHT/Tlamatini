@@ -8,7 +8,7 @@
 -->
 # Discoverer — New Agent Design (ProjectDiscovery suite bridge)
 
-> Latest released version: **[v1.105.0](docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](docs/changes/2026-12-09-v1.105.1.md)**.
 
 
 > **Status:** DESIGN / proposal (no code written yet). Authored 2026-06-20.

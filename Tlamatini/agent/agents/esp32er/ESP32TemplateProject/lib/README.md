@@ -1,6 +1,6 @@
 # `lib/` — private project libraries
 
-> Latest released version: **[v1.105.0](../../../../../../docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](../../../../../../docs/changes/2026-12-09-v1.105.1.md)**.
 
 
 Each subdirectory here is compiled as its own static library and linked in

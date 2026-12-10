@@ -1,6 +1,6 @@
 # Model configuration
 
-> Latest released version: **[v1.105.0](changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](changes/2026-12-09-v1.105.1.md)**.
 
 
 Config → Models manages **38 model, engine and voice settings** for core services

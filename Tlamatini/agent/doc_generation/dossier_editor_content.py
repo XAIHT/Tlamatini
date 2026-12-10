@@ -282,7 +282,7 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
-        section("release11050_soundgate", f"ON MAIN AFTER v{facts['version']}", "Voice Mode waits until you finish",
+        section("release11050_soundgate", f"RELEASED · v{facts['version']}", "Voice Mode waits until you finish",
                 "Past 5 seconds of speech, only the sound-gate silence ends a spoken turn.",
                 body=[
                     "A spoken turn used to end after a short pause as soon as its last words looked finished: "
@@ -292,7 +292,7 @@ def release_sections(section, facts):
                     "A short question still ends as before.",
                     "A turn may last three minutes (it was 60 s); then the words so far are written down. What "
                     "you say while she works is kept for up to three minutes (it was 30 s) and reaches her as "
-                    "one message. The Ear and the page keep up to 12,000 characters of one turn (they were cut "
+                    "one message. The Ear, the page and the model keep up to 12,000 characters of one turn (they were cut "
                     "at 4,000, and at 400 while she works), and a turn longer than 30 s is transcribed with "
                     "timestamps, so no word is lost where Whisper cuts it.",
                 ], deck_points=[

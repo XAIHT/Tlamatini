@@ -16,7 +16,7 @@ metadata:
 -->
 
 
-> Latest released version: **[v1.105.0](../../docs/changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](../../docs/changes/2026-12-09-v1.105.1.md)**.
 
 
 ## Mandatory rule reaffirmed by Angela, 2026-09-23

@@ -8,9 +8,9 @@
 -->
 # Tlamatini — Gotchas, Build/Lint, Roadmap, Work Style
 
-> Latest released version: **[v1.105.0](../changes/2026-12-07-v1.105.0.md)**.
+> Latest released version: **[v1.105.1](../changes/2026-12-09-v1.105.1.md)**.
 
-## Voice Mode: failures to avoid (the sound gate, on main after v1.105.0)
+## Voice Mode: failures to avoid (the sound gate, v1.105.1)
 
 - Smart Turn and finished-looking words cut a 34-second request after a 0.9 s pause. Past
   `GATE_AFTER_S` (5 s of speech) only the preset's `gate` silence may end a turn; keep both

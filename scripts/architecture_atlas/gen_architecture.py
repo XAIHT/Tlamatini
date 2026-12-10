@@ -2263,9 +2263,9 @@ def sheet_torrenter():
     return sh
 
 
-def sheet_current_release():
+def sheet_release_11050():
     sh = new_sheet('Voice Mode takes turns, setup installs exactly',
-                   f"Latest released version {TAG}", "presentation")
+                   "Carried from v1.105.0", "presentation")
     cards = [
         ['Talk stops the avatar', 'Lpresentation', [
             'Click Talk while the avatar speaks and it stops at once, so you hear Voice Mode start.',
@@ -2298,9 +2298,9 @@ def sheet_current_release():
     return sh
 
 
-def sheet_sound_gate():
+def sheet_current_release():
     sh = new_sheet('Voice Mode waits until you finish',
-                   f"On main after {TAG}", "presentation")
+                   f"Latest released version {TAG}", "presentation")
     cards = [
         ['Long requests', 'Lpresentation', [
             'After 5 s of speech the turn is a long request: a pause to think no longer ends it.',
@@ -2615,7 +2615,7 @@ sheet_canvas_documents()
 sheet_interaction_settings()
 sheet_torrenter()
 sheet_current_release()
-sheet_sound_gate()
+sheet_release_11050()
 sheet_release_builds()
 autofit(sheet_intelligence, BOTTOM + 1.5)
 sheet_agents()
