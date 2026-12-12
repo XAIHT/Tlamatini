@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Change Pivot / Rollback Log
 
-> Latest released version: **[v1.105.1](docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](docs/changes/2026-12-12-v2.0.0.md)**.
+
+## v2.0.0 — Post-quantum files, 131 prompts and Canvas draft protection
+
+Six Kyber agents generate keys, encrypt and decrypt files, sign and verify files, and issue certificates. Canvas protects drafts when a file changes on disk. Each of the 131 catalog cards retains its execution modes. Older workflows retain LegacyBufferKeys. Update direct calls to the former generator using the migration guide.
 
 ## v1.105.1 — Voice Mode waits for long requests (the sound gate)
 

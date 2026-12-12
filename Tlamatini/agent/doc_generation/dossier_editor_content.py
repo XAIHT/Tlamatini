@@ -282,6 +282,21 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release200", f"RELEASED · v{facts['version']}", "Protect your files and drafts",
+                "Choose cards 132 through 137 for file protection and signatures.",
+                body=[
+                    "KyberKeyGen creates separate key pairs for encryption and signing. KyberEncryptor and "
+                    "KyberDecryptor protect and recover files. KyberSigner and KyberVerifSign sign and verify them. "
+                    "KyberCertIssuer issues private certificates.",
+                    "Existing workflows open with LegacyBufferKeys. For legacy buffers, update direct calls to "
+                    "legacybufferkeys in MCP and chat_agent_legacybufferkeys in chat. "
+                    "In Canvas, use Save as to preserve your draft when another application has edited the file.",
+                ], deck_points=[
+                    ("Encryption", "Create an ML-KEM-1024 pair to protect files."),
+                    ("Signatures", "Sign and verify with a separate ML-DSA-87 pair."),
+                    ("Migration", "Use LegacyBufferKeys for existing buffers."),
+                    ("Canvas", "Save a copy if the file has changed on disk."),
+                ]),
         section("release11050_soundgate", f"RELEASED · v{facts['version']}", "Voice Mode waits until you finish",
                 "Past 5 seconds of speech, only the sound-gate silence ends a spoken turn.",
                 body=[

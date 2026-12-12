@@ -125,9 +125,17 @@ AGENT_FAMILIES: list[tuple[str, str, str, list[tuple[str, str]]]] = [
         ("kalier", "Authorized Kali Linux tooling through MCP-Kali-Server."),
         ("discoverer", "The ProjectDiscovery recon suite on a private, self-installing Go toolchain."),
         ("nmapper", "A local, use-only nmap bridge; unprivileged connect scan by default."),
-        ("kyber_keygen", "Generates CRYSTALS-Kyber post-quantum key pairs."),
-        ("kyber_cipher", "Encrypts with Kyber post-quantum cryptography."),
-        ("kyber_decipher", "Decrypts Kyber-protected data."),
+    ]),
+    ("Files and buffers", "jade", "6 for post-quantum files, 3 for legacy buffers.", [
+        ("kyberkeygen", "Creates an ML-KEM-1024 or ML-DSA-87 key pair. Windows protects the private file with DPAPI."),
+        ("kyberencryptor", "Encrypts a file for one ML-KEM-1024 recipient in a CMS envelope."),
+        ("kyberdecryptor", "Authenticates the envelope before writing recovered content to a new file."),
+        ("kybersigner", "Signs a file with ML-DSA-87. The detached CMS signature travels separately."),
+        ("kyberverifsign", "Checks the signature against the original file and reports certificate trust separately."),
+        ("kybercertissuer", "Creates a private ML-DSA-87 root or issues X.509 signing or encryption certificates."),
+        ("legacybufferkeys", "Creates Base64 keys only for the older buffer format. Its log contains private material."),
+        ("kyber_cipher", "Encodes a buffer with a legacy key. Use KyberEncryptor for new files."),
+        ("kyber_decipher", "Reads the legacy buffer format. Its log contains recovered plaintext."),
     ]),
     ("Firmware and engines", "gold", "Real boards and live editors.", [
         ("stm32er", "STM32 firmware from Blue Pill to H7: build, flash, observe, fail-safe."),
@@ -1050,26 +1058,25 @@ def build_chapters(f: dict) -> list[Chapter]:
                 ("Keyboard", "Up/Down: 1 point; Shift: 5. Home: 5%; End: 95%. Escape ends the drag."),
                 ("Remembered layout", "Collapse/reopen and window resizing retain the ratio. Saved per user, outside flow files and Undo/Redo."),
             ]),
-        Section("catalog", "CATALOG OF PROMPTS", "Ready-made prompts, grouped by purpose",
-            f"The Catalog of Prompts opens with {sections_count} sections, each beginning with a guided "
-            f"Step-by-Step wizard and growing from simple to advanced.",
+        Section("catalog", "CATALOG OF PROMPTS", "Choose a task and review the draft",
+            f"Browse 131 cards in {sections_count} sections. Each title names a task. Start with the guided "
+            "card at the top of each section.",
             body=[
-                f"Sections: {catalog_names}. To speak a prompt, use the microphone button beside Send: "
-                "Whisperer transcribes what you say and the transcript becomes the prompt.",
-                "The mode badges on each card are derived from the prompt text itself, and clicking a card sets "
-                "the toolbar switches to exactly those modes. Every prompt uses one grammar, so it is always "
-                "clear whose blank is whose.",
+                f"Sections include {catalog_names}. Save your current draft before choosing a card. "
+                "The card replaces the draft and sets the modes on its badges.",
+                "A simple task needs a short request. For a longer one, check the inputs, the action "
+                "and the expected result. Review the tools and file paths before pressing Send.",
             ],
             table={"columns": ["Mark", "Filled by", "Meaning"], "widths": [0.18, 0.22, 0.60], "rows": [
-                ["[[ … ]]", "You", "A value you provide, collected at the top with a safe default."],
-                ["{{ … }}", "Tlamatini", "A value she fills at run time."],
-                ["< … >", "Report slot", "Where an answer is printed; never an input."],
+                ["[[ … ]]", "You", "Fill required fields. Optional fields show their defaults."],
+                ["{{ … }}", "Tlamatini", "Leave this value for Tlamatini to supply at run time."],
+                ["< … >", "Answer", "Space for a result in a report."],
             ]}, deck="split",
             deck_points=[
-                ("Sections", f"{sections_count}, beginning with Getting Started."),
-                ("Openers", "Every section starts with a guided Step-by-Step wizard."),
-                ("Badges", "Derived from the prompt text; a click sets the modes."),
-                ("Grammar", "[[ you ]], {{ runtime }}, < report slot >."),
+                ("Find a task", f"131 cards in {sections_count} sections. Start with Getting Started."),
+                ("Pick a card", "It replaces your draft and sets the modes on its badges."),
+                ("Edit inputs", "Fill required [[ … ]] fields. Check optional defaults."),
+                ("Review", "Check the action and expected result before you send."),
             ]),
         Section("pdfcanvas", "PDF CANVAS", "Read a PDF, then hand her the whole document",
             "Open a PDF in its own Canvas tab with the vendored Mozilla PDF.js viewer; select context explicitly.",
@@ -1208,9 +1215,9 @@ def build_chapters(f: dict) -> list[Chapter]:
             points=[(f["display_names"][key], text) for key, text in members],
             visual_data={"accent": accent, "count": len(members)}, deck="family"))
     bestiary = Chapter("bestiary", "IV", "The Bestiary",
-        f"{agents} agent types in twelve families. Each is a plain-Python program you can read, audit and change.",
+        f"{agents} agent types in {len(AGENT_FAMILIES)} families. Each is a plain-Python program you can read, audit and change.",
         accent="magenta", sections=[
-            Section("bestiary_intro", "THE AGENTS", f"{agents} agents, twelve families",
+            Section("bestiary_intro", "THE AGENTS", f"{agents} agents, {len(AGENT_FAMILIES)} families",
                 "Every agent follows one skeleton: a template directory, a `config.yaml`, a session-scoped "
                 "pool copy, PID and log files, and explicit source and target wiring.",
                 body=[
@@ -1381,6 +1388,22 @@ def build_chapters(f: dict) -> list[Chapter]:
                 ("Chainable", "Both return structured blocks, so Parametrizer can carry a result into the "
                  "next step and a Forker can branch on it."),
             ], deck="cards"),
+        Section("pqc_files", "POST-QUANTUM FILES", "Use separate keys for encryption and signing",
+            "KyberKeyGen creates one pair at a time. Use ML-KEM-1024 for the recipient and ML-DSA-87 for the signer.",
+            body=[
+                "Keep each protected private key with the Windows account that created it. Pass its path as "
+                "`private_key_ref`. Share only the public key or certificate. Choose a fresh destination for each output.",
+                "The six agents work in the Agentic Control Panel and in chat. Parametrizer can pass the public key "
+                "path or a protected reference to the next node. See `docs/post-quantum-agents.md` for examples.",
+            ],
+            points=[
+                ("Send a file", "KyberEncryptor uses ML-KEM-1024 to protect the content key. AES-256-GCM protects the file inside CMS."),
+                ("Recover it", "KyberDecryptor checks authentication before writing a new file with the recipient’s private key."),
+                ("Sign the original", "KyberSigner writes a detached ML-DSA-87 signature. Keep the original bytes unchanged."),
+                ("Check both results", "KyberVerifSign reports signature_valid and trusted separately. Supply the expected CA for a trust decision."),
+                ("Issue certificates", "KyberCertIssuer creates a private root or a leaf for signing or key encapsulation. The root uses ML-DSA-87."),
+                ("Read older buffers", "LegacyBufferKeys belongs to Kyber-Cipher and Kyber-DeCipher. Keep these keys separate from the CMS workflow."),
+            ], deck="cards"),
         Section("security", "SECURITY", "Assessment for authorized targets",
             "Offensive and defensive tooling is part of the catalog, always limited to systems you own or are "
             "explicitly authorized to test.",
@@ -1390,7 +1413,6 @@ def build_chapters(f: dict) -> list[Chapter]:
                 ("Nmapper", "Uses the nmap you installed; never bundles it; connect scan needs no admin."),
                 ("Analyzer", "bandit, semgrep, ruff, eslint, gitleaks and pip-audit, deterministically."),
                 ("Reviewer", "A senior-engineer review of a diff, with a verdict a flow can branch on."),
-                ("Kyber", "Post-quantum key generation, encryption and decryption."),
             ], deck="cards"),
         Section("bluehat", "BLUE-HAT TOOLKIT", "Windows defence, operated by a human",
             "The `security/` toolkit is an administrator-run monitoring and response kit, not a chat tool: a "
@@ -1802,7 +1824,7 @@ def build_chapters(f: dict) -> list[Chapter]:
     ])
 
     release = Chapter("release", "VIII", "Current Release",
-        f"Latest released version {f['version']} — Voice Mode waits until you finish a long request.",
+        f"Latest released version {f['version']} — post-quantum files and draft protection.",
         accent="gold", sections=[
         Section("release188", "CARRIED FROM v1.88.0", "Terminals you can watch, and a private release that carries your data",
             "Tlamatini v1.88.0 introduced Terminater; its tag was created on October 20.",

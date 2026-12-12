@@ -13,6 +13,48 @@ from agent import flow_file_open as files
 
 
 class FlowFileTests(unittest.TestCase):
+    def test_legacy_key_generator_import_keeps_standard_keys_and_user_text(self):
+        from agent.services.flow_spec import normalize_flow_payload, flow_spec_to_legacy_json
+        position = {'left': '10px', 'top': '14px'}
+        payload = {'nodes': [
+            {**position, 'text': 'Kyber-KeyGen', 'id': 'kyber-keygen-7',
+             'configData': {'kyber_variant': 'kyber-768'}, 'agentPurpose': 'retired'},
+            {**position, 'text': 'KyberKeyGen', 'id': 'kyberkeygen-7',
+             'configData': {'key_type': 'ML-DSA-87', 'key_label': 'kyber_keygen_7'}},
+            {**position, 'text': 'Parametrizer', 'id': 'parametrizer-1',
+             'configData': {'source_agents': ['kyber_keygen_7', 'kyberkeygen_7'],
+                            'source_agent': 'kyber_keygen_7', 'note': 'kyber_keygen_7'}},
+        ], 'connections': [{'sourceIndex': 0, 'targetIndex': 2, 'sourceId': 'kyber-keygen-7',
+                            'targetId': 'parametrizer-1'}],
+            'artifacts': {'parametrizerMappings': {'parametrizer-1': [{'source_field': 'public_key'}]}}}
+        old = copy.deepcopy(payload)
+        result = files.validate_agent_flow(payload)
+        self.assertEqual(payload, old)
+        self.assertEqual(result, files.validate_agent_flow(result))
+        self.assertEqual(result['nodes'][0]['text'], 'LegacyBufferKeys')
+        self.assertEqual(result['nodes'][0]['id'], 'legacybufferkeys-7')
+        self.assertEqual(result['nodes'][1], old['nodes'][1])
+        self.assertEqual(result['connections'][0]['sourceId'], 'legacybufferkeys-7')
+        config = result['nodes'][2]['configData']
+        self.assertEqual(config['source_agents'], ['legacybufferkeys_7', 'kyberkeygen_7'])
+        self.assertEqual(config['source_agent'], 'legacybufferkeys_7')
+        self.assertEqual(config['note'], 'kyber_keygen_7')
+        self.assertEqual(result['artifacts'], old['artifacts'])
+        spec = normalize_flow_payload(payload)
+        self.assertEqual([node.agent_type for node in spec.nodes[:2]], ['legacybufferkeys', 'kyberkeygen'])
+        self.assertEqual(flow_spec_to_legacy_json(spec)['connections'][0]['sourceIndex'], 0)
+        del payload['nodes'][0]['id']
+        payload['nodes'][0]['text'] = 'kyber_keygen'
+        self.assertEqual(files.validate_agent_flow(payload)['nodes'][0]['text'], 'LegacyBufferKeys')
+
+    def test_legacy_id_confusion_and_collision_are_rejected(self):
+        item = {'text': 'Kyber-KeyGen', 'id': 'kyber-keygen-2', 'left': '0px', 'top': '0px'}
+        current = {**item, 'text': 'LegacyBufferKeys', 'id': 'legacybufferkeys-2'}
+        for items in ([item, current], [{**item, 'text': 'KyberKeyGen'}],
+                      [{**item, 'id': 'kyberkeygen-2'}]):
+            with self.assertRaises(files.FlowError):
+                files.validate_agent_flow({'nodes': items, 'connections': []})
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.directory = Path(self.temp.name)

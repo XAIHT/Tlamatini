@@ -36,6 +36,8 @@ import unicodedata
 
 import yaml
 
+from source_inventory import application_paths
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("TLAMATINI_REPO") or os.path.abspath(os.path.join(HERE, os.pardir, os.pardir))
 AGENTS_ROOT = os.path.join(ROOT, "Tlamatini", "agent", "agents")
@@ -72,15 +74,10 @@ def say(msg):
 def git_files():
     out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True).stdout
     tracked = {f for f in out.decode("utf-8", "replace").split("\0") if f}
-    additions = {
-        "Tlamatini/agent/canvas_documents_context.py",
-        "Tlamatini/agent/static/agent/css/canvas_tabs.css",
-        "Tlamatini/agent/static/agent/js/agent_page_canvas_tabs.js",
-    }
     untracked = subprocess.run(
         ["git", "-C", ROOT, "ls-files", "--others", "--exclude-standard", "-z"],
         capture_output=True, check=True).stdout.decode("utf-8", "replace").split("\0")
-    return sorted(tracked | additions.intersection(untracked), key=str.lower)
+    return application_paths(tracked, untracked)
 
 
 def step_generate():
@@ -222,7 +219,7 @@ def step_verify(pdf_path):
     for p in (no_index + no_tile)[:40]:
         say("   missing: " + p)
     if no_index or no_tile or listed != len(files):
-        say("FAILED: the PDF inventory differs from tracked files plus the explicitly listed Canvas source additions.")
+        say("FAILED: the PDF inventory differs from tracked files plus the declared source additions.")
         sys.exit(3)
     say("OK: all %d listed application files are present." % len(files))
 

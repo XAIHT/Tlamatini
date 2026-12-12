@@ -8,7 +8,7 @@
 -->
 # Tlamatini Daily Chat Test — harness
 
-> Latest released version: **[v1.105.1](../../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. ALL EXECUTION MUST BE VISIBLE.** Every automated test, command, diagnostic, script, build, agent, prompt and browser must run in a visible, forked foreground window on Angela's real desktop. Use visible CMD/PowerShell consoles and headed browsers (`headless=False`); keep output on screen and monitor live. No hidden/background execution, including CI or quick checks. If visibility cannot be confirmed, do not run. Mandatory policy: [visible execution](../../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).
@@ -116,3 +116,8 @@ The **answer-complete signal** the harness waits on: the chat input stops being
 `readOnly` **and** the `#wait-spinner` is removed from `#chat-log`
 (`enableControlsAfterOperation()` in `agent_page_ui.js`). Intermediate "busy"
 banners keep the input `readOnly`, so they don't trigger a premature read.
+
+
+### Standard post-quantum agents
+
+The persistent wrapped bank includes `kyberkeygen`, `kyberencryptor`, `kyberdecryptor`, `kybersigner`, `kyberverifsign` and `kybercertissuer`. Select each with `--bank wrapped --select <key>` from a verified foreground console and use visible Chrome. Each question creates only new disposable artifacts under application-owned Temp/pqc-wrapped, refuses collisions, never prints private material and never installs a CA. Run `scripts/pqc_agents_visible.py` for deterministic real-panel and Parametrizer coverage independent of an LLM answer.

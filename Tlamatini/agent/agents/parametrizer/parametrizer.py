@@ -99,7 +99,7 @@ logging.getLogger().addHandler(console_handler)
 # Format rules
 # ------------
 # 1. <AGENT_TYPE> is the UPPERCASE base name of the source agent
-#    (e.g. APIRER, CRAWLER, KYBER_KEYGEN, FILE_INTERPRETER).
+#    (e.g. APIRER, CRAWLER, LEGACYBUFFERKEYS, FILE_INTERPRETER).
 # 2. Lines before the FIRST blank line are key-value metadata.
 #    Each line is split on the first ': ' (colon-space) delimiter.
 # 3. Everything after the first blank line is stored under the key
@@ -159,8 +159,12 @@ def _parse_section_content(raw_content):
 def _section_regex(agent_type):
     """Return the compiled regex that matches one section for *agent_type*."""
     tag = re.escape(agent_type.upper())
+    # Reanimated flows may still have the original buffer-key log. Match
+    # paired old/new markers without mixing them with standard KYBERKEYGEN.
+    if tag in ('LEGACYBUFFERKEYS', 'KYBER_KEYGEN'):
+        tag = r'(?:LEGACYBUFFERKEYS|KYBER_KEYGEN)'
     return re.compile(
-        r'INI_SECTION_' + tag + r'<<<\s*\n(?P<content>.*?)\n\s*>>>END_SECTION_' + tag,
+        r'INI_SECTION_(?P<tag>' + tag + r')<<<\s*\n(?P<content>.*?)\n\s*>>>END_SECTION_(?P=tag)',
         re.DOTALL,
     )
 
@@ -231,6 +235,8 @@ def get_source_base_name(source_agent_name):
     ``SECTION_AGENT_TYPES``, or ``None`` if no match is found.
     """
     name = source_agent_name.strip().lower().replace('-', '_')
+    if re.fullmatch(r'kyber_keygen(?:_\d+)?', name):
+        name = 'legacybufferkeys'
     # Try exact match first
     if name in OUTPUT_PARSERS:
         return name

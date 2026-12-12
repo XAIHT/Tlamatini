@@ -13,8 +13,8 @@ asserting against the backend's own /agent/list_prompts/ payload:
   * a "Documents & PDF" section exists with the 5 PDFer prompts (#109-#113)
   * the SAME section also carries LaTeXer's 4 prompts (#114-#117) from 0191-0193,
     which is the identical "frozen DB never ran the new migrations" failure mode
-  * searching "pdf" finds them
-  * clicking one really inserts it into the chat box
+  * both PDFer and LaTeXer searches find every document card
+  * every card inserts exact text and applies all its toolbar modes without sending
 
 Full-desktop screenshots (taskbar clock visible) are written per section, plus a
 SUMMARY.html. Never headless — Angela's standing rule.
@@ -23,29 +23,13 @@ import datetime as _dt
 import html as _html
 import os
 import sys
+from pathlib import Path
 
-HARNESS = r'C:\Development\Tlamatini\.claude\skills\tlamatini-daily-chat-test\harness'
-OUTDIR = r'C:\Development\Tlamatini\Temp\catalog_visual'
-os.makedirs(OUTDIR, exist_ok=True)
-RESULT = os.path.join(OUTDIR, 'RESULT.txt')
-SUMMARY = os.path.join(OUTDIR, 'SUMMARY.html')
-
-creds = os.path.join(HARNESS, '.creds.env')
-if os.path.exists(creds):
-    for _ln in open(creds, encoding='utf-8'):
-        _ln = _ln.strip()
-        if '=' in _ln and not _ln.startswith('#'):
-            _k, _v = _ln.split('=', 1)
-            os.environ.setdefault(_k.strip(), _v.strip())
-
-sys.path.insert(0, HARNESS)
-import run_test as R                              # noqa: E402
-from PIL import ImageGrab                         # noqa: E402
-from playwright.sync_api import sync_playwright   # noqa: E402
-
-_BASE = os.environ.get('CATALOG_BASE_URL', '').strip()
-if _BASE:
-    R.C.BASE_URL = _BASE
+ROOT = Path(__file__).resolve().parents[2]
+HARNESS = ROOT / '.claude' / 'skills' / 'tlamatini-daily-chat-test' / 'harness'
+OUTDIR = ROOT / 'Temp' / 'catalog_visual'
+RESULT = OUTDIR / 'RESULT.txt'
+SUMMARY = OUTDIR / 'SUMMARY.html'
 
 LINES = []
 SHOTS = []
@@ -68,6 +52,7 @@ def check(name, passed, detail=''):
 
 def shot(tag):
     """FULL DESKTOP screenshot (the whole screen, taskbar clock visible)."""
+    from PIL import ImageGrab
     path = os.path.join(OUTDIR, "%02d_%s.png" % (len(SHOTS) + 1, tag))
     try:
         img = ImageGrab.grab(all_screens=True)
@@ -81,8 +66,6 @@ def shot(tag):
 class Args:
     headless = False           # VISIBLE — never flip (Angela's standing rule)
     slowmo = 0
-    user = os.environ.get('TLAMATINI_USER', 'angela')
-    password = os.environ.get('TLAMATINI_PASS', '')
     judge_model = None
     not_ready_retries = 2
     not_ready_backoff = 8.0
@@ -95,11 +78,12 @@ async () => {
   const r = await fetch('/agent/list_prompts/', {credentials:'same-origin'});
   if (!r.ok) return {ok:false, status:r.status};
   const p = await r.json();
-  return {ok:true,
-          total:(p.prompts||[]).length,
-          ids:(p.prompts||[]).map(x => Number(x.index)),
-          categories:(p.categories||[]).map(c => c.key + '|' + c.label),
-          byCat:(p.prompts||[]).reduce((a,x)=>{a[x.category||'other']=(a[x.category||'other']||0)+1;return a;},{})};
+  const prompts = p.prompts || [];
+  const byCat = {};
+  for (const row of prompts) byCat[row.category] = (byCat[row.category] || 0) + 1;
+  return {ok:true, prompts, total:prompts.length, byCat,
+          ids:prompts.map(x => Number(x.index)),
+          categories:(p.categories || []).map(c => ({...c, count:byCat[c.key]}))};
 }
 """
 
@@ -109,7 +93,7 @@ JS_RENDERED = """
   const heads = Array.from(document.querySelectorAll('#tools-body .prompt-category-header'));
   return {
     cardCount: cards.length,
-    ids: cards.map(c => Number((c.id||'').replace('prompt-',''))).filter(n => !isNaN(n)),
+    ids: cards.map(c => Number(c.querySelector('.prompt-card-badge').textContent.slice(1))),
     badges: cards.map(c => (c.querySelector('.prompt-card-badge')||{}).textContent || ''),
     sections: heads.map(h => ({
       key: h.dataset.category || '',
@@ -139,7 +123,138 @@ JS_SCROLLER = """
 """
 
 
+TOGGLES = {
+    'multiturn': 'multi-turn-enabled',
+    'acpx': 'acpx-enabled',
+    'execreport': 'exec-report-enabled',
+    'stepbystep': 'step-by-step-enabled',
+}
+
+
+def verify_catalog_insertions(page, *, expected_modes=None, progress=print, screenshot=None):
+    """Check all cards on a signed-in, visible EN/ES chat page. Never submit.
+
+    Optionally pin the badges to a prior {id: [mode, ...]} snapshot. Supply
+    progress(message) to monitor foreground ownership and screenshot(tag)
+    to capture evidence. Returns the number of verified cards.
+    """
+    box = page.locator('#chat-message-input')
+    if box.input_value():
+        raise AssertionError('Open a clean test chat to avoid overwriting a draft')
+    truth = page.evaluate(JS_BACKEND_TRUTH)
+    assert truth['ok'], truth
+    ids = truth['ids']
+    assert len(ids) >= 131 and len(set(ids)) == len(ids), f'Unexpected catalog IDs: {ids}'
+    assert not {121, 122}.intersection(ids), 'Hidden voice cards returned'
+    if expected_modes is not None:
+        expected_modes = {int(k): v for k, v in expected_modes.items()}
+        assert set(expected_modes) == set(ids), f'Mode baseline differs: {set(expected_modes) ^ set(ids)}'
+
+    modal = page.locator('#modal')
+    if modal.is_visible():
+        page.locator('#prompt-search-input').fill('')
+    else:
+        page.locator('#prompts-catalog').click()
+    page.locator('#tools-body .prompt-card').first.wait_for(state='visible')
+    rendered = page.evaluate(JS_RENDERED)
+    assert rendered['ids'] == ids, 'Missing, duplicate or reordered catalog cards'
+    assert rendered['badges'] == [f'#{index:02d}' for index in ids], 'Wrong card numbers'
+    assert rendered['counter'].split()[:1] == [str(len(ids))], rendered['counter']
+    assert rendered['sections'] == truth['categories'], 'Category labels, order or counts differ'
+
+    search = page.locator('#prompt-search-input')
+    for query, required in [('pdf', range(109, 114)), ('latex', range(114, 118))]:
+        search.fill(query)
+        page.locator('#tools-body .prompt-card-top').wait_for(state='visible')
+        for index in required:
+            page.locator(f'#tools-body #prompt-{index}').wait_for(state='visible')
+        if screenshot:
+            screenshot('search_' + query)
+        search.fill('')
+    assert page.evaluate(JS_RENDERED)['ids'] == ids, 'Clearing search failed to restore order'
+
+    # The real form submits over a WebSocket. Trap even an accidental submit
+    # before the app's handler runs, and report it as a regression.
+    form = page.locator('#chat-form')
+    initial = {key: page.locator('#' + control).is_checked() for key, control in TOGGLES.items()}
+    form.evaluate("""form => {
+        form.catalogGuard = e => {
+            form.catalogGuard.attempted = true;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        };
+        form.addEventListener('submit', form.catalogGuard, true);
+    }""")
+    try:
+        for number, prompt in enumerate(truth['prompts'], 1):
+            index = prompt['index']
+            progress(f'{number}/{len(ids)}  {prompt["name"]}')
+            if number > 1:
+                # Wait for closeModal's delayed display change before reopening.
+                # Animation visibility alone can precede the final timer callback.
+                page.wait_for_function("() => document.getElementById('modal').style.display === 'none'")
+                page.locator('#prompts-catalog').click()
+                page.locator('#modal.show').wait_for(state='visible')
+            # English Interactor #130 has a descriptive DOM ID, not prompt-130.
+            card = page.locator('#tools-body .prompt-card').nth(number - 1)
+            card.wait_for(state='visible')
+            assert card.get_attribute('id') == prompt['name'], f'Card name #{index}'
+            assert card.get_attribute('data-full-content') == prompt['content'], f'Card #{index}'
+            assert card.locator('.prompt-card-title').inner_text().strip(), f'Empty title #{index}'
+            modes = card.get_attribute('data-modes').split(',')
+            if expected_modes is not None:
+                expected = expected_modes[index]
+                expected = expected.split(',') if isinstance(expected, str) else list(expected)
+                assert modes == expected, f'#{index} expected {expected}, saw {modes}'
+            assert len(modes) == len(set(modes)), f'Duplicate mode #{index}'
+            assert modes == ['oneshot'] or (
+                {'multiturn', 'execreport'} <= set(modes) <= TOGGLES.keys()
+            ), f'Invalid modes #{index}: {modes}'
+            chips = card.locator('.prompt-mode-badge')
+            assert chips.count() == len(modes), f'Badge count #{index}'
+            for mode in modes:
+                assert card.locator('.prompt-mode-badge-' + mode).is_visible(), f'#{index} {mode}'
+
+            card.click()
+            modal.wait_for(state='hidden')
+            assert not form.evaluate('form => !!form.catalogGuard.attempted'), f'Submit #{index}'
+            content = prompt['content'].replace('\r\n', '\n').replace('\r', '\n')
+            assert box.input_value() == content, f'Insertion mismatch #{index}'
+            for mode, control in TOGGLES.items():
+                actual = page.locator('#' + control).is_checked()
+                assert actual == (mode in modes), f'#{index} {mode} checked={actual}'
+            if screenshot and index == 111:
+                screenshot('inserted_prompt_111')
+            # Offline WSGI fixtures disable typing. Clear only the test draft.
+            box.evaluate("input => { input.value = ''; }")
+    finally:
+        form.evaluate("""form => {
+            form.removeEventListener('submit', form.catalogGuard, true);
+            delete form.catalogGuard;
+        }""")
+        for key, control in TOGGLES.items():
+            page.evaluate('([id, checked]) => setToolbarToggle(id, checked)', [control, initial[key]])
+    return len(ids)
+
+
 def main():
+    # Keep the reusable page check independent of credentials and launchers.
+    OUTDIR.mkdir(parents=True, exist_ok=True)
+    creds = HARNESS / '.creds.env'
+    if creds.is_file():
+        for line in creds.read_text(encoding='utf-8').splitlines():
+            if '=' in line and not line.lstrip().startswith('#'):
+                key, value = line.split('=', 1)
+                os.environ.setdefault(key.strip(), value.strip())
+    Args.user = os.environ.get('TLAMATINI_USER', 'angela')
+    Args.password = os.environ.get('TLAMATINI_PASS', '')
+    sys.path.insert(0, str(HARNESS))
+    import run_test as R
+    from playwright.sync_api import sync_playwright
+
+    base = os.environ.get('CATALOG_BASE_URL', '').strip()
+    if base:
+        R.C.BASE_URL = base.rstrip('/')
     started = _dt.datetime.now()
     say("=" * 78)
     say("CATALOG OF PROMPTS — VISIBLE WALK   ·   " + started.isoformat(timespec='seconds'))
@@ -198,7 +313,7 @@ def main():
                   % len(truth['ids']))
 
             check("header counter matches",
-                  str(truth['total']) in (rendered['counter'] or ''),
+                  rendered['counter'].split()[:1] == [str(truth['total'])],
                   "counter=%r expected %d" % (rendered['counter'], truth['total']))
 
             check("every backend section is rendered",
@@ -210,7 +325,7 @@ def main():
             bad_counts = [
                 "%s(ui=%s db=%s)" % (k, sec_by_key.get(k, {}).get('count'), v)
                 for k, v in (truth['byCat'] or {}).items()
-                if k in sec_by_key and sec_by_key[k]['count'] != v]
+                if k not in sec_by_key or sec_by_key[k]['count'] != v]
             check("every section badge count is correct", not bad_counts,
                   ", ".join(bad_counts) if bad_counts else "all sections agree")
 
@@ -281,56 +396,13 @@ def main():
                       all(titles),
                       "%d/9 titled" % len([t for t in titles if t]))
 
-            # ── search proves they are findable ──────────────────────────────
-            say("")
-            say("Searching the catalog for 'pdf' ...")
-            page.fill('#prompt-search-input', 'pdf')
-            page.wait_for_timeout(1400)
-            shot("search_pdf")
-            hits = page.evaluate(
-                """() => Array.from(document.querySelectorAll('#tools-body .prompt-card'))
-                        .filter(c => !c.classList.contains('prompt-card-hidden'))
-                        .map(c => c.id)""")
-            check("searching 'pdf' finds the PDFer prompts",
-                  any(i in hits for i in ('prompt-109', 'prompt-110', 'prompt-111',
-                                          'prompt-112', 'prompt-113')),
-                  "%d visible hit(s)" % len(hits))
-            page.fill('#prompt-search-input', '')
-            page.wait_for_timeout(900)
-
-            say("")
-            say("Searching the catalog for 'latex' ...")
-            page.fill('#prompt-search-input', 'latex')
-            page.wait_for_timeout(1400)
-            shot("search_latex")
-            tex_hits = page.evaluate(
-                """() => Array.from(document.querySelectorAll('#tools-body .prompt-card'))
-                        .filter(c => !c.classList.contains('prompt-card-hidden'))
-                        .map(c => c.id)""")
-            check("searching 'latex' finds the LaTeXer prompts",
-                  any(i in tex_hits for i in ('prompt-114', 'prompt-115',
-                                              'prompt-116', 'prompt-117')),
-                  "%d visible hit(s)" % len(tex_hits))
-            page.fill('#prompt-search-input', '')
-            page.wait_for_timeout(900)
-
-            # ── clicking a PDFer prompt really inserts it ────────────────────
-            say("")
-            say("Clicking prompt #111 to prove insertion ...")
-            page.evaluate("""() => { const c = document.getElementById('prompt-111');
-                                     if (c) c.scrollIntoView({block:'center'}); }""")
-            page.wait_for_timeout(500)
-            page.click('#prompt-111')
-            page.wait_for_timeout(1600)
-            shot("inserted_prompt_111")
-            box = page.evaluate(
-                """() => { const t = document.querySelector('textarea#chat-message-input')
-                          || document.querySelector('#main-chat-container textarea')
-                          || document.querySelector('textarea');
-                          return t ? t.value.length : -1; }""")
-            check("clicking a PDFer prompt inserts it into the chat box", box > 40,
-                  "chat box now holds %s chars" % box)
-
+            # ── Search, insert and verify every visible prompt ──────────────
+            try:
+                count = verify_catalog_insertions(page, progress=say, screenshot=shot)
+                check('All prompts, modes and document searches', count == truth['total'],
+                      f'{count} cards verified without submitting')
+            except AssertionError as error:
+                check('All prompts, modes and document searches', False, str(error))
             shot("final_state")
         finally:
             shot("desktop_final")

@@ -1,0 +1,11 @@
+# KyberEncryptor Agent Configuration
+# Paths must be explicit and absolute. Existing outputs are never overwritten.
+# Private-key fields are protected file references, never secret key contents.
+input_path: ""
+recipient_public_key_path: ""
+recipient_certificate_path: ""
+trusted_ca_path: ""
+output_path: ""
+max_input_bytes: 67108864
+source_agents: []
+target_agents: []

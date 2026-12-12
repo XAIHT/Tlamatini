@@ -71,7 +71,6 @@ def main():
     folder = root / 'Tlamatini' / 'agent' / 'agents' / 'latexer'
     sys.path.insert(0, str(folder))
     import fitz
-    import latexer_design as design
     cwd, handlers = os.getcwd(), list(logging.getLogger().handlers)
     try:
         spec = importlib.util.spec_from_file_location('spacing_agent', folder / 'latexer.py')

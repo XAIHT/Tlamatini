@@ -88,7 +88,8 @@ function boot({ auth = 'yes', fetchImpl, parent, popups = true, openDialog = fal
     };
     const document = {
         currentScript: auth === 'none' ? { getAttribute: (k) => (k === 'data-auth' ? 'none' : null) } : null,
-        readyState: 'complete', cookie: 'csrftoken=tok', body, head: makeEl('head'), documentElement: makeEl('html'),
+        readyState: 'complete', body, head: makeEl('head'), documentElement: makeEl('html'),
+        cookie: 'tlm_csrf_es_mx=other-edition; csrftoken=tok',
         getElementById: () => null, querySelector: () => null, createElement: makeEl, addEventListener() {},
         dispatchEvent(event) { log.dispatched.push(event); return true; }
     };
@@ -238,7 +239,7 @@ const MCP_JSON = '{"mcpServers":{"fs":{"command":"npx","args":["-y","fs-server"]
     ok(t.log.confirms[0].secondary.indexOf('launch programs') !== -1, 'and warns they can run programs');
     eq(t.log.fetches.length, 1, 'one import request');
     eq(t.log.fetches[0][0], '/agent/external_mcps/import/', 'to the import endpoint');
-    eq(t.log.fetches[0][1].headers['X-CSRFToken'], 'tok', 'with the CSRF token');
+    eq(t.log.fetches[0][1].headers['X-CSRFToken'], 'tok', 'uses this edition’s CSRF token when both cookies exist');
     eq(JSON.parse(t.log.fetches[0][1].body).mcpServers.fs.command, 'npx', 'carrying the servers');
     eq(t.log.dispatched[0].type, 'tlm:external-mcps-imported', 'the External MCPs dialog is told to refresh');
     ok(t.log.alerts.some((a) => a.title === 'Import complete'), 'the result is reported');

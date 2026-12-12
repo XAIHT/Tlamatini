@@ -8,7 +8,7 @@
 -->
 # Tlamatini Flow Creation Skill
 
-> Latest released version: **[v1.105.1](../../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 You are an expert flow designer for the Tlamatini platform. Your task is to design an agent flow (a directed graph of connected agents) that accomplishes a user-specified objective.
@@ -60,7 +60,7 @@ When agents are deployed on the canvas, each instance gets a **cardinal number**
 
 ### Agent Categories
 
-**Active agents** (start downstream via `target_agents`): Starter, Raiser, Executer, Pythonxer, Sleeper, Mover, Deleter, Shoter, Croner, OR, AND, Asker, Forker, Counter, SSHer, SCPer, Telegrammer, Whatsapper, Instant Messaging Doctor, SQLer, Mongoxer, Prompter, Gitter, Dockerer, MCP Doctor, PSer, Kuberneter, Jenkinser, Apirer, Crawler, Googler, Summarizer, Mouser, File-Interpreter, Image-Interpreter, File-Creator, File-Extractor, J-Decompiler, De-Compresser, Kyber-KeyGen, Kyber-Cipher, Kyber-DeCipher, FlowBacker, Barrier, Keyboarder, TeleTlamatini, ACPXer, Unrealer, NetSpeed-Calculator, PPTXer, Terminater.
+**Active agents** (start downstream via `target_agents`): Starter, Raiser, Executer, Pythonxer, Sleeper, Mover, Deleter, Shoter, Croner, OR, AND, Asker, Forker, Counter, SSHer, SCPer, Telegrammer, Whatsapper, Instant Messaging Doctor, SQLer, Mongoxer, Prompter, Gitter, Dockerer, MCP Doctor, PSer, Kuberneter, Jenkinser, Apirer, Crawler, Googler, Summarizer, Mouser, File-Interpreter, Image-Interpreter, File-Creator, File-Extractor, J-Decompiler, De-Compresser, LegacyBufferKeys, Kyber-Cipher, Kyber-DeCipher, FlowBacker, Barrier, Keyboarder, TeleTlamatini, ACPXer, Unrealer, NetSpeed-Calculator, PPTXer, Terminater, KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign, KyberCertIssuer.
 
 **Terminal/Monitoring agents** (do NOT start downstream, even if they have a `target_agents` config field): Cleaner, Emailer, Monitor-Log, Monitor Netstat, RecMailer, Stopper, Notifier, FlowHypervisor. For these agents, `target_agents` (or `output_agents` for Stopper) is used only for canvas wiring metadata and should be left as `[]`.
 
@@ -102,6 +102,7 @@ When multiple agents COULD accomplish a task, you MUST follow these priority rul
 
 | Task | CORRECT Agent | WRONG Choice | Why It's Wrong |
 |------|---------------|-------------|---------------|
+| Standard post-quantum keys, encryption, signatures and certificates | **KyberKeyGen / KyberEncryptor / KyberDecryptor / KyberSigner / KyberVerifSign / KyberCertIssuer** | Legacy Kyber agents or hand-written Python crypto | ML-KEM establishes keys; ML-DSA signs. Use the native backend, protected key references and standard CMS/X.509 formats. |
 | Analyze/describe images | **Image-Interpreter** | Pythonxer writing vision API scripts | Image-Interpreter handles base64 encoding, LLM vision calls, multi-image batching, and wildcard patterns internally. Pythonxer reinvents all of this. |
 | Read/interpret document files | **File-Interpreter** | Pythonxer with file-reading code | File-Interpreter supports 20+ formats (PDF, DOCX, XLSX, etc.) with structured output. Pythonxer requires manual parsing libraries. |
 | Extract raw text from documents | **File-Extractor** | Pythonxer with extraction code | File-Extractor handles the same formats deterministically without LLM overhead. |
@@ -340,9 +341,15 @@ Use this table to quickly decide which agent to use. The **Starts Others** colum
 | **image_interpreter** | Analyzes images with a vision LLM | YES | Action |
 | **j_decompiler** | Decompiles JAR/WAR files | YES | Action |
 | **de_compresser** | Compresses or decompresses .gz / .7z / .zip / .tar.gz archives | YES | Action |
-| **kyber_keygen** | Generates post-quantum cryptographic key pairs | YES | Action |
-| **kyber_cipher** | Encrypts data with Kyber (PQC) | YES | Action |
-| **kyber_decipher** | Decrypts data with Kyber (PQC) | YES | Action |
+| **kyberkeygen** | Generates independent ML-KEM-1024 or ML-DSA-87 key pairs. Writes a public PEM and a private PKCS#8 protected by the current Windows account; returns file references, never secret bytes. | YES | Action |
+| **kyberencryptor** | Encrypts a file in standard CMS AuthEnvelopedData using ML-KEM-1024, HKDF-SHA256, AES-256-KW and AES-256-GCM. Refuses an existing output. | YES | Action |
+| **kyberdecryptor** | Decrypts and authenticates a CMS file with the matching protected ML-KEM-1024 private key. Writes plaintext only to the requested new output file. | YES | Action |
+| **kybersigner** | Creates a detached CMS signature using ML-DSA-87 and SHA-512 signed attributes. A signer certificate is optional; no private key enters the log. | YES | Action |
+| **kyberverifsign** | Verifies a detached CMS ML-DSA-87 signature and reports signature validity separately from trust in an explicitly supplied CA. It does not modify files. | YES | Action |
+| **kybercertissuer** | Creates an ML-DSA-87 private CA certificate or issues an ML-DSA/ML-KEM X.509 leaf certificate. Checks issuer identity, validity and key usage; never installs trust silently. | YES | Action |
+| **legacybufferkeys** | Creates Base64 keys solely for legacy buffer compatibility | YES | Action |
+| **kyber_cipher** | Encrypts legacy test buffers | YES | Action |
+| **kyber_decipher** | Decrypts legacy test buffers | YES | Action |
 | **parametrizer** | Maps structured output from one agent into another's config | YES | Utility |
 | **flowbacker** | Backs up the current session's logs and configs | YES | Utility |
 | **monitor_log** | Monitors a log file continuously (long-running) | NO | Terminal |
@@ -1244,12 +1251,11 @@ system_prompt: |
   - `source_agents`: [] (upstream agents — for canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after extraction attempt)
 
-### 46. Kyber-KeyGen
-- **Purpose**: Short-running infrastructure deterministic agent that generates a CRYSTALS-Kyber public/private key pair and logs them in base64 format. Supports Kyber-512, Kyber-768, and Kyber-1024 variants. Does NOT use any LLM.
-- **Used for**: Generating post-quantum cryptographic key pairs using the CRYSTALS-Kyber algorithm (a NIST-standardized post-quantum key encapsulation mechanism). It outputs public and private keys in base64 format, producing structured output consumable by Parametrizer for injection into Kyber-Cipher and Kyber-DeCipher agents.
-- **Aimed at**: Enabling post-quantum-resistant encryption workflows within Tlamatini. It is the first step in a Kyber encryption pipeline: generate keys, then use Kyber-Cipher to encrypt and Kyber-DeCipher to decrypt — all orchestrated visually on the canvas.
-- **Application example**: A Kyber-KeyGen generates a Kyber-768 key pair. A Parametrizer maps the public key into a Kyber-Cipher that encrypts a sensitive configuration file. The encrypted output and the private key are stored via File-Creator agents for later decryption by a Kyber-DeCipher in a separate flow.
-- **Pool name pattern**: `kyber_keygen_<n>`
+### 46. LegacyBufferKeys
+- **Purpose**: Reproduce the historical buffer format only for explicit compatibility requests. For standard key generation choose KyberKeyGen.
+- **Structured output**: `INI_SECTION_LEGACYBUFFERKEYS` contains `public_key` and `private_key` as Base64 text. Both appear in the local legacy log. Use disposable fixtures only and keep private values out of chat.
+- **Compatibility**: Kyber-Cipher and Kyber-DeCipher use the same legacy variant. These values cannot substitute for ML-KEM-1024, ML-DSA-87, CMS or protected key files.
+- **Pool name pattern**: `legacybufferkeys_<n>`
 - **Starts other agents**: YES
 - **Config parameters**:
   - `kyber_variant`: "kyber-768" (one of: kyber-512, kyber-768, kyber-1024)
@@ -1257,10 +1263,7 @@ system_prompt: |
   - `target_agents`: [] (downstream agents to start after key generation)
 
 ### 47. Kyber-Cipher
-- **Purpose**: Short-running infrastructure deterministic agent that encrypts a buffer using a CRYSTALS-Kyber public key. Performs Kyber encapsulation to derive a shared secret, then uses AES-256-CTR to encrypt the buffer. Logs the encapsulation, initialization vector, and cipher text in base64 format. Does NOT use any LLM.
-- **Used for**: Encrypting plaintext data using post-quantum CRYSTALS-Kyber public key cryptography combined with AES-256-CTR symmetric encryption. It produces three structured output values (encapsulation, IV, cipher text) in base64 format, all consumable by Parametrizer for downstream agents.
-- **Aimed at**: Securing sensitive data within automated workflows using quantum-resistant encryption — such as encrypting API keys, configuration secrets, or data files before transmission or storage. It is part of the Kyber encryption pipeline: KeyGen → Cipher → DeCipher.
-- **Application example**: After a File-Extractor reads a sensitive configuration file, a Parametrizer feeds its content into a Kyber-Cipher that encrypts it with a previously generated public key. A File-Creator then writes the encrypted output to a secure storage location, and an SCP agent transfers it to a remote server.
+- **Purpose**: Use only for explicitly requested legacy buffer tests with a matching Base64 `public_key` from LegacyBufferKeys. The historical format applies XOR with a SHAKE-256 stream and produces `encapsulation`, `initialization_vector` and `cipher_text`. Choose KyberEncryptor for authenticated file encryption.
 - **Pool name pattern**: `kyber_cipher_<n>`
 - **Starts other agents**: YES
 - **Config parameters**:
@@ -1271,23 +1274,20 @@ system_prompt: |
   - `target_agents`: [] (downstream agents to start after encryption)
 
 ### 48. Kyber-DeCipher
-- **Purpose**: Short-running infrastructure deterministic agent that decrypts cipher text using a CRYSTALS-Kyber private key. Performs Kyber decapsulation to recover the shared secret, then uses AES-256-CTR to decrypt the cipher text. Logs the deciphered buffer in its original format. Does NOT use any LLM.
-- **Used for**: Decrypting data that was previously encrypted with Kyber-Cipher, using the corresponding private key. It takes the encapsulation, IV, and cipher text (all in base64), performs Kyber decapsulation to recover the shared secret, and uses AES-256-CTR to restore the original plaintext.
-- **Aimed at**: Completing the post-quantum decryption side of the Kyber pipeline. It enables secure data workflows where encrypted artifacts from one flow can be decrypted in another — supporting key rotation, secure file exchange between environments, or decrypting received encrypted payloads.
-- **Application example**: An SCP agent receives an encrypted file from a remote server. A File-Extractor reads the encrypted content, and a Parametrizer feeds the encapsulation, IV, and cipher text into a Kyber-DeCipher along with the stored private key. The decrypted content is then written to disk by a File-Creator for processing.
+- **Purpose**: Read historical buffers produced by Kyber-Cipher with the matching Base64 `private_key` from LegacyBufferKeys and the original variant. Treat the plaintext as unauthenticated. Use KyberDecryptor for standard CMS files.
 - **Pool name pattern**: `kyber_decipher_<n>`
 - **Starts other agents**: YES
 - **Config parameters**:
   - `kyber_variant`: "kyber-768" (one of: kyber-512, kyber-768, kyber-1024)
   - `private_key`: "" (Kyber private key in base64 format)
   - `encapsulation`: "" (Kyber encapsulation/ciphertext in base64 format)
-  - `initialization_vector`: "" (AES initialization vector in base64 format)
+  - `initialization_vector`: "" (legacy 16-byte initialization vector in Base64)
   - `cipher_text`: "" (encrypted data in base64 format)
   - `source_agents`: [] (upstream agents — for canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after decryption)
 
 ### 49. Parametrizer
-- **Current contract**: parser membership comes from the installed catalog (51 structured-output producers including Keyboarder and Terminater). LF/CRLF and empty values are preserved. Numeric/Boolean mappings use the existing target type; all mappings must succeed before write/start. Generated plans must include `_parametrizer_mappings` with valid `source_field` and `target_param` names. Interrupted Mouser/Keyboarder input is not automatically replayed; inspect application state before resolving that saved segment.
+- **Current contract**: parser membership comes from the installed catalog (58 structured-output producers including Keyboarder and Terminater). LF/CRLF and empty values are preserved. Numeric/Boolean mappings use the existing target type; all mappings must succeed before write/start. Generated plans must include `_parametrizer_mappings` with valid `source_field` and `target_param` names. Interrupted Mouser/Keyboarder input is not automatically replayed; inspect application state before resolving that saved segment.
 - **Purpose**: Short-running active utility interconnection agent that reads structured output segments from one source agent's log file and injects them into one target agent's `config.yaml` using `interconnection-scheme.csv`. It is a strict sequential queue processor: for each complete source segment it backs up the target config, applies the mappings, starts the target, waits for the target to finish, archives the target log into `<target_agent>_segment_<n>.log`, restores the original config, commits the source cursor, and only then moves to the next segment. Does NOT use any LLM.
 - **Used for**: Safely passing data from one structured-output agent to another agent's configuration at runtime without race conditions. Parametrizer is the standard way to turn source log segments into repeated target executions while preserving both the target's original `config.yaml` and each target run's resulting log output.
 - **Aimed at**: Building deterministic data-driven pipelines where one upstream agent emits multiple items and each item must drive one isolated target-agent run. Typical uses include processing each extracted file separately, encrypting multiple records one-by-one, or feeding each API response into a downstream agent without manual edits.
@@ -1300,7 +1300,7 @@ system_prompt: |
   - `source_agents`: [] (upstream agents — for canvas connection tracking, max 1)
   - `target_agents`: [] (downstream agents — for canvas connection tracking, max 1)
 - **Special behavior**:
-  - Only accepts input from agents that produce structured output (any agent that emits an `INI_SECTION_<TYPE>` block). The current full set (51) is: ACPXer, Analyzer, APIrer, Arduiner, AudioPlayer, Blenderer, Camcorder, Crawler, De-Compresser, Discoverer, Editor, ESP32er, ESPHomer, File-Extractor, File-Interpreter, FlowCreator, Gitter, Globber, Googler, Grepper, Image-Interpreter, Instant Messaging Doctor, Kalier, Keyboarder, Kuberneter, Kyber-Cipher, Kyber-DeCipher, Kyber-KeyGen, LaTeXer, MCP Doctor, Mouser, NetSpeed-Calculator, Nmapper, PDFer, Playwrighter, PPTXer, Prompter, Recorder, Reviewer, Shoter, STM32er, Summarizer, Talker, Telegrammer, Terminater, Unrealer, Video-Analyzer, VideoPlayer, Whatsapper, Whisperer, Windower
+  - Only accepts input from agents that produce structured output (any agent that emits an `INI_SECTION_<TYPE>` block). The current full set (58) is: Torrenter, KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign, KyberCertIssuer, ACPXer, Analyzer, APIrer, Arduiner, AudioPlayer, Blenderer, Camcorder, Crawler, De-Compresser, Discoverer, Editor, ESP32er, ESPHomer, File-Extractor, File-Interpreter, FlowCreator, Gitter, Globber, Googler, Grepper, Image-Interpreter, Instant Messaging Doctor, Kalier, Keyboarder, Kuberneter, Kyber-Cipher, Kyber-DeCipher, LegacyBufferKeys, LaTeXer, MCP Doctor, Mouser, NetSpeed-Calculator, Nmapper, PDFer, Playwrighter, PPTXer, Prompter, Recorder, Reviewer, Shoter, STM32er, Summarizer, Talker, Telegrammer, Terminater, Unrealer, Video-Analyzer, VideoPlayer, Whatsapper, Whisperer, Windower
   - Exactly one source and one target agent must be connected
   - The source log is treated as a queue of structured segments; Parametrizer reads only the next complete unread segment
   - The interconnection-scheme.csv file is created via a visual mapping dialog in the UI and can map whole fields or optional `{marker}` placeholders inside target strings
@@ -2126,6 +2126,118 @@ Use the signed-in account. Keep credentials and private source links outside exp
 
 ---
 
+### 88. KyberKeyGen
+
+- **Purpose**: Generates independent ML-KEM-1024 or ML-DSA-87 key pairs. Writes a public PEM and a private PKCS#8 protected by the current Windows account; returns file references, never secret bytes.
+- **Used for**: Local post-quantum file workflows with verifiable results.
+- **Aimed at**: Deterministic operations; no LLM or handwritten cryptographic primitives.
+- **Application example**: Generate separate encryption/signing pairs, encrypt a file, decrypt it, and verify its signature with explicit trust.
+- **Pool name pattern**: `kyberkeygen_<n>`
+- **Starts other agents**: YES, after reporting success or failure.
+- **Config parameters**:
+  - `key_type`: "ML-KEM-1024" (ML-KEM-1024 or ML-DSA-87; never interchangeable)
+  - `output_dir`: "" (Required persistent output directory)
+  - `key_label`: "key" (Safe filename label; not key material)
+  - `source_agents`: [] (upstream connection metadata)
+  - `target_agents`: [] (downstream agents to start after the result)
+- **Structured output**: `INI_SECTION_KYBERKEYGEN`; fields `status`, `success`, `operation`, `algorithm`, `output_path`, `public_key_path`, `private_key_ref`, `certificate_path`, `key_id`, `signature_valid`, `trusted`, `trust_status`, `bytes_processed`, `sha256`, `message`, `recipient_key_id`, `certificate_serial`.
+
+### 89. KyberEncryptor
+
+- **Purpose**: Encrypts a file in standard CMS AuthEnvelopedData using ML-KEM-1024, HKDF-SHA256, AES-256-KW and AES-256-GCM. Refuses an existing output.
+- **Used for**: Local post-quantum file workflows with verifiable results.
+- **Aimed at**: Deterministic operations; no LLM or handwritten cryptographic primitives.
+- **Application example**: Generate separate encryption/signing pairs, encrypt a file, decrypt it, and verify its signature with explicit trust.
+- **Pool name pattern**: `kyberencryptor_<n>`
+- **Starts other agents**: YES, after reporting success or failure.
+- **Config parameters**:
+  - `input_path`: "" (Required original input file)
+  - `recipient_public_key_path`: "" (PEM ML-KEM public key; mutually exclusive with certificate)
+  - `recipient_certificate_path`: "" (ML-KEM X.509 recipient certificate)
+  - `trusted_ca_path`: "" (Optional explicit direct trust anchor; no implicit system trust)
+  - `output_path`: "" (Required new output file; existing paths are refused)
+  - `max_input_bytes`: 67108864 (Hard byte ceiling; rejects larger files before processing)
+  - `source_agents`: [] (upstream connection metadata)
+  - `target_agents`: [] (downstream agents to start after the result)
+- **Structured output**: `INI_SECTION_KYBERENCRYPTOR`; fields `status`, `success`, `operation`, `algorithm`, `output_path`, `public_key_path`, `private_key_ref`, `certificate_path`, `key_id`, `signature_valid`, `trusted`, `trust_status`, `bytes_processed`, `sha256`, `message`, `recipient_key_id`, `certificate_serial`.
+
+### 90. KyberDecryptor
+
+- **Purpose**: Decrypts and authenticates a CMS file with the matching protected ML-KEM-1024 private key. Writes plaintext only to the requested new output file.
+- **Used for**: Local post-quantum file workflows with verifiable results.
+- **Aimed at**: Deterministic operations; no LLM or handwritten cryptographic primitives.
+- **Application example**: Generate separate encryption/signing pairs, encrypt a file, decrypt it, and verify its signature with explicit trust.
+- **Pool name pattern**: `kyberdecryptor_<n>`
+- **Starts other agents**: YES, after reporting success or failure.
+- **Config parameters**:
+  - `input_path`: "" (Required original input file)
+  - `private_key_ref`: "" (Current-account DPAPI-protected private PKCS#8 reference)
+  - `output_path`: "" (Required new output file; existing paths are refused)
+  - `max_input_bytes`: 68157440 (Hard byte ceiling; rejects larger files before processing)
+  - `source_agents`: [] (upstream connection metadata)
+  - `target_agents`: [] (downstream agents to start after the result)
+- **Structured output**: `INI_SECTION_KYBERDECRYPTOR`; fields `status`, `success`, `operation`, `algorithm`, `output_path`, `public_key_path`, `private_key_ref`, `certificate_path`, `key_id`, `signature_valid`, `trusted`, `trust_status`, `bytes_processed`, `sha256`, `message`, `recipient_key_id`, `certificate_serial`.
+
+### 91. KyberSigner
+
+- **Purpose**: Creates a detached CMS signature using ML-DSA-87 and SHA-512 signed attributes. A signer certificate is optional; no private key enters the log.
+- **Used for**: Local post-quantum file workflows with verifiable results.
+- **Aimed at**: Deterministic operations; no LLM or handwritten cryptographic primitives.
+- **Application example**: Generate separate encryption/signing pairs, encrypt a file, decrypt it, and verify its signature with explicit trust.
+- **Pool name pattern**: `kybersigner_<n>`
+- **Starts other agents**: YES, after reporting success or failure.
+- **Config parameters**:
+  - `input_path`: "" (Required original input file)
+  - `private_key_ref`: "" (Current-account DPAPI-protected private PKCS#8 reference)
+  - `signer_certificate_path`: "" (Optional ML-DSA signer certificate embedded in detached CMS)
+  - `output_path`: "" (Required new output file; existing paths are refused)
+  - `max_input_bytes`: 67108864 (Hard byte ceiling; rejects larger files before processing)
+  - `source_agents`: [] (upstream connection metadata)
+  - `target_agents`: [] (downstream agents to start after the result)
+- **Structured output**: `INI_SECTION_KYBERSIGNER`; fields `status`, `success`, `operation`, `algorithm`, `output_path`, `public_key_path`, `private_key_ref`, `certificate_path`, `key_id`, `signature_valid`, `trusted`, `trust_status`, `bytes_processed`, `sha256`, `message`, `recipient_key_id`, `certificate_serial`.
+
+### 92. KyberVerifSign
+
+- **Purpose**: Verifies a detached CMS ML-DSA-87 signature and reports signature validity separately from trust in an explicitly supplied CA. It does not modify files.
+- **Used for**: Local post-quantum file workflows with verifiable results.
+- **Aimed at**: Deterministic operations; no LLM or handwritten cryptographic primitives.
+- **Application example**: Generate separate encryption/signing pairs, encrypt a file, decrypt it, and verify its signature with explicit trust.
+- **Pool name pattern**: `kyberverifsign_<n>`
+- **Starts other agents**: YES, after reporting success or failure.
+- **Config parameters**:
+  - `input_path`: "" (Required original input file)
+  - `signature_path`: "" (Required detached CMS signature)
+  - `public_key_path`: "" (PEM ML-DSA public key when no signer certificate is embedded)
+  - `trusted_ca_path`: "" (Optional explicit direct trust anchor; no implicit system trust)
+  - `max_input_bytes`: 67108864 (Hard byte ceiling; rejects larger files before processing)
+  - `source_agents`: [] (upstream connection metadata)
+  - `target_agents`: [] (downstream agents to start after the result)
+- **Structured output**: `INI_SECTION_KYBERVERIFSIGN`; fields `status`, `success`, `operation`, `algorithm`, `output_path`, `public_key_path`, `private_key_ref`, `certificate_path`, `key_id`, `signature_valid`, `trusted`, `trust_status`, `bytes_processed`, `sha256`, `message`, `recipient_key_id`, `certificate_serial`.
+
+### 93. KyberCertIssuer
+
+- **Purpose**: Creates an ML-DSA-87 private CA certificate or issues an ML-DSA/ML-KEM X.509 leaf certificate. Checks issuer identity, validity and key usage; never installs trust silently.
+- **Used for**: Local post-quantum file workflows with verifiable results.
+- **Aimed at**: Deterministic operations; no LLM or handwritten cryptographic primitives.
+- **Application example**: Generate separate encryption/signing pairs, encrypt a file, decrypt it, and verify its signature with explicit trust.
+- **Pool name pattern**: `kybercertissuer_<n>`
+- **Starts other agents**: YES, after reporting success or failure.
+- **Config parameters**:
+  - `action`: "issue" (issue for a leaf; self_signed_ca for a private ML-DSA root)
+  - `subject_public_key_path`: "" (ML-KEM or ML-DSA subject SPKI PEM for a leaf)
+  - `issuer_private_key_ref`: "" (Protected ML-DSA-87 issuer private key reference)
+  - `issuer_certificate_path`: "" (Issuer CA certificate required for issue)
+  - `common_name`: "" (Required X.509 subject common name)
+  - `organization`: "" (Optional subject organization)
+  - `country`: "" (Optional two-letter subject country)
+  - `validity_days`: 365 (Positive validity interval bounded by issuer validity)
+  - `dns_names`: [] (Optional list of subject alternative DNS names)
+  - `email_addresses`: [] (Optional list of subject alternative email addresses)
+  - `output_path`: "" (Required new output file; existing paths are refused)
+  - `source_agents`: [] (upstream connection metadata)
+  - `target_agents`: [] (downstream agents to start after the result)
+- **Structured output**: `INI_SECTION_KYBERCERTISSUER`; fields `status`, `success`, `operation`, `algorithm`, `output_path`, `public_key_path`, `private_key_ref`, `certificate_path`, `key_id`, `signature_valid`, `trusted`, `trust_status`, `bytes_processed`, `sha256`, `message`, `recipient_key_id`, `certificate_serial`.
+
 ## Output Format
 
 You MUST respond with ONLY a JSON array. Each element represents one agent to create in the flow.
@@ -2622,3 +2734,8 @@ or an additional workflow agent. Do not generate a `chat_worker` agent or a
 use the existing Whisperer agent and its normal configuration, structured
 outputs and connections. Direct-button input has no workflow
 targets or Exec Report row of its own.
+
+
+### Standard PQC mapping pattern
+
+Use `starter_1 → kyberkeygen_1 → parametrizer_1 → kyberencryptor_1 → ender_1`. Configure keygen with an explicit output_dir; configure encryptor input_path/output_path. Map `public_key_path` to `recipient_public_key_path`. Do not inject private bytes: route `private_key_ref` to a decryptor or signer only when the algorithm matches. Verification output `signature_valid` and `trusted` are separate booleans. Every file-writing operation refuses a collision. Reserve `legacybufferkeys`, `kyber_cipher` and `kyber_decipher` for historical test buffers.

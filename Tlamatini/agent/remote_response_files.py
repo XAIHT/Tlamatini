@@ -284,7 +284,9 @@ def render_response(user_id, message_id, html, *, row=None, profile=None):
         if row.message != html or row.conversation_user_id != user_id:
             raise FileFault("message_mismatch")
         manifest = row.response_files or []
-        issue = lambda reference: _issue(profile, row, reference)
+
+        def issue(reference):
+            return _issue(profile, row, reference)
     except FileFault:
         def issue(_reference):
             raise FileFault("message_unavailable")

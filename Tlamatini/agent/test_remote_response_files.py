@@ -6,7 +6,6 @@ These cases never load product settings, start a model or touch a live account.
 """
 from io import BytesIO
 import hashlib
-from html.parser import HTMLParser
 import json
 from pathlib import Path
 from types import SimpleNamespace

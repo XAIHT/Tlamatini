@@ -13,7 +13,7 @@ description: The authoritative, exhaustive end-to-end runbook for creating a BRA
 
 # Tlamatini — Complete New-Agent Creation Runbook (700+ steps)
 
-> Latest released version: **[v1.105.1](../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. VISIBLE FOREGROUND EXECUTION ONLY.** Every command, automated test, diagnostic, script, build, agent and browser must run in a visible foreground window on Angela's real desktop. Use forked CMD/PowerShell windows, `execute_forked_window: true`, and `headless: false`. Monitor live; if visibility cannot be confirmed, do not run. Read the [mandatory execution policy](../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).
@@ -52,14 +52,20 @@ The settings dialog adds no agent or tool. See
 
 ---
 
+## Reference implementation · Post-quantum files
+
+Read the nine steps in `Tlamatini/.agents/workflows/create_new_agent.md` and the wrapper contract in `Tlamatini/.mcps/create_new_mcp.md`. The six independent templates are KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign and KyberCertIssuer. Their grouped migration `0227_post_quantum_agents.py` seeds Agent, Tool and ranked Prompt rows. Check both gates in Compact mode. Keep the legacy Base64 test agent `LegacyBufferKeys` (`legacybufferkeys`) separate. Standard keys use protected references.
+
+Run `agent.test_pqc_integration` and `agent.test_pqc_surface_documentation`. Check carriage with `sweep_self_modify.py` and `sweep_self_update.py`, and reconcile the installation guide `Tlamatini/agent/Tlamatini.md`.
+
 ## Placeholders used throughout (decide these in Phase 0, then NEVER drift)
 
 | Token | Meaning | Example (`Pingerer`) |
 |---|---|---|
-| `<Display>` | exact-cased display name = DB `agentDescription` (single source of truth) | `Pingerer` |
+| `<Display>` | exact `agent_paths.display_name_from_agent_type` result shared by the DB and registry | `Pingerer` |
 | `<lower>` | `<Display>`.lower(), spaces→nothing for single-word; underscores for multi-word dir | `pingerer` |
 | `<dash>` | `<Display>`.toLowerCase().replace(/\s+/g,'-') — CSS classMap key | `pingerer` |
-| `<space>` | `<Display>`.toLowerCase() preserving spaces — JS connection checks | `pingerer` |
+| `<space>` | `<Display>`.toLowerCase() preserving spaces and hyphens for JS connections | `pingerer` |
 | `<Pascal>` | JS connector symbol fragment `update<Pascal>Connection` | `Pingerer` |
 | `<CAPS>` | ALL-CAPS protocol token base — `INI_SECTION_<CAPS>` + `<CAPS> SPECIAL NOTES` | `PINGERER` |
 | `<css>` | the canvas/exec-report CSS class root (== `<dash>` minus dashes for single-word, kept dashed for multi-word; equals `<lower>` for single-word) | `pingerer` |
@@ -109,10 +115,10 @@ The settings dialog adds no agent or tool. See
 8b. If it adds UI, reuse `dialog_theme.css` and `dialog_policy.js`; place long-operation navigation controls in `LONG_OPERATION_DISABLED_MENU_BUTTONS`; bump `STATIC_VERSION` after every JavaScript/CSS/template edit.
 9. Decide whether the agent **spawns console child processes** (relevant to the orphan reaper + command watchdog).
 10. Decide whether the agent has a **singleton** constraint (only FlowCreator/FlowHypervisor are; a normal agent is not).
-11. Lock the **`<Display>`** name with EXACT casing — this is `agentDescription` and the single source of truth.
+11. Register `<Display>` in `agent_paths.display_name_from_agent_type` and use that exact casing for `agentDescription`.
 12. **Invoke the `tlamatini-agent-naming` skill** and derive `<lower>`, `<dash>`, `<space>`, `<Pascal>`, `<CAPS>`, `<css>` from `<Display>` per its transform table.
 13. NEVER let any non-identifier surface display a different casing of `<Display>` (Angela is emphatic — STM32er must never become STM32Er).
-14. Pick the next free **idAgent / migration number** `N`: run `Glob` over `Tlamatini/agent/migrations/0*.py` and take `max+1`; confirm no `agentDescription='<Display>'` already exists.
+14. Inspect the migration graph in this edition. Pick the next free migration number and depend on the current leaf or leaves. Allocate `idAgent` from existing database rows independently.
 15. Pick a reference sibling agent that most resembles the new one (e.g. Shoter for capture, Apirer for HTTP, Kalier for an API bridge, Camcorder/Recorder for media). You will COPY its structure.
 16. Pick a **second** reference sibling that already does Multi-Turn + Parametrizer + Exec-Report so you can copy those wirings (Camcorder and Recorder are the most recent fully-wired examples).
 17. Read the chosen sibling's `agent/agents/<sibling>/<sibling>.py` in full before writing anything.
@@ -277,15 +283,15 @@ The settings dialog adds no agent or tool. See
 141. Find the highest existing migration with `Glob` `Tlamatini/agent/migrations/0*.py`.
 142. Create `Tlamatini/agent/migrations/<NNNN>_add_<lower>.py` (next sequential number).
 143. Implement `add_<lower>_agent(apps, schema_editor)` that gets the `Agent` model via `apps.get_model('agent','Agent')`.
-144. Guard against duplicates: `if Agent.objects.filter(agentDescription='<Display>').exists(): return`.
-145. Compute `next_id = (max idAgent or 0) + 1`.
-146. Create the row: `Agent.objects.create(idAgent=next_id, agentName=f'agent-{next_id}', agentDescription='<Display>', agentContent='true')`.
-147. Use the EXACT `<Display>` casing in `agentDescription`. **⛔ 2026-07-26 — the migration is NOT the source of truth:** `apps.py::ready()` DELETES every `Agent` row on each server start and re-derives the name from `agent/services/agent_paths.py::display_name_from_agent_type`, so you **MUST** also add `"<lower>": "<Display>"` to that `overrides` map or your agent ships `str.title()`-mangled ("Pdfer", "Sqler", "Esp32Er", "Latexer"). Use the **HYPHENATED** display form if `acp-canvas-core.js` only tests a hyphenated literal for it (`file-creator`, `video-analyzer`, `kyber-keygen`, `monitor-log`, …) — a spaced name matches nothing there and the canvas connection is silently never saved. Keep `chat_agent_registry.display_name` byte-identical in the same pass (it keys the fail-open `agent_<display>_status` enable gate). Verify: `python manage.py test agent.test_agent_display_names`.
+144. Check each Agent, Tool and Prompt row independently so reruns preserve user settings and repair any missing row.
+145. Allocate the next free ID for the relevant model.
+146. Seed a new Agent with the exact display name. Follow the edition's Compact mode default for new Agent and Tool rows.
+147. Match `agentDescription`, the boot resolver, `chat_agent_registry.display_name` and the canvas label exactly. Preserve intentional spaces and hyphens. Run `python manage.py test agent.test_agent_display_names`.
 148. Implement `remove_<lower>_agent` reverse that deletes the row by `agentDescription`.
-149. Set `dependencies = [('agent', '<previous_migration_name>')]`.
+149. Set `dependencies` to the actual migration predecessor or predecessors in this edition.
 150. Add `operations = [migrations.RunPython(add_<lower>_agent, remove_<lower>_agent)]`.
 151. Do NOT edit `0002_populate_db.py` — always add a new migration.
-152. If the agent is Multi-Turn-callable, you will ALSO create a SECOND migration in Phase 14 that seeds the `Tool` row for `chat_agent_<lower>` — note it now.
+152. For Multi-Turn, include the wrapper Tool row from Phase 14 in this migration or a dependent migration.
 153. Run `python Tlamatini/manage.py makemigrations --check --dry-run` to confirm no model drift was introduced.
 154. Do not run `migrate` yet (batch it in Phase 24 with the Tool-row migration), or run it now and re-run after Phase 14 — either is fine, just end Phase 24 with a clean migrate.
 
@@ -352,7 +358,7 @@ The settings dialog adds no agent or tool. See
      `python scripts/update_flow_catalog.py` to regenerate
      `agent/agents/flowcreator/flow_catalog.json`.
 168l. Then run `python scripts/update_flow_catalog.py --check` and keep it green — a stale
-     catalog silently drops your agent from FlowCreator's 86-type selection AND from
+     catalog silently drops your agent from FlowCreator's agent selection AND from
      `parametrizer.SECTION_AGENT_TYPES`, which is derived from it (Phase 8).
 168m. Deployment refreshes the runtime snapshots; confirm an isolated pool copy sees the
      same fields as the source tree.
@@ -399,11 +405,11 @@ The settings dialog adds no agent or tool. See
 186. **Location 1 — classMap** (inside `applyAgentTypeClass()`, ~line 364 as of 2026-09-25 — search by name, line numbers drift): add `'<dash>': '<css>-agent',` (KEY is the hyphenated form, VALUE is the CSS class).
 187. **Location 2 — `AGENTS_NEVER_START_OTHERS`** (~line 396): add `'<dash>'` ONLY if the agent does NOT start downstream (Terminal/Monitoring). Skip for Active agents.
 188. **Location 3 — `populateAgentsList()`** (~line 1241; it also wires the agent search box — nothing to add for it): confirm it uses the shared `applyAgentToolIconStyle(iconDiv, description)` — do NOT add a per-agent gradient branch.
-189. **Location 4 — `removeConnection()`** (~line 897): add SPACED-form branches `if (targetAgentName.toLowerCase() === '<space>') update<Pascal>Connection(targetId, sourceId, 'remove', 'source');` and the symmetric `sourceAgentName` branch with `'remove','target'`.
-190. **Location 5 — `removeConnectionsFor()`** (~line 1058): add SPACED-form branches with the deletion guards (`!targetBeingDeleted` / `!sourceBeingDeleted`).
-191. **Location 6 — mouseup handler** (~line 1451, the `window` mouseup inside `initCanvasEvents()` that completes a connection — NOT the drag-end mouseup in `makeDraggable()` at ~721): add SPACED-form branches with `'add'` instead of `'remove'`.
-192. Use the HYPHENATED form ONLY in the classMap (Location 1) and `AGENTS_NEVER_START_OTHERS` (Location 2).
-193. Use the SPACED form (`name.toLowerCase()`) in Locations 4, 5, 6 (connection handlers).
+189. **Location 4 — `removeConnection()`** (~line 897): add lowercased display-name branches `if (targetAgentName.toLowerCase() === '<space>') update<Pascal>Connection(targetId, sourceId, 'remove', 'source');` and the symmetric `sourceAgentName` branch with `'remove','target'`.
+190. **Location 5 — `removeConnectionsFor()`** (~line 1058): add lowercased display-name branches with the deletion guards (`!targetBeingDeleted` / `!sourceBeingDeleted`).
+191. **Location 6 — mouseup handler** (~line 1451, the `window` mouseup inside `initCanvasEvents()` that completes a connection — NOT the drag-end mouseup in `makeDraggable()` at ~721): add lowercased display-name branches with `'add'` instead of `'remove'`.
+192. Use the classMap key in Location 1 and the appropriate normalized key in `AGENTS_NEVER_START_OTHERS` in Location 2.
+193. Use the exact lowercased display name (`name.toLowerCase()`) in Locations 4, 5, 6 (connection handlers).
 194. Confirm the connector symbol `update<Pascal>Connection` is referenced identically in all locations (case-exact identifier).
 195. If the agent has a special connection shape, mirror the sibling that shares that shape (Forker for A/B, Counter for L/G, etc.) at every location.
 196. Do NOT forget any of the 6 locations — missing one silently breaks creation, removal, undo, redo, or `.flw` load.
@@ -417,8 +423,8 @@ The settings dialog adds no agent or tool. See
 # PHASE 11 — Frontend JS: undo/redo, .flw load, globals
 
 201. Open `Tlamatini/agent/static/agent/js/acp-canvas-undo.js`.
-202. Find an existing `update<Sibling>Connection` reference and mirror it in the UNDO section (SPACED form, `'add'` action).
-203. Mirror it again in the REDO section (SPACED form, `'remove'` action).
+202. Find an existing `update<Sibling>Connection` reference and mirror it in the UNDO section (lowercased display name, `'add'` action).
+203. Mirror it again in the REDO section (lowercased display name, `'remove'` action).
 204. Open `Tlamatini/agent/static/agent/js/acp-file-io.js`.
 205. In `restoreAgentConnection`'s SOURCE-side switch, add `case '<space>': await update<Pascal>Connection(sourceId, targetId, 'add', 'target'); break;`.
 206. In `restoreAgentConnection`'s TARGET-side switch, add `case '<space>': await update<Pascal>Connection(targetId, sourceId, 'add', 'source'); break;`.
@@ -430,7 +436,7 @@ The settings dialog adds no agent or tool. See
 212. If the agent introduces any other new global JS symbol, add it to `eslint.config.mjs` too.
 213. Confirm the `.flw` load path calls `updateCanvasContentSize()` after restoring positions (it does generically — just don't break it).
 214. Confirm no JS edit appends a node to `#submonitor-container` instead of `#canvas-content` (coordinate-frame contract).
-215. Re-read all undo/redo/file-io edits as a group for name-form (all SPACED) and action correctness.
+215. Re-read all undo/redo/file-io edits as a group for name-form (exact lowercased display names) and action correctness.
 
 ---
 
@@ -495,7 +501,7 @@ The settings dialog adds no agent or tool. See
 260. Set `poll_window_seconds=N` only if the default 8 is wrong (short agents can lower it).
 261. Set `long_running=True` only for watch-loop agents.
 262. Confirm the spec is picked up via `WRAPPED_CHAT_AGENT_BY_TOOL_NAME` — no edits needed in `mcp_agent.py`/`tools.py` for the launcher itself.
-263. Create a SECOND migration `Tlamatini/agent/migrations/<NNNN+1>_add_chat_agent_<lower>_tool.py` that seeds the `Tool` row (mirror the sibling's Tool migration; the Tool toggles the dynamic tool UI).
+263. Seed `Tool` in the agent migration or a dependent migration. Apply the wrapper gate and preserve existing preferences.
 264. In that migration, set the Tool's description to `Chat-Agent-<Display>` consistently with the spec.
 265. Confirm the wrapped agent's `config.yaml` keys exactly match the `example_request` field names (mismatch = silent default fallback).
 266. Add `<lower>` to `tools.py::_PROMOTE_SECTION_FIELDS_BY_TEMPLATE_DIR` if you want a section field (e.g. `output_path`) surfaced at the top level of the wrapped tool's JSON result (Camcorder/Recorder do this).
@@ -507,7 +513,7 @@ The settings dialog adds no agent or tool. See
      • **DO NOT ADD** a desktop-UI or hardware agent (tier C — Keyboarder/Mouser/Windower/Playwrighter/STM32er/ESP32er/Arduiner/ESPHomer/Blenderer/Unrealer): Angela keeps these ungated for SPEED because the operation is visible while it happens.
      • **DO NOT ADD** read-only / observational / management-polling tools.
      `agent/test_ask_execs_allowlist.py` pins this in BOTH directions and fails if you get it wrong.
-269. If the wrapped tool is READ-ONLY/polling and should NOT be prompted, add its name to `_MANAGEMENT_TOOLS` and/or `_TOOL_QUOTA_EXEMPT` in `mcp_agent.py` (and it is likely already absent from `_EXEC_REPORT_TOOLS`).
+269. Reserve `_MANAGEMENT_TOOLS` and `_TOOL_QUOTA_EXEMPT` for designated helpers. Verification and other observational wrappers still require Exec Report capture. Ask Execs membership is independent.
 270. Confirm the wrapped tool returns JSON with `run_id`, `status`, `log_excerpt`, `runtime_dir`, `log_path`.
 271. Confirm launching creates a runtime copy under `agents/pools/_chat_runs_/<lower>_<N>_<id>/`.
 272. If the agent runs a desktop/visible GUI when launched from chat, recall the dogfooding rule: foreground + `dangerouslyDisableSandbox` (Phase 25). ⚠️ **That is PRODUCT behaviour, not a licence to verify invisibly**: Multi-Turn suppresses visible consoles for a wrapped tool by default, but **every TEST and every verification you run is VISIBLE and FOREGROUND, always** (Angela's hard rule). When you need to SEE the agent work, launch it foreground with `dangerouslyDisableSandbox: true` / `execute_forked_window: true`, or pass the agent's own visibility knob (Playwrighter `headless: false` + `hold_open_seconds`).
@@ -608,22 +614,22 @@ The settings dialog adds no agent or tool. See
 
 > ⚠️ **MANDATORY DIRECTIVE — NON-NEGOTIABLE (Angela, 2026-06-07):** if the agent is **Multi-Turn-capable** (it has a wrapped `chat_agent_<lower>` tool from Phase 14), you **MUST** create **at least ONE** example prompt for it in the **Catalog of Prompts** (the `#prompts-catalog`, seeded via a `Prompt`-model migration). This is a hard completion gate, NOT optional: a Multi-Turn agent shipped **without** at least one catalog prompt is an **INCOMPLETE** agent and the task is **not done**. (Canvas-only agents with no Multi-Turn tool are exempt — but every Multi-Turn agent needs its catalog prompt.) Do NOT skip this phase for a Multi-Turn agent under any circumstance.
 
-340. **(MANDATORY for Multi-Turn agents)** Seed **at least one** demo prompt (1 simple is the REQUIRED minimum; tiered basic/medium/hard like STM32er #63/#64/#65 is the gold standard). Skipping this for a Multi-Turn-capable agent is a defect — the agent is not considered finished until it has a catalog prompt.
-341. Read the prompts-catalog CONTIGUITY contract (relaxed to fallback-only in v1.38.1): the primary load is ONE `GET /agent/list_prompts/` call returning ALL prompts grouped by `category`; the legacy probe-loop fallback is gap-tolerant, order = `promptName` suffix, `idPrompt` stays contiguous. **Since migration 0181 (2026-07-20) the DISPLAY ORDER inside a section is `sort_rank`, NOT `idPrompt`** — the view orders by (category rank, `sort_rank`, `idPrompt`). So APPEND at max(id)+1 as always AND set `sort_rank` to the slot your prompt belongs in (ranks step by 10; rank 10 is RESERVED for the section's Step-by-Step opener; 0 = unranked and sorts LAST). Sections must read least-complex → most-complex, prerequisites first. Without a `sort_rank` your new prompt is visible but pinned to the END of its section.
-341b. **A NEW SECTION COSTS TWO PROMPTS (2026-09-12, VOICE COMMANDS).** Adding a category means (a) a `('<key>', '<Label>')` entry in `views.PROMPT_CATEGORY_ORDER` at the position you actually want (`voice_commands` sat at **index 0**, ahead of Getting Started, by Angela's instruction, until v1.96.1 removed it) AND (b) a **Step-by-Step opener at `sort_rank` 10**, added to `expected_first` in `test_prompt_catalog_contiguous.py` in the same pass. Two tests enforce it: `test_known_section_openers` (a live section absent from the map) and `test_every_section_opens_with_a_genuine_step_by_step_wizard` (the opener's CONTENT must name the Step-by-Step checkbox and promise to WAIT). Nothing else changes — the catalog modal is data-driven, so no JS/CSS/template edit and no `STATIC_VERSION` bump. Frozen historical migrations that mirror the order (`0179`'s `_CATEGORY_ORDER`) stay untouched.
-341c. **THE MODE BADGES ARE DERIVED FROM YOUR TEXT — you cannot set them.** `tools_dialog.js::classifyPromptModes` scrubs every `do not use …` clause FIRST, then scans: an `acp_*` / `invoke_skill` / `list_skills` token ⇒ **ACPX** (implies Multi-turn); `chat_agent_*` or "multi-turn" ⇒ **Multi-turn**; the **hyphenated** `step-by-step` token (near tick/check/enable, or followed by wizard/checkbox/mode/…) ⇒ **Step-by-Step**; every non-one-shot card also gets **Exec-report**. So: to make a card ACPX you must NAME an ACPX tool in a NON-forbidding sentence (parking it inside "do not use …" deletes the badge silently); to keep a card off Step-by-Step never write the hyphenated token (numbered "Step 1 / Step 2" is safe). Worked example: `agent/migrations/0201_add_voice_commands_section.py` (that section was removed in v1.96.1).
+340. **Mandatory for Multi-Turn agents.** Seed at least one safe example for every wrapped agent. For a sequence of increasing difficulty, see STM32er cards **#57–59** in **Firmware & IoT**.
+341. Seed new `Prompt` rows in `agent/migrations/<NNNN>_add_<name>_demo_prompts.py` at `max(idPrompt) + 1` with `promptName='prompt-<N>'`, `promptContent`, `category` and `sort_rank`. Leave gaps intact. `GET /agent/list_prompts/` groups visible rows by `views.PROMPT_CATEGORY_ORDER`, then `sort_rank` and `idPrompt`. Use increments of 10, prerequisites first. Reserve 10 for the Step-by-Step opener and keep 0 last. Register new labels in `views.PROMPT_CATEGORY_ORDER` and each guided opener in `agent/test_prompt_catalog_contiguous.py` (`expected_first`). The opener must name the checkbox and wait for the user. The legacy fallback tolerates gaps, with `MAX_PROMPTS=256`. Keep 90–93 retired, 121–122 hidden, Getting Started first and `voice_commands` absent. See `agent/test_voice_commands_catalog.py`.
+341b. A new category needs a guided opener and a useful task. Run `test_known_section_openers` and `test_every_section_opens_with_a_genuine_step_by_step_wizard`. The catalog reads categories from the API. Leave historical migrations intact.
+341c. `tools_dialog.js::classifyPromptModes` reads the text. `chat_agent_*` or Multi-Turn sets Multi-Turn and Exec Report. A supported ACPX tool or skill also enables ACPX. Keep prohibited tools inside a separate “do not use …” clause for the ACPX scan. Mention the Step-by-Step checkbox explicitly for guided pacing. Test the resulting badges and switches.
 342. Find the current highest `idPrompt` and the next free slot (read the latest prompt-seeding migration; the catalog cap is `MAX_PROMPTS=256` in `tools_dialog.js`).
-343. Create a migration `Tlamatini/agent/migrations/<NNNN+k>_add_<lower>_demo_prompts.py` that seeds rows into the prompts model.
+343. Seed the ranked prompts in the agent migration or a dependent migration.
 344. Each demo prompt should drive the new agent (via `chat_agent_<lower>` if Multi-Turn) with a realistic, SAFE task.
 345. Make the prompts SAFE to run repeatedly (the daily chat test may execute them) — no destructive operations.
-346. Style the prompt banner to MIRROR a recent demo (e.g. ST-blue for STM32er; pick a theme matching the agent's CSS gradient) — copy the HTML banner pattern from the sibling's prompt migration.
-347. Set each prompt's mode expectation correctly: Multi-Turn ON for operator prompts; the prompt-catalog mode badges (one-shot/multi-turn/ACPX) auto-set the toolbar toggles, so phrase the prompt so the classifier infers the right modes (scrub any "do NOT use acp_spawn" clause that would confuse the classifier).
+346. **Card text**. Give each prompt a short task title. Keep simple requests direct. Put user fields `[[ … ]]` first when needed and state what to do if they are empty. Name any optional default and stop for missing required data. Reserve `{{ … }}` for runtime values and `< … >` for report slots. Preserve exact tool calls, permissions, limits, stop conditions and expected output. Use safe, repeatable `chat_agent_<name>` tasks and follow the Temp/Templates policy for scratch paths.
+347. Verify Multi-Turn and Exec Report on each operator prompt. The Playwright test checks the draft and toolbar switches in Chrome without sending the prompt. Verify the wrapper separately.
 348. APPEND at `max(idPrompt)+1`. Gaps are tolerated (the primary load is one grouped `list_prompts` call and the legacy probe loop is gap-tolerant), so do not manufacture contiguity by touching another row.
 349. Implement the reverse migration to delete the seeded prompts.
 350. Set `dependencies` on the previous migration.
 351. Run a quick round-trip: `makemigrations --check` clean + a `sqlmigrate` mental check that rows insert.
 352. **⚠️ NEVER RENUMBER AN EXISTING PROMPT.** To place a card earlier in its section, give the NEW row a lower `sort_rank` — that is exactly why `sort_rank` exists (migration 0181) and why no renumber has been needed since. `list_prompts_view` orders by (category rank, `sort_rank`, `idPrompt`), so identity and position are independent. Migration 0179's catalog-wide renumber was a ONE-TIME, Angela-authorised reorganization and is frozen history; do not repeat it and do not rewrite historical migrations.
-353. Document the new catalog range (e.g. "catalog now 1–66") for the memory + docs.
+353. Record the new visible count and card IDs in the [catalog guide](../../../docs/prompt-catalog.md) and current manuals.
 354. Confirm the prompts appear in the `#prompts-catalog` modal after migrate (Phase 25 live check).
 355. Confirm each prompt's title/description clearly names the agent so Angela can find it.
 
@@ -651,7 +657,7 @@ The settings dialog adds no agent or tool. See
 373. Update any `BookOfTlamatini.md` "Recent Updates" narrative entry if Angela maintains it for releases.
 374. Confirm `agents_descriptions.md` is shipped by `build.py` next to the exe (it is — just don't break it) so tooltips work in frozen mode.
 375. Re-grep the repo for the OLD agent count to catch any stray count you missed.
-375b. **⚠️ A COUNT BUMP IS NOT A CATALOG ENTRY (learned the hard way 2026-08-23).** Bumping every "N → N+1" still leaves the per-agent TABLES stale, because they sit BESIDE the counts rather than in them. Grep for a **SIBLING AGENT'S NAME** (e.g. `Video-Analyzer`), not for the old number, and check every hit: the Ask-Execs tier table in `docs/claude/multi-turn.md`; the `_EXEC_REPORT_TOOLS` map quoted in `docs/claude/exec-report.md`; FlowCreator's **Quick-Reference capability table** AND its **Agent Selection Priority Rules** (both in `agentic_skill.md`, both separate from the numbered entry you already added); the self-knowledge bullet + counts in `agent/Tlamatini.md` (injected into `prompt.pmt` under `--self-modify` — since 2026-10-03 also in EVERY source/dev run, because dev mode is always self-able, and ONLY while the toolbar's **Self-modify** switch is ON: OFF, or locked OFF on a model too small to hold it, sends one short line instead; so never rely on Tlamatini.md alone to make the new agent discoverable — the wrapped spec's `purpose` travels with the tool itself); `KIMI.md`'s §13 catalog row; and `BookOfTlamatini.md`'s **Bestiary AND Glossary** tables. Leave DATED release notes alone — rewriting shipped history is a lie.
+375b. **⚠️ A COUNT BUMP IS NOT A CATALOG ENTRY (learned the hard way 2026-08-23).** Bumping every "N → N+1" still leaves the per-agent TABLES stale, because they sit BESIDE the counts rather than in them. Grep for a **SIBLING AGENT'S NAME** (e.g. `Video-Analyzer`), not for the old number, and check every hit: the Ask-Execs tier table in `docs/claude/multi-turn.md`; the `_EXEC_REPORT_TOOLS` map quoted in `docs/claude/exec-report.md`; FlowCreator's **Quick-Reference capability table** AND its **Agent Selection Priority Rules** (both in `agentic_skill.md`, both separate from the numbered entry you already added); the self-knowledge bullet + counts in `agent/Tlamatini.md` (injected into `prompt.pmt` under `--self-modify` — since 2026-10-03 also in EVERY source/dev run, because dev mode is always self-able, and ONLY while the toolbar's **Self-modify** switch is ON: OFF, or locked OFF on a model too small to hold it, sends one short line instead; so never rely on Tlamatini.md alone to make the new agent discoverable — the wrapped spec's `purpose` travels with the tool itself); `KIMI.md`'s `13 catalog row; and `BookOfTlamatini.md`'s **Bestiary AND Glossary** tables. Leave DATED release notes alone — rewriting shipped history is a lie.
 376. Confirm every doc uses the EXACT `<Display>` casing (run the naming-skill quick-check grep).
 
 ---
@@ -755,7 +761,7 @@ The settings dialog adds no agent or tool. See
 454. Confirm `python -c "import yaml; yaml.safe_load(open('...config.yaml'))"` still parses.
 455. Confirm `eslint` recognizes the new global (no `no-undef` for `update<Pascal>Connection`).
 456. Confirm the migration numbering has no gaps/duplicates with `Glob`.
-457. Confirm the prompts catalog is contiguous (no gap that would break the dropdown).
+457. Use a short task title, preserve tool names and guards, and rank the card without changing existing IDs. Run `python/python.exe -u scripts/prompt_catalog_visible.py` and keep Chrome in the foreground.
 458. Re-read your scratch/pivot note and tick every file you intended to touch.
 
 ---
@@ -774,7 +780,7 @@ The settings dialog adds no agent or tool. See
 468. To dogfood via Tlamatini's pool (not Claude's own tools): copy the agent to an isolated runtime dir, write a tailored `config.yaml`, run `python <lower>.py`, then read `<lower>.log` for the result.
 469. In chat with Multi-Turn ON, ask the LLM to run the agent (`Run <Display> with ...`) and confirm `chat_agent_<lower>` fires and returns the JSON result.
 470. Toggle Exec Report ON — for EVERY Multi-Turn agent, observational included — and confirm the `List of <Display> Operations` table renders (with the native gradient if you added the optional CSS).
-471. If state-changing, toggle Ask Execs ON and confirm the Proceed/Deny prompt appears before the tool runs.
+471. Toggle Ask Execs ON and verify that the Proceed/Deny prompt follows `_ASK_EXECS_REQUIRED_TOOLS`. Verify Exec Report capture separately for every wrapper.
 472. Run the new demo prompt(s) from the catalog and confirm they execute end-to-end.
 473. Confirm the FlowHypervisor (start it on a flow with the agent) does NOT falsely flag the agent's normal output/timing.
 474. Confirm the command watchdog does not kill the agent's legitimate long-but-working run (if applicable).
@@ -793,14 +799,14 @@ The settings dialog adds no agent or tool. See
 482. ☐ `agent/agents/<lower>/<lower>.py` (boilerplate, `_IS_REANIMATED` before `basicConfig`, PID, concurrency guard, target trigger, INI_SECTION, temp guard, no `agent.*` import).
 483. ☐ `agent/agents/<lower>/config.yaml` (all params + connection fields, empty-string secrets, real numeric types).
 484. ☐ `views.py::update_<lower>_connection_view` + `urls.py` route.
-485. ☐ Migration `<NNNN>_add_<lower>.py` (Agent row, exact `<Display>` casing).
-486. ☐ Migration `<NNNN+1>_add_chat_agent_<lower>_tool.py` (Tool row) — if Multi-Turn.
+485. ☐ Migration seeds the Agent row with exact `<Display>` casing.
+486. ☐ Multi-Turn migration seeds the Tool row and ranked prompt. These can share the Agent migration.
 487. ☐ `parametrizer.py::SECTION_AGENT_TYPES` + `agent_contracts.py::_PARAMETRIZER_OUTPUT_FIELDS` — if a source. (`views.PARAMETRIZER_SOURCE_OUTPUT_FIELDS` is DERIVED; never hand-edit it.)
 488. ☐ `agentic_control_panel.css` unique gradient (normal + hover).
 489. ☐ `acp-agent-connectors.js` connector `update<Pascal>Connection`.
-490. ☐ `acp-canvas-core.js` × 6 (classMap HYPHEN, NEVER_START HYPHEN, populateAgentsList shared helper, removeConnection/removeConnectionsFor/mouseup SPACED).
-491. ☐ `acp-canvas-undo.js` undo + redo (SPACED).
-492. ☐ `acp-file-io.js` both switches (SPACED).
+490. ☐ `acp-canvas-core.js` × 6 (classMap HYPHEN, NEVER_START HYPHEN, populateAgentsList shared helper, removeConnection/removeConnectionsFor/mouseup lowercased display name).
+491. ☐ `acp-canvas-undo.js` undo + redo (lowercased display name).
+492. ☐ `acp-file-io.js` both switches (lowercased display name).
 493. ☐ `/* global */` in 3 JS files + `eslint.config.mjs` global.
 494. ☐ `agentic_control_panel.html` inputs/outputs connector cardinality correct (only special-shape agents touch rendering).
 495. ☐ Config dialog (`canvas_item_dialog.js`) renders all keys (generic — bespoke only for special widgets).
@@ -810,7 +816,7 @@ The settings dialog adds no agent or tool. See
 499. ☐ `agent_page_chat.js::_mapToolArgsToAgentConfig` branch — if Multi-Turn.
 500. ☐ `flowcreator/agentic_skill.md` entry + capability table + categories + selection-priority.
 501. ☐ `flowhypervisor/monitoring-prompt.pmt` SHORT/LONG list + SPECIAL NOTES + markers + TYPICAL TIMING + DO-NOT-FLAG.
-502. ☐ Demo-prompt migration (contiguous catalog, safe prompts, mode badges) + banner styling.
+502. ☐ Safe prompt migration, stable IDs, rank, short title, expected badges and visible preview.
 503. ☐ Docs: `agents_descriptions.md`, `README.md` (counts/tree/tables/glossary/changelog/API), `CLAUDE.md`, `docs/claude/agents.md`, `package.json` version.
 503b. ☐ `agents/model_settings.py` FIELDS entry + `"@config"` in the template YAML + a real consumer — if the agent uses a model/engine/voice (Phase 8b).
 503c. ☐ `python scripts/update_flow_catalog.py` run AND `--check` green (regenerates `flow_catalog.json`; `SECTION_AGENT_TYPES` derives from it).
@@ -827,7 +833,7 @@ The settings dialog adds no agent or tool. See
 
 # Pitfalls index (the silent-failure traps — re-read before declaring done)
 
-510. **Naming drift** — the real source of truth is `agent_paths.display_name_from_agent_type` (the boot repopulate wipes + re-derives `agentDescription` every start; keep the migration and `chat_agent_registry.display_name` byte-identical to it); CSS classMap (HYPHEN), connection handlers (SPACED), connector symbol (PascalCase), INI token (CAPS) each transform it differently. **Fix it in the RESOLVER OVERRIDE MAP FIRST** (`agent_paths.py::display_name_from_agent_type`), then align the migration, `chat_agent_registry.display_name`, the `data-content` CSS attribute, the `_agentPurpose` key and every derived identifier. Fixing the migration first is useless — the next boot overwrites it. Never rely on generic title-casing, and preserve intentional hyphens and spaces exactly.
+510. **Naming drift** — the real source of truth is `agent_paths.display_name_from_agent_type` (the boot repopulate wipes + re-derives `agentDescription` every start; keep the migration and `chat_agent_registry.display_name` byte-identical to it); CSS classMap (HYPHEN), connection handlers (lowercased display name), connector symbol (PascalCase), INI token (CAPS) each transform it differently. **Fix it in the RESOLVER OVERRIDE MAP FIRST** (`agent_paths.py::display_name_from_agent_type`), then align the migration, `chat_agent_registry.display_name`, the `data-content` CSS attribute, the `_agentPurpose` key and every derived identifier. Fixing the migration first is useless — the next boot overwrites it. Never rely on generic title-casing, and preserve intentional hyphens and spaces exactly.
 511. **Empty-string overwrites** — writing `config.field=''` (view, flow-generator, dialog) destroys the template default via the deep-merge. Always omit-if-empty / use the `set()` helper.
 512. **Pool-name cardinal mismatch** — emit `<lower>_N` (underscore + cardinal), never bare `<lower>` or `<lower>-N`, into connection lists, or the Starter fails on the first hop.
 513. **Forgetting `_IS_REANIMATED`** — without the marker before `basicConfig`, the log truncates on every resume.
@@ -840,7 +846,7 @@ The settings dialog adds no agent or tool. See
 520. **Temp/Templates outside Tlamatini** — scratch → `<app>/Temp`, scaffold → `<app>/Templates`; never `C:\Temp`/`%TEMP%`/bare `tempfile`.
 521. **Payload whitelist** — don't disturb `UnifiedAgentChain.invoke`'s rebuild whitelist (`acpx_enabled`/`exec_report_enabled`/`ask_execs_enabled`/`conversation_user_id`/`multi_turn_enabled`).
 522. **Parametrizer field-list drift** — edit only `agent_contracts._PARAMETRIZER_OUTPUT_FIELDS`, then regenerate and verify the flow catalog. `parametrizer.SECTION_AGENT_TYPES` derives membership from that catalog; never hand-edit it. ⚠️ **`views.PARAMETRIZER_SOURCE_OUTPUT_FIELDS` is DERIVED** — literally `= get_parametrizer_source_fields()` — so hand-editing it is a no-op at best and fresh drift at worst. (This entry said "three lists" until 2026-09-06; it was wrong, and following it would have sent you to edit a computed value.) Pin the coupling with a test that reads BOTH sides — lift the agent's `outcome` dict by AST and compare it to the registry tuple — never with a typed count. See `agent/test_pdfer_nuance_layout.py::ContractCoherenceTests`.
-523. **Catalog contiguity** — a gap in `idPrompt` breaks the prompts dropdown at the first missing slot.
+523. **Catalog IDs.** Gaps are valid. Append at `max(idPrompt) + 1` and use `sort_rank` for display order. Preserve existing IDs.
 524. **FlowHypervisor false positives** — a long-running/observational/structured-output agent without its SPECIAL NOTES gets wrongly flagged as stuck or errored.
 525. **Watchdog** — keep child processes making progress and fed EOF on stdin; never block with zero CPU+IO.
 526. **Frozen vs source** — source instance reflects edits immediately; frozen `C:\Tlamatini` needs `python build.py` + reinstall. State this every time.

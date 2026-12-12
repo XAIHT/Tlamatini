@@ -570,6 +570,21 @@ class UnifiedFileContextGatingTests(TestCase):
 
 
 class PromptValidationDecisionTests(TestCase):
+    def _outside_directory(self):
+        # The application's own Temp is normally allowed. Use a controlled
+        # allowlist instead of skipping both negative tests on such machines.
+        base = Path(__file__).resolve().parents[2] / 'Temp'
+        base.mkdir(exist_ok=True)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=base)))
+        allowed = root / 'allowed'
+        outside = root / 'outside'
+        allowed.mkdir()
+        outside.mkdir()
+        self.enterContext(patch.object(path_guard, '_ALLOWED_DIRS', [str(allowed.resolve()).lower()]))
+        self.assertTrue(is_path_allowed(str(allowed)))
+        self.assertFalse(is_path_allowed(str(outside)))
+        return str(outside)
+
     def test_seeded_prompts_use_deterministic_validation_only(self):
         seeded_prompts = _load_seeded_prompt_contents()
         self.assertGreater(len(seeded_prompts), 0)
@@ -581,10 +596,7 @@ class PromptValidationDecisionTests(TestCase):
                 self.assertIsNone(result, msg=prompt)
 
     def test_explicit_outside_absolute_path_is_rejected_deterministically(self):
-        outside_dir = tempfile.mkdtemp()
-        self.addCleanup(lambda: shutil.rmtree(outside_dir, ignore_errors=True))
-        if is_path_allowed(outside_dir):
-            self.skipTest('Temporary directory unexpectedly falls inside allowed paths.')
+        outside_dir = self._outside_directory()
 
         outside_file = os.path.join(outside_dir, 'secret.txt')
         prompt = f"Open {outside_file}, please."
@@ -601,10 +613,7 @@ class PromptValidationDecisionTests(TestCase):
         self.assertIn('not relative routes/paths are allowed', result)
 
     def test_informational_prompt_with_outside_path_can_use_llm_fallback(self):
-        outside_dir = tempfile.mkdtemp()
-        self.addCleanup(lambda: shutil.rmtree(outside_dir, ignore_errors=True))
-        if is_path_allowed(outside_dir):
-            self.skipTest('Temporary directory unexpectedly falls inside allowed paths.')
+        outside_dir = self._outside_directory()
 
         outside_file = os.path.join(outside_dir, 'secret.txt')
         prompt = f'Explain why the code hardcodes "{outside_file}" and why that is risky.'
@@ -5993,10 +6002,9 @@ class AgentDescriptionsCoverageTests(TestCase):
 
     def test_normalization_is_idempotent_and_punctuation_insensitive(self):
         # Sanity: the normalizer collapses every variant of an identifier
-        # to the same key, so 'Kyber-KeyGen' / 'kyber keygen' / 'kyberkeygen'
-        # all hit the same dict slot.
-        for variant in ('Kyber-KeyGen', 'kyber keygen', 'KyberKeyGen', 'KYBER_KEYGEN'):
-            self.assertEqual(views._normalize_agent_purpose_key(variant), 'kyberkeygen')
+        # to the same lookup key within the published agent family.
+        for variant in ('LegacyBufferKeys', 'legacy buffer keys', 'legacybufferkeys', 'LEGACY_BUFFER_KEYS'):
+            self.assertEqual(views._normalize_agent_purpose_key(variant), 'legacybufferkeys')
         for variant in ('Instant Messaging Doctor', 'instant-messaging-doctor', 'INSTANT_MESSAGING_DOCTOR'):
             self.assertEqual(views._normalize_agent_purpose_key(variant), 'instantmessagingdoctor')
 

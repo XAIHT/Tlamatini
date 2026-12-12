@@ -76,7 +76,7 @@ _DISPLAY_TO_CANONICAL = {
     "Summarize Text": "Summarizer",
     "Move File": "Mover",
     "Kyber Deciph": "Kyber-DeCipher",
-    "Kyber Keygen": "Kyber-KeyGen",
+    "LegacyBufferKeys": "LegacyBufferKeys",
     "Kyber Cipher": "Kyber-Cipher",
 }
 

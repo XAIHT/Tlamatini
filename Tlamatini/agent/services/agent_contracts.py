@@ -82,6 +82,36 @@ def _contract(agent_type: str, **kwargs: Any) -> AgentContract:
 
 
 _PARAMETRIZER_OUTPUT_FIELDS: dict[str, tuple[str, ...]] = {
+    "kyberkeygen": (
+        "status", "success", "operation", "algorithm", "output_path",
+        "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid",
+        "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial",
+    ),
+    "kyberencryptor": (
+        "status", "success", "operation", "algorithm", "output_path",
+        "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid",
+        "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial",
+    ),
+    "kyberdecryptor": (
+        "status", "success", "operation", "algorithm", "output_path",
+        "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid",
+        "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial",
+    ),
+    "kybersigner": (
+        "status", "success", "operation", "algorithm", "output_path",
+        "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid",
+        "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial",
+    ),
+    "kyberverifsign": (
+        "status", "success", "operation", "algorithm", "output_path",
+        "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid",
+        "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial",
+    ),
+    "kybercertissuer": (
+        "status", "success", "operation", "algorithm", "output_path",
+        "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid",
+        "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial",
+    ),
     "apirer": ("url", "response_body"),
     "gitter": ("git_command", "response_body"),
     # `returncode` / `success` added 2026-08-16: `status` used to carry kubectl's
@@ -123,7 +153,7 @@ _PARAMETRIZER_OUTPUT_FIELDS: dict[str, tuple[str, ...]] = {
     "file_extractor": ("file_path", "response_body"),
     "prompter": ("model", "response_body"),
     "flowcreator": ("model", "status", "flw_path", "flow_filename", "agent_count", "connection_count", "response_body"),
-    "kyber_keygen": ("public_key", "private_key"),
+    "legacybufferkeys": ("public_key", "private_key"),
     "kyber_cipher": ("encapsulation", "initialization_vector", "cipher_text"),
     "kyber_decipher": ("deciphered_buffer",),
     "de_compresser": ("operation", "extension", "input", "output", "passwordless", "success", "response_body"),

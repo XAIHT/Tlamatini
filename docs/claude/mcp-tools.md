@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Creating a New MCP or Tool
 
-> Latest released version: **[v1.105.1](../changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../changes/2026-12-12-v2.0.0.md)**.
 
 ## Existing Interactor tool: multiple documents
 
@@ -112,7 +112,11 @@ tool/flow arguments; do not volunteer hardcoded model names. External MCP server
 and ACPX CLI provider models retain their own settings. See
 [model configuration](../model_configuration.md) for all 38 fields and checks.
 
-**Full guide**: `Tlamatini/.mcps/create_new_mcp.md`
+## Post-quantum tools in chat and stdio
+
+KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign and KyberCertIssuer are native workflow templates. Chat uses one wrapper per template in `chat_agent_registry.py`. The root stdio server derives each tool from the directory name and `config.yaml`. All six use the local engine. They require no additional context provider, external MCP server or ACPX registration.
+
+Use the [tool name matrix](../../TLAMATINI_MCP.md), [file and certificate guide](../post-quantum-agents.md), [installed create-new-MCP skill](../../Tlamatini/agent/skills_pkg/create_new_mcp/SKILL.md) and [MCP integration guide](../../Tlamatini/.mcps/create_new_mcp.md). Keep `chat_agent_kyberkeygen` distinct from the legacy `chat_agent_legacybufferkeys`.
 
 ## First Decision: Classify the request
 
@@ -226,7 +230,7 @@ The `GET` payload also carries a **`runtime`** block (availability + path + `sou
 
 ### Static triage from chat: the MCP Doctor agent (#78)
 
-The **MCP Doctor** workflow agent (canvas + wrapped `chat_agent_mcp_doctor`) does **STATIC catalog triage with no live connect**: transport, runtime (docker / npx / uvx / python / node / …), command-on-PATH, placeholder-secret detection, blockers, and a next-step. It emits `INI_SECTION_MCP_DOCTOR` (a Parametrizer source) and is captured automatically in the Exec Report. Seeded by migrations 0141/0142/0143 (Agent row / `Chat-Agent-MCP-Doctor` Tool row / demo prompt 81). See `docs/claude/agents.md` (MCP Doctor entry).
+The **MCP Doctor** workflow agent (canvas + wrapped `chat_agent_mcp_doctor`) does **STATIC catalog triage with no live connect**: transport, runtime (docker / npx / uvx / python / node / …), command-on-PATH, placeholder-secret detection, blockers, and a next-step. It emits `INI_SECTION_MCP_DOCTOR` (a Parametrizer source) and is captured automatically in the Exec Report. Migrations 0141–0143 seeded the Agent row, the `Chat-Agent-MCP-Doctor` Tool row and the original demo at ID 81. In the current catalog, choose **#41 · Check external MCP connections**. See `docs/claude/agents.md` (MCP Doctor entry).
 
 ### Contrast: External MCPs vs the other MCP-ish surfaces
 
@@ -289,7 +293,7 @@ Implemented via `_disabled_skill_names()` in `agent/acpx/tools.py` — fails ope
 
 Mouser now resolves explicit physical, window and screenshot coordinates; Keyboarder binds Unicode/key delivery to a verified window; Shoter publishes capture geometry. `input_sent` is delivery evidence, not application success, and a failed or interrupted input segment must be observed before replay.
 
-Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 87 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
+Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 93 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
 
 See [configuration, examples and limitations](../desktop-input-and-flow-contracts.md), the [complete generated coverage inventory](../agent-coverage.md), and the [GUI-Manager design](../GUI-Manager-design.md).
 

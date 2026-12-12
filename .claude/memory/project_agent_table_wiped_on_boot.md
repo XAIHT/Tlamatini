@@ -7,9 +7,11 @@ metadata:
   originSessionId: 69614274-24d6-4daa-92af-01a874c256f6
   modified: 2026-07-26T22:07:01.779Z
 ---
-> Latest released version: **[v1.105.1](../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
+
+> **Current names · 2026-12-12** — Use `services.agent_paths.display_name_from_agent_type` for the canonical name when the agent table is rebuilt. The old `Kyber-KeyGen` and `kyber_keygen` spellings in historical notes and saved flows refer to `LegacyBufferKeys` (`legacybufferkeys`). Resolve them before removing punctuation. Reserve `KyberKeyGen` (`kyberkeygen`) for the ML-KEM and ML-DSA file workflows.
 
 **`AgentConfig.ready()` runs `Agent.objects.all().delete()` on EVERY startup** and
 rebuilds the table from the `agents/` folder listing (`agent/apps.py`, ~line 236).

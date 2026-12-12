@@ -91,7 +91,31 @@ SOURCE_TREES = (
     ("Tlamatini/jd-cli", "jd-cli"),
     ("security", "security"),
 )
+PQC_TEMPLATES = (
+    "kyberkeygen", "kyberencryptor", "kyberdecryptor",
+    "kybersigner", "kyberverifsign", "kybercertissuer",
+)
+PRIVATE_KEY_SUFFIXES = (".p8", ".dpapi")
+# During an unstaged rename Git still lists the old files. Redirect only
+# these exact tracked paths, and require the replacements in every package.
+RENAMED_TEMPLATES = {
+    "Tlamatini/agent/agents/kyber_keygen/kyber_keygen.py":
+        "Tlamatini/agent/agents/legacybufferkeys/legacybufferkeys.py",
+    "Tlamatini/agent/agents/kyber_keygen/config.yaml":
+        "Tlamatini/agent/agents/legacybufferkeys/config.yaml",
+}
 ROOT_SOURCES = {
+    "Tlamatini/agent/agents/legacybufferkeys/legacybufferkeys.py": "agents/legacybufferkeys/legacybufferkeys.py",
+    "Tlamatini/agent/agents/legacybufferkeys/config.yaml": "agents/legacybufferkeys/config.yaml",
+    # A package can be internally consistent yet omit a whole agent. Pin each
+    # entry point, its template and its adjacent pool-process dependency.
+    **{
+        f"Tlamatini/agent/agents/{name}/{filename}": f"agents/{name}/{filename}"
+        for name in PQC_TEMPLATES
+        for filename in (f"{name}.py", "config.yaml", "pqc_backend.py")
+    },
+    "docs/post-quantum-agents.md": "docs/post-quantum-agents.md",
+    "docs/verification/2026-12-11-post-quantum-agents.md": "docs/verification/2026-12-11-post-quantum-agents.md",
     "docs/remote-controller.md": "docs/remote-controller.md",
     "Tlamatini/agent/templates/agent/remote_controller.html": "_internal/agent/templates/agent/remote_controller.html",
     "Tlamatini/agent/templates/agent/interactor.html": "_internal/agent/templates/agent/interactor.html",
@@ -162,8 +186,10 @@ REMOTE_RESOURCE = re.compile(r"<(?:script|link)\b[^>]*\b(?:src|href)\s*=\s*['\"]
 
 def ignore_runtime_state(_directory, names):
     """Pool/browser sessions, caches and logs are not agent/skill templates."""
+    template_root = Path(_directory).name.casefold() == "agents"
     return [name for name in names if name in RUNTIME_SKIP_NAMES
-            or name.lower().endswith((".pyc", ".pyo", ".log"))]
+            or (template_root and name.casefold() == "kyber_keygen")
+            or name.lower().endswith((".pyc", ".pyo", ".log", *PRIVATE_KEY_SUFFIXES))]
 
 
 def tree_files(root, *, source=False):
@@ -212,7 +238,7 @@ def validate_preservation_contract(repo):
         not name or name in {".", ".."} or any(c in name for c in "/\\:") for name in names
     ):
         raise RuntimeError("Invalid top-level preserved-user-state contract")
-    app_code = {"_internal", "agents", "agent", "python", "jre", "git", "ms-playwright",
+    app_code = {"_internal", "agents", "docs", "agent", "python", "jre", "git", "ms-playwright",
                 "images", "security", "tlamatinisourcecode", "tlamatini.md", "tlamatini.exe",
                 "build_runtime_assets.py", "apply_update.ps1", MANIFEST_NAME}
     if expected & app_code:
@@ -322,12 +348,19 @@ def validate_source_assets(repo, *, check_tracked=True):
     # the baseline merely because rglob no longer sees it. Snapshots have no Git.
     if check_tracked and (repo / ".git").exists():
         paths = [src for src, _ in SOURCE_TREES if src != "Tlamatini/staticfiles"]
-        result = subprocess.run(
-            ["git", "ls-files", "-z", "--", *paths], cwd=repo,
-            capture_output=True, check=True,
-        )
+        try:
+            # On Windows the CRT can lose empty values when a test restores
+            # the environment. Git distinguishes an empty config from a
+            # missing one. Forward Python's complete environment explicitly.
+            result = subprocess.run(
+                ["git", "ls-files", "-z", "--", *paths], cwd=repo,
+                capture_output=True, check=True, env=os.environ.copy(),
+            )
+        except subprocess.CalledProcessError as exc:
+            detail = (exc.stderr or b"").decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"Cannot inspect tracked runtime sources: {detail or exc}") from exc
         missing = [name for name in result.stdout.decode("utf-8").split("\0")
-                   if name and not (repo / name).is_file()]
+                   if name and not (repo / RENAMED_TEMPLATES.get(name, name)).is_file()]
         if missing:
             raise RuntimeError("Tracked runtime source files are missing: " + ", ".join(missing))
 
@@ -460,6 +493,11 @@ def validate_runtime_document(document, *, expected_version=None):
     files = document.get("files")
     if document.get("schema") != 1 or not isinstance(files, dict) or not files:
         raise RuntimeError("Invalid or empty runtime asset manifest")
+    if any(name.casefold().endswith(PRIVATE_KEY_SUFFIXES) for name in files):
+        raise RuntimeError("Runtime manifest includes a private key file")
+    retired = ("agents/kyber_keygen/", "tlamatinisourcecode/tlamatini/agent/agents/kyber_keygen/")
+    if any(name.casefold().startswith(retired) for name in files):
+        raise RuntimeError("Runtime manifest includes a retired agent template")
     if expected_version is not None and document.get("version") != expected_version:
         raise RuntimeError(
             f"Runtime package version {document.get('version')!r} differs from the requested "

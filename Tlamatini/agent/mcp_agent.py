@@ -327,7 +327,7 @@ _EXEC_REPORT_TOOLS: Dict[str, Tuple[str, str]] = {
     # future direct @tool call into one "List of De-Compresser Operations"
     # table in the Exec Report.
     "chat_agent_de_compresser":  ("decompresser",   "De-Compresser"),
-    "chat_agent_kyber_keygen":   ("kyberkeygen",    "Kyber Keygen"),
+    "chat_agent_legacybufferkeys": ("legacybufferkeys", "LegacyBufferKeys"),
     "chat_agent_kyber_cipher":   ("kybercipher",    "Kyber Cipher"),
     "chat_agent_kyber_deciph":   ("kyberdecipher",  "Kyber Deciph"),
     # Keyboarder is state-changing: every keystroke affects whichever
@@ -3005,9 +3005,13 @@ You have access to the following tools. Use them proactively whenever the user's
 - **Extract text from documents** → `chat_agent_file_extractor` (with path='...')
 - **Summarize text with LLM** → `chat_agent_summarize_text` (with input_text='...')
 - **Send a sub-prompt to LLM** → `chat_agent_prompter` (with prompt='...')
-- **Encrypt data (PQC)** → `chat_agent_kyber_cipher`
-- **Decrypt data (PQC)** → `chat_agent_kyber_deciph`
-- **Generate PQC keys** → `chat_agent_kyber_keygen`
+- **Generate standard PQC keys** → `chat_agent_kyberkeygen` (key_type ML-KEM-1024 for encryption or ML-DSA-87 for signing; explicit absolute output_dir; returns protected private_key_ref)
+- **Encrypt a file (standard PQC)** → `chat_agent_kyberencryptor` (ML-KEM-1024 + AES-256-GCM CMS; input_path, recipient_public_key_path or recipient_certificate_path, new output_path)
+- **Decrypt a file (standard PQC)** → `chat_agent_kyberdecryptor` (input_path, matching private_key_ref, new output_path; authenticate before writing plaintext)
+- **Sign a file (standard PQC)** → `chat_agent_kybersigner` (ML-DSA-87 detached CMS; input_path, ML-DSA-87 private_key_ref, new output_path; ML-KEM keys cannot sign)
+- **Verify a file signature (standard PQC)** → `chat_agent_kyberverifsign` (input_path, signature_path, optional public_key_path/trusted_ca_path; signature_valid and trusted are separate results)
+- **Issue a PQC X.509 certificate** → `chat_agent_kybercertissuer` (ML-DSA-87 issuer; action issue or self_signed_ca; explicit paths, common_name and validity_days; never implies public trust)
+- **Explicit legacy buffer compatibility only** → `chat_agent_legacybufferkeys` (LegacyBufferKeys), `chat_agent_kyber_cipher`, `chat_agent_kyber_deciph`. These use the historical Base64 buffer format. Keep private values out of answers. Use `chat_agent_kyberkeygen` for standard keys.
 - **PowerShell** → `chat_agent_pser` (with command='...')
 - **Jenkins jobs** → `chat_agent_jenkinser`
 - **Monitor a log file** → `chat_agent_monitor_log` (long-running)
@@ -4000,7 +4004,13 @@ class CapabilityAwareToolAgentExecutor:
             # Legacy path: a one-shot executor over the request-scoped tool set
             # (fit_request built it), so disabling ACPX in legacy mode also
             # strips the ACPX tools from the LLM's bind_tools() list.
-            return executor.invoke({"input": fitted_input, "chat_history": chat_history})
+            # A One-Shot run still belongs to the sending user. The cancellation
+            # epoch and terminal tutorial state must never share an anonymous key.
+            return executor.invoke({
+                "input": fitted_input, "chat_history": chat_history,
+                "ask_execs_user_id": ask_execs_user_id,
+                "cancel_run_epoch": payload.get("cancel_run_epoch"),
+            })
 
         # === MANDATE (Angela, 2026-06-16, refined 2026-06-19) ===
         # Multi-Turn must let Tlamatini SEE the tools she needs — binding a tiny

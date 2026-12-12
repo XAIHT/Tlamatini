@@ -25,7 +25,7 @@ Checks (each prints [PASS] or [FINDING]):
   3. APP-DIR REPLACED   no known app-code dir is in $Preserve
   4. ROOT .ps1 CENSUS   every repo-root *.ps1 has a support/required-file carrier
   5. UPDATER SHIPPED    swapper, SQLite and integrity helpers are required root assets
-  6. SWAP SANITY        apply_update.ps1 validates Tlamatini.exe + does the agents swap
+  6. SWAP SANITY        apply_update.ps1 validates the app executable and swaps agents
   7. DB DELIVERY        report migrations since last tag + flag preserve/migrate coherence
   8. TOP-LEVEL CENSUS   every git-tracked top-level tree is named in build.py, or is
                         explicitly declared dev-only in _DEV_ONLY_TOPLEVEL (with a reason).
@@ -54,7 +54,7 @@ from pathlib import Path
 # the agents->agents_backup swap, so it must ALSO be absent from $Preserve.
 APP_CODE_TOPLEVEL = {
     "agents", "python", "jre", "git", "ms-playwright", "staticfiles",
-    "images", "skills_pkg", "Tlamatini.exe", "cat_art.py",
+    "images", "skills_pkg", "docs", "Tlamatini.exe", "cat_art.py",
     "_internal", "agent", "security", "TlamatiniSourceCode", "Tlamatini.md",
     "build_runtime_assets.py", "apply_update.ps1", "runtime-assets.json",
 }
@@ -379,8 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     if new_migs is None:
         note("could not compute migrations since last tag (no git / no tag)")
     elif new_migs:
-        note(f"{len(new_migs)} migration(s) added since last release: {new_migs} "
-             f"-- their seeded rows reach users only via the shipped db.sqlite3.")
+        note(f"{len(new_migs)} migration(s) added since last release: {new_migs}")
     else:
         note("no new migrations since last release tag")
     db_capture_migrate = _db_capture_and_migrate(root, ps1_txt)
@@ -409,6 +408,9 @@ def main(argv: list[str] | None = None) -> int:
         unclaimed = []
         for d in tops:
             if d in _DEV_ONLY_TOPLEVEL:
+                continue
+            if d in top_level(required_files):
+                ok(f"'{d}/' has selected files in the required root inventory")
                 continue
             # Substring match on purpose: a carrier may name the tree in a list,
             # an --add-data string, or a bespoke copy block. This census only has
@@ -529,7 +531,6 @@ _DEV_ONLY_TOPLEVEL = {
     ".github",      # CI config
     ".vscode",      # editor config
     ".idea",        # editor config
-    "docs",         # developer onboarding docs (the app never reads them)
     "scripts",      # repo-side lint/check helpers (e.g. check_js_parse.mjs)
     "tests_e2e",    # developer end-to-end harness
     "Tests",        # Angela's visible test harnesses (about-window, perf) -- dev-only

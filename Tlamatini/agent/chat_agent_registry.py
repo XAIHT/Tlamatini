@@ -52,6 +52,78 @@ class ChatWrappedAgentSpec:
 
 WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
     ChatWrappedAgentSpec(
+        key="kyberkeygen",
+        template_dir="kyberkeygen",
+        tool_name="chat_agent_kyberkeygen",
+        tool_description="Chat-Agent-KyberKeyGen",
+        display_name="KyberKeyGen",
+        purpose="Generate standard ML-KEM-1024 or ML-DSA-87 key pairs. Set output_dir explicitly. Defaults are key_label='key' and key_type='ML-KEM-1024'. Write a public SPKI PEM and a private PKCS#8 file protected by the current Windows account via DPAPI. Return paths and identifiers only. Never overwrite files. Use KyberSigner for ML-DSA signatures. For legacy buffers see LegacyBufferKeys.",
+        example_request="key_type='ML-KEM-1024', output_dir='C:/PQC/recipient', key_label='recipient'",
+        aliases=("kyberkeygen",),
+        security_hints=("pqc", "post-quantum", "ML-KEM", "ML-DSA", "kyberkeygen"),
+        verbatim_fields=("output_dir",),
+    ),
+    ChatWrappedAgentSpec(
+        key="kyberencryptor",
+        template_dir="kyberencryptor",
+        tool_name="chat_agent_kyberencryptor",
+        tool_description="Chat-Agent-KyberEncryptor",
+        display_name="KyberEncryptor",
+        purpose="Encrypt an existing file as CMS AuthEnvelopedData using ML-KEM-1024, HKDF, AES-256 key wrap and AES-256-GCM. Set input_path, output_path, and exactly one recipient_public_key_path or recipient_certificate_path; trusted_ca_path establishes trust for a recipient certificate. max_input_bytes defaults to 67108864. All paths must be explicit. Refuse existing output; never return plaintext, secret keys, or shared-secret bytes.",
+        example_request="input_path='C:/PQC/message.bin', recipient_public_key_path='C:/PQC/recipient/recipient.public.pem', output_path='C:/PQC/message.cms'",
+        aliases=("kyberencryptor",),
+        security_hints=("pqc", "post-quantum", "ML-KEM", "ML-DSA", "kyberencryptor"),
+        verbatim_fields=("input_path", "recipient_public_key_path", "recipient_certificate_path", "trusted_ca_path", "output_path",),
+    ),
+    ChatWrappedAgentSpec(
+        key="kyberdecryptor",
+        template_dir="kyberdecryptor",
+        tool_name="chat_agent_kyberdecryptor",
+        tool_description="Chat-Agent-KyberDecryptor",
+        display_name="KyberDecryptor",
+        purpose="Decrypt and authenticate a CMS envelope with ML-KEM-1024 and AES-256-GCM. Required input_path, DPAPI-protected private_key_ref and new output_path; max_input_bytes defaults to 68157440. The reference must belong to the current Windows account. Authentication failure creates no plaintext output. Return only metadata and paths. Never accept private-key bytes in a request.",
+        example_request="input_path='C:/PQC/message.cms', private_key_ref='C:/PQC/recipient/recipient.private.p8.dpapi', output_path='C:/PQC/message-restored.bin'",
+        aliases=("kyberdecryptor",),
+        security_hints=("pqc", "post-quantum", "ML-KEM", "ML-DSA", "kyberdecryptor"),
+        verbatim_fields=("input_path", "private_key_ref", "output_path",),
+    ),
+    ChatWrappedAgentSpec(
+        key="kybersigner",
+        template_dir="kybersigner",
+        tool_name="chat_agent_kybersigner",
+        tool_description="Chat-Agent-KyberSigner",
+        display_name="KyberSigner",
+        purpose="Sign an existing file with ML-DSA-87 and create a detached CMS signature. Required input_path, DPAPI-protected private_key_ref and new output_path; optional signer_certificate_path. max_input_bytes defaults to 67108864. Without a signing certificate the verifier needs the matching public_key_path. KyberSigner is the product name; ML-DSA signs, not ML-KEM. Never put private-key bytes in a request or result.",
+        example_request="input_path='C:/PQC/message.bin', private_key_ref='C:/PQC/signer/signer.private.p8.dpapi', output_path='C:/PQC/message.p7s'",
+        aliases=("kybersigner",),
+        security_hints=("pqc", "post-quantum", "ML-KEM", "ML-DSA", "kybersigner"),
+        verbatim_fields=("input_path", "private_key_ref", "signer_certificate_path", "output_path",),
+    ),
+    ChatWrappedAgentSpec(
+        key="kyberverifsign",
+        template_dir="kyberverifsign",
+        tool_name="chat_agent_kyberverifsign",
+        tool_description="Chat-Agent-KyberVerifSign",
+        display_name="KyberVerifSign",
+        purpose="Verify a detached ML-DSA-87 CMS signature against input_path and signature_path. Supply public_key_path when the signature has no signer certificate; trusted_ca_path is an explicit trust anchor when using certificates. max_input_bytes defaults to 67108864. Read-only: report signature_valid separately from trusted and trust_status. A mathematically valid signature does not establish issuer or signer trust. ML-KEM does not verify signatures.",
+        example_request="input_path='C:/PQC/message.bin', signature_path='C:/PQC/message.p7s', public_key_path='C:/PQC/signer/signer.public.pem'",
+        aliases=("kyberverifsign",),
+        security_hints=("pqc", "post-quantum", "ML-KEM", "ML-DSA", "kyberverifsign"),
+        verbatim_fields=("input_path", "signature_path", "public_key_path", "trusted_ca_path",),
+    ),
+    ChatWrappedAgentSpec(
+        key="kybercertissuer",
+        template_dir="kybercertissuer",
+        tool_name="chat_agent_kybercertissuer",
+        tool_description="Chat-Agent-KyberCertIssuer",
+        display_name="KyberCertIssuer",
+        purpose="Issue X.509 certificates signed by ML-DSA-87. action=issue creates an ML-KEM-1024 or ML-DSA-87 leaf with subject_public_key_path, issuer_private_key_ref, issuer_certificate_path, common_name and new output_path. action=self_signed_ca creates an ML-DSA-87 root with path length zero, deriving its public key from issuer_private_key_ref; leave subject_public_key_path and issuer_certificate_path empty. Optional organization, country, validity_days (365), dns_names and email_addresses (JSON arrays). Never overwrite a certificate or put private-key bytes in a request. A locally issued root is not automatically publicly trusted.",
+        example_request="action='self_signed_ca', issuer_private_key_ref='C:/PQC/ca/ca.private.p8.dpapi', common_name='Local PQC Test CA', output_path='C:/PQC/ca/root.pem'",
+        aliases=("kybercertissuer",),
+        security_hints=("pqc", "post-quantum", "ML-KEM", "ML-DSA", "kybercertissuer"),
+        verbatim_fields=("subject_public_key_path", "issuer_private_key_ref", "issuer_certificate_path", "output_path",),
+    ),
+    ChatWrappedAgentSpec(
         key="crawler",
         template_dir="crawler",
         tool_name="chat_agent_crawler",
@@ -316,7 +388,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
         tool_name="chat_agent_shoter",
         tool_description="Chat-Agent-Shoter",
         display_name="Shoter",
-        purpose="Take a silent screenshot of the current screen and save it to disk — the file is NEVER opened in a viewer (no popup, no focus stolen). The wrapped result includes a top-level 'output_path' field with the absolute path of the saved PNG, so you do NOT need to parse the log to find it. It also returns coordinate_space, capture_left/top/width/height, image_width/height, captured_at and monitors_json when physical Windows geometry is available. Pass these to Mouser coordinate_space=screenshot; if an analyzer resizes or crops the image, adjust the mapping explicitly. Do not use coordinate_space=unknown for mouse input. Use when the user asks for a screenshot, screen capture, or visual snapshot of what's on screen, OR as a final verification step at the end of a desktop-UI workflow (after closing the target window) to confirm the desktop is back to its baseline state. DO NOT use it as an 'is the window open?' gate between launching an app and the first Keyboarder/Mouser action — a process exit code alone does not prove the target window is ready; for an explicit yes/no window check, use `chat_agent_window_present` (it's <100 ms) instead of pairing Shoter with the 20–30 s `chat_agent_image_interpreter` vision call. Reserve `chat_agent_image_interpreter` for genuine vision tasks (reading content, OCR, describing a chart) — never for binary 'is X visible?' checks. NEVER follow chat_agent_shoter with launch_view_image — that would pop a viewer window and steal focus from the workflow's target app (e.g. Notepad), breaking subsequent chat_agent_keyboarder / chat_agent_mouser steps.",
+        purpose="Take a silent screenshot of the current screen and save it to disk — the file is NEVER opened in a viewer (no popup, no focus stolen). The wrapped result includes a top-level 'output_path' field with the absolute path of the saved PNG, so you do NOT need to parse the log to find it. It also returns coordinate_space, capture_left/top/width/height, image_width/height, captured_at and monitors_json when physical Windows geometry is available. Pass these to Mouser coordinate_space=screenshot; if an analyzer resizes or crops the image, adjust the mapping explicitly. Do not use coordinate_space=unknown for mouse input. Use when the user asks for a screenshot, screen capture, or visual snapshot of what's on screen, OR as a final verification step at the end of a desktop-UI workflow (after closing the target window) to confirm the desktop is back to its baseline state. DO NOT use it as an 'is the window open?' gate between launching an app and the first Keyboarder/Mouser action — a process exit code alone does not prove the target window is ready; for an explicit yes/no window check, use `window_present` (it's <100 ms) instead of pairing Shoter with the 20–30 s `chat_agent_image_interpreter` vision call. Reserve `chat_agent_image_interpreter` for genuine vision tasks (reading content, OCR, describing a chart) — never for binary 'is X visible?' checks. NEVER follow chat_agent_shoter with launch_view_image — that would pop a viewer window and steal focus from the workflow's target app (e.g. Notepad), breaking subsequent chat_agent_keyboarder / chat_agent_mouser steps.",
         example_request="Take screenshot with output_dir='E:\\Screenshots'",
         aliases=("shoter", "screenshot", "screen capture"),
         security_hints=(
@@ -751,7 +823,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
             "∈ {normal|minimized|maximized|hidden|no_match|no_window_title|"
             "win32_unavailable}, left, top, width, height. When matched='false' the "
             "window was not found — adjust window_title/match_mode and retry once.\n\n"
-            "Pair with chat_agent_executer (launch the app first), chat_agent_window_present "
+            "Pair with chat_agent_executer (launch the app first), window_present "
             "(confirm it is up), chat_agent_keyboarder (type after focusing), and "
             "chat_agent_mouser (click a specific control). Canonical desktop flow: "
             "launch app → window_present → Windower(action='focus' or 'maximize') → "
@@ -932,15 +1004,15 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
         long_running=True,
     ),
     ChatWrappedAgentSpec(
-        key="kyber_keygen",
-        template_dir="kyber_keygen",
-        tool_name="chat_agent_kyber_keygen",
-        tool_description="Chat-Agent-Kyber-Keygen",
-        display_name="Kyber Keygen",
-        purpose="Generate a CRYSTALS-Kyber post-quantum key pair (public + private key). Use when the user asks to create PQC / Kyber keys. Optional: kyber_variant (default 'kyber-768').",
-        example_request="Generate Kyber keys with kyber_variant='kyber-768'",
-        aliases=("kyber_keygen", "kyber keygen", "key generation"),
-        security_hints=("kyber", "keygen", "generate keys", "pqc"),
+        key="legacybufferkeys",
+        template_dir="legacybufferkeys",
+        tool_name="chat_agent_legacybufferkeys",
+        tool_description="Chat-Agent-LegacyBufferKeys",
+        display_name="LegacyBufferKeys",
+        purpose="For explicitly requested legacy buffer workflows only. Creates Base64 public_key and private_key values for Kyber-Cipher and Kyber-DeCipher. The legacy log contains both values. Never repeat private material in chat. Use KyberKeyGen for standard ML-KEM-1024 or ML-DSA-87 keys.",
+        example_request="Run LegacyBufferKeys for a disposable compatibility test with kyber_variant='kyber-768'",
+        aliases=("legacybufferkeys", "legacy buffer keys"),
+        security_hints=("legacybufferkeys", "legacy buffer keys"),
     ),
     ChatWrappedAgentSpec(
         key="kyber_cipher",
@@ -948,10 +1020,10 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
         tool_name="chat_agent_kyber_cipher",
         tool_description="Chat-Agent-Kyber-Cipher",
         display_name="Kyber Cipher",
-        purpose="Encrypt data with a CRYSTALS-Kyber public key (post-quantum). Use when the user asks to Kyber-encrypt or encapsulate. Required: public_key, buffer (the plaintext); optional: kyber_variant.",
-        example_request="Encrypt data with kyber_variant='kyber-768' and public_key='<base64-public-key>' and buffer='secret text'",
-        aliases=("kyber_cipher", "encrypt", "kyber encrypt"),
-        security_hints=("encrypt", "encryption", "cipher", "kyber"),
+        purpose="LegacyBufferKeys compatibility tests only. Use disposable Base64 public_key, buffer and matching kyber_variant with Kyber-Cipher. Use KyberEncryptor for standard file encryption.",
+        example_request="Use Kyber-Cipher with kyber_variant='kyber-768' and public_key='<test-public-key>' and buffer='compatibility fixture'",
+        aliases=("kyber_cipher", "kyber cipher"),
+        security_hints=("kyber_cipher", "kyber cipher", "legacy buffer"),
     ),
     ChatWrappedAgentSpec(
         key="kyber_deciph",
@@ -959,10 +1031,10 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
         tool_name="chat_agent_kyber_deciph",
         tool_description="Chat-Agent-Kyber-Deciph",
         display_name="Kyber Deciph",
-        purpose="Decrypt Kyber-encrypted data with the private key (post-quantum). Use when the user asks to Kyber-decrypt. Required: private_key, encapsulation, initialization_vector, cipher_text; optional: kyber_variant.",
-        example_request="Decrypt data with kyber_variant='kyber-768' and private_key='<base64-private-key>' and encapsulation='<base64-encapsulation>' and initialization_vector='<base64-iv>' and cipher_text='<base64-ciphertext>'",
-        aliases=("kyber_deciph", "kyber_decipher", "decrypt", "kyber decrypt"),
-        security_hints=("decrypt", "decryption", "decipher", "kyber"),
+        purpose="LegacyBufferKeys compatibility tests only. Use the matching disposable private_key, encapsulation, initialization_vector, cipher_text and kyber_variant from a Kyber-Cipher test. Keep keys out of responses. Use KyberDecryptor for standard files.",
+        example_request="Use Kyber-DeCipher with kyber_variant='kyber-768' and private_key='<test-private-key>' and encapsulation='<test-encapsulation>' and initialization_vector='<test-iv>' and cipher_text='<test-ciphertext>'",
+        aliases=("kyber_deciph", "kyber_decipher", "kyber decipher"),
+        security_hints=("kyber_decipher", "kyber decipher", "legacy buffer"),
     ),
     ChatWrappedAgentSpec(
         key="move_file",
@@ -2394,7 +2466,7 @@ def agent_row_name(spec: ChatWrappedAgentSpec) -> str:
 
     ``display_name`` is the tool's own label, and a few labels name the ACTION
     rather than the agent: 'Send Email' runs Emailer, 'Move File' runs Mover,
-    'Summarize Text' runs Summarizer, 'Kyber Keygen' runs Kyber-KeyGen.  The
+    'Summarize Text' runs Summarizer. The
     per-agent gate (``agent_<name>_status``) and Compact mode's row linking
     must key on the agent the tool actually LAUNCHES - keyed on the label,
     unticking that agent never hid the tool, and in Compact mode (where a

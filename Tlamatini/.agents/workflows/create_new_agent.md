@@ -4,10 +4,10 @@ description: How to create a new Tlamatini agent
 
 # Creating a New Agent in Tlamatini
 
-> Latest released version: **[v1.105.1](../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
-Step-by-step guide for a new workflow agent. Follow all 8 steps in order. Replace `<agent_name>` (lowercase, underscored, e.g. `shoter`) and `<AgentName>` (PascalCase, e.g. `Shoter`) throughout.
+Step-by-step guide for a new workflow agent. Follow all 9 steps in order. Replace `<agent_name>` (lowercase, underscored, e.g. `shoter`) and `<AgentName>` (PascalCase, e.g. `Shoter`) throughout.
 
 > **Reference implementations** — read these first:
 > - Simple agent with outputs: `agent/agents/shoter/shoter.py` + `config.yaml`
@@ -15,14 +15,22 @@ Step-by-step guide for a new workflow agent. Follow all 8 steps in order. Replac
 > - No downstream: `agent/agents/emailer/emailer.py`
 > - Inline-mirrored Tlamatini runtime (ACPX): `agent/agents/acpxer/acpxer.py`. Pool subprocesses have no `sys.path` back into `agent.*`, so anything needing Tlamatini runtime mechanics must be ported inline, not imported.
 
+## Worked example · post-quantum file operations
+
+Use the [six Kyber templates](../../../docs/post-quantum-agents.md) as an example of independent, short-lived agents sharing one portable helper. Each has a script, typed YAML, a connection endpoint, a palette entry, a chat wrapper and a safe prompt. The checked-in helper in `agents/kyberkeygen/pqc_backend.py` is copied to its five siblings by `scripts/sync_pqc_backend.py`. Run it with `--check` to detect drift. Keep `KyberKeyGen` and legacy `LegacyBufferKeys` distinct throughout discovery, wiring and flow export.
+
+Each template emits one complete section with 17 fields, including on failure. Map `public_key_path` to `recipient_public_key_path` for ML-KEM-1024 encryption. Route only a matching ML-DSA-87 `private_key_ref` to `KyberSigner`. For `KyberVerifSign`, branch on `signature_valid` and check trust separately. Agent completion alone cannot establish either result.
+
+Migration `0227_post_quantum_agents.py` seeds the Agent, Tool and Prompt rows together. Preserve existing settings, leave new rows off when Compact mode is active, and append prompts without renumbering. Verify `scripts/run_pqc_regressions.py` and `node --test Tests/test_pqc_frontend.cjs` in a visible console. Add the headed panel and chat checks before reporting UI evidence.
+
 ## Common Pitfalls (read first)
 
-1. **Naming drift** — `agentDescription` in the migration is the single source of truth. The CSS class, classMap key, `chat_agent_*` tool name, `_EXEC_REPORT_TOOLS` key, and Flow-Generator branch each use a **different transform** of it. Fix the name in the migration first; don't rename later. See Naming Convention below.
+1. **Naming drift** — register the exact display name in `agent/services/agent_paths.py::display_name_from_agent_type` first. Boot repopulates the Agent table from the templates. Match the migration, `chat_agent_registry.display_name`, CSS selectors, connectors and Flow-Generator keys to that identity.
 2. **Empty-string overwrites of template defaults** — `save_agent_config_view` **deep-merges** posted JSON over the template's `config.yaml`. Writing `config.my_field = ''` (connection update, flow generator, canvas dialog) **destroys** the default. Always omit-if-empty. The Flow-Generator enforces this via a `set(key, value)` helper (Step 7.7).
 3. **Pool-name cardinal mismatch** — pool folders are `<base>_<N>` (e.g. `executer_2`). Emitting bare `"executer"` into `target_agents` makes the Starter fail on first hop. Underscores, not hyphens.
 4. **Forgetting `_IS_REANIMATED`** — without the marker, the log truncates on every resume. Add the marker **before** `logging.basicConfig(...)`.
 5. **Concurrency guard on looping flows** — if your agent starts downstream agents, call `wait_for_agents_to_stop(target_agents)` **before** the `start_agent(...)` loop, or re-entrant loops spawn duplicates.
-6. **`_EXEC_REPORT_TOOLS` miss for state-changing agents** — skip Step 7.6 and Multi-Turn users see no table for your agent. Silent data loss.
+6. **Missing Exec Report row** — Step 7.6 covers every wrapped agent, including read-only verification. Check registry discovery and `_MANAGEMENT_TOOLS` first. `_EXEC_REPORT_TOOLS` supplies optional styling.
 7. **Flow-Generator `_mapToolArgsToAgentConfig` miss** — if the LLM can launch your agent (Step 7.5) but you skip Step 7.7, the generated `.flw` node has no config fields set and the runtime silently uses template defaults.
 8. **6 JS edit locations** — `acp-canvas-core.js` touches connections in 6 separate places. Missing any one breaks creation, removal, undo, redo, or `.flw` load.
 9. **CSS gradient duplicated in JS** — never type a gradient string inside `populateAgentsList()`. Use `applyAgentToolIconStyle()` so the sidebar icon inherits from CSS.
@@ -237,7 +245,7 @@ path('update_<agent_name>_connection/<str:agent_name>/', views.update_<agent_nam
 
 ## Step 3 · Backend: Database Migration
 
-Create `agent/migrations/<NNNN>_add_<agent_name>.py` (next sequential number after the highest existing migration):
+Create `agent/migrations/<NNNN>_add_<agent_name>.py` after inspecting the current edition’s graph. Depend on all current leaves for the agent app. Allocate database IDs from existing rows independently of the migration number.
 
 ```python
 from django.db import migrations
@@ -246,9 +254,10 @@ def add_<agent_name>_agent(apps, schema_editor):
     Agent = apps.get_model('agent', 'Agent')
     if Agent.objects.filter(agentDescription='<AgentName>').exists():
         return
+    compact = apps.get_model('agent', 'CompactState').objects.filter(pk=1, active=True).exists()
     next_id = (Agent.objects.order_by('-idAgent').values_list('idAgent', flat=True).first() or 0) + 1
     Agent.objects.create(idAgent=next_id, agentName=f'agent-{next_id}',
-                         agentDescription='<AgentName>', agentContent='true')
+                         agentDescription='<AgentName>', agentContent='false' if compact else 'true')
 
 def remove_<agent_name>_agent(apps, schema_editor):
     apps.get_model('agent', 'Agent').objects.filter(agentDescription='<AgentName>').delete()
@@ -258,7 +267,7 @@ class Migration(migrations.Migration):
     operations = [migrations.RunPython(add_<agent_name>_agent, remove_<agent_name>_agent)]
 ```
 
-`agentDescription` is the **display name** in the sidebar and the **single source of truth** for naming downstream. See Naming Convention.
+`agentDescription` carries the exact display name resolved by `display_name_from_agent_type`. See Naming Convention.
 
 Run `python Tlamatini/manage.py migrate`.
 
@@ -272,7 +281,7 @@ Run `python Tlamatini/manage.py migrate`.
 >
 > **YOU MUST add `"<agent_dir>": "<Exact Display Name>"` to that `overrides` map**, or your agent is named by `str.title()` and ships mangled (this is exactly how PDFer became "Pdfer", plus Sqler / Ssher / Esp32Er / Videoplayer / Flowcreator … and how LaTeXer would ship as "Latexer" without its override). Seed the migration with the same exact string anyway — it is what a fresh DB shows before the first boot.
 >
-> **HYPHEN vs SPACE IS FUNCTIONAL.** `acp-canvas-core.js` compares `targetAgentName.toLowerCase()` **without collapsing spaces**. If your agent's connection handler only tests a hyphenated literal (`file-creator`, `video-analyzer`, `kyber-keygen`, `monitor-log`, …), a SPACED display name matches nothing and **the canvas connection is silently never saved** — no error anywhere. Match the literal your JS actually tests (Step 5b).
+> **HYPHEN vs SPACE IS FUNCTIONAL.** `acp-canvas-core.js` compares `targetAgentName.toLowerCase()` **without collapsing spaces**. If your agent's connection handler only tests a hyphenated literal (`file-creator`, `video-analyzer`, `monitor-log`, …), a SPACED display name matches nothing and **the canvas connection is silently never saved** — no error anywhere. Match the literal your JS actually tests (Step 5b).
 >
 > **CHANGE BOTH SIDES AT ONCE.** `chat_agent_registry.display_name` keys the per-agent enable gate `agent_<display>_status`. It fails open, so renaming only one side quietly breaks the *Configure Agents* checkbox instead of erroring. Both are pinned by `agent/test_agent_display_names.py` — run it after any naming change.
 >
@@ -442,7 +451,7 @@ Three places, all required:
    ```markdown
    | **<agent_name>** | <Description / Purpose> | `<key>`: value<br>`target_agents`: ... |
    ```
-   **The `Purpose` cell is what the canvas Description menu AND the sidebar tooltip display verbatim.** Skip this row and both surfaces fall back to empty. The ACP lookup normalizes case, spaces, hyphens, and underscores.
+   **The `Purpose` cell supplies both the Description menu and the sidebar tooltip.** Preserve the exact display name. Lookup prefers exact case-insensitive matches before a punctuation-normalized fallback, keeping `KyberKeyGen` distinct from `LegacyBufferKeys`.
 7e. **Glossary** — `| **<AgentName>** | <One-line definition> |`.
 7f. **Changelog (Recent Updates)** — prepend `- **Added <AgentName> Agent** - <brief>`.
 7g. **Connection Endpoints API table** — `| /update_<agent_name>_connection/<agent_name>/ | POST | Update <agent_name> connections |`.
@@ -471,7 +480,7 @@ ChatWrappedAgentSpec(
 ),
 ```
 
-The unified agent picks it up via `WRAPPED_CHAT_AGENT_BY_TOOL_NAME` — no edits in `mcp_agent.py` or `tools.py`. The tool returns JSON: `run_id`, `status`, `log_excerpt`, `runtime_dir`, `log_path`.
+`WRAPPED_CHAT_AGENT_BY_TOOL_NAME` supplies the common launcher. In `tools.py` register the template in exactly one of `_PRE_LAUNCH_PREVIEW_BY_TEMPLATE` and `_PRE_LAUNCH_PREVIEW_OBSERVATIONAL_TEMPLATES`. Review `_PROMOTE_SECTION_FIELDS_BY_TEMPLATE_DIR` for structured results and the selective Ask Execs policy in `mcp_agent.py`. See [wrapped tools](../../.mcps/create_new_mcp.md#wrapped-chat-agent-tool-workflow).
 
 **Seed the wrapper `Tool` row (so it is toggleable in Configure Mcps/Tools).** Add a tiny migration mirroring `migrations/0121_add_chat_agent_talker_tool.py` that creates a `Tool` row with `toolDescription="Chat-Agent-MyAgent"` (the same `tool_description` as the spec). Without it the wrapper still defaults ON (fail-open) but the user has no checkbox to disable it. ⚠️ **Except in Compact mode (2026-10-02):** while the chat toolbar's Compact mode box is ON, a gate with no row reads OFF, so a wrapper without this Tool row is INVISIBLE to the model — see Common Pitfall 17.
 
@@ -548,23 +557,26 @@ from django.db import migrations
 
 # At least ONE demo prompt for a Multi-Turn agent (1 minimum; tiered basic/medium/hard is the gold standard).
 DEMO = (
-    "Tlamatini, run the **<AGENTNAME> DEMO**, please — <one realistic, SAFE task that drives "
-    "chat_agent_<agent_name> end to end>. Tick ONLY the Multi-Turn checkbox; use ONLY "
-    "chat_agent_<agent_name>. ... End with END-RESPONSE."
+    "**<Task title>**\n"
+    "Use chat_agent_<agent_name> for <one safe action>. "
+    "Stop if <condition>. Report <result>. End with END-RESPONSE."
 )
-_NEW_PROMPTS = ((<next_free_slot>, DEMO),)   # e.g. (76, DEMO)
+_NEW_PROMPTS = ((<next_free_slot>, DEMO, '<category>', <sort_rank>),)
 
 def add_demo_prompts(apps, schema_editor):
     Prompt = apps.get_model('agent', 'Prompt')
-    for pid, content in _NEW_PROMPTS:
+    for pid, content, category, rank in _NEW_PROMPTS:
         Prompt.objects.update_or_create(
             idPrompt=pid,
-            defaults={'promptName': f'prompt-{pid}', 'promptContent': content},
+            defaults={'promptName': f'prompt-{pid}', 'promptContent': content,
+                      'category': category, 'sort_rank': rank},
         )
 
 def remove_demo_prompts(apps, schema_editor):
     Prompt = apps.get_model('agent', 'Prompt')
-    Prompt.objects.filter(idPrompt__in=[pid for pid, _ in _NEW_PROMPTS]).delete()
+    for pid, content, category, rank in _NEW_PROMPTS:
+        Prompt.objects.filter(idPrompt=pid, promptName=f'prompt-{pid}', promptContent=content,
+                              category=category, sort_rank=rank).delete()
 
 class Migration(migrations.Migration):
     dependencies = [('agent', '<previous_migration_name>')]
@@ -572,12 +584,12 @@ class Migration(migrations.Migration):
 ```
 
 Rules (do not break the catalog):
-- **CONTIGUITY contract — GAPS ARE NOW ALLOWED (relaxed 2026-07-14).** The `#prompts-catalog` primary load is ONE **`GET /agent/list_prompts/`** call returning every visible `Prompt` row grouped by `category` (a gap never hides a prompt), and the legacy `prompt-1, prompt-2, …` probe loop in `static/agent/js/tools_dialog.js` was made **GAP-TOLERANT** (it SKIPS a missing id instead of stopping — `loadPrompt` returns `'missing'` for a 404, and the loop `continue`s, stopping only after ~40 consecutive misses or a real `'error'`). So `idPrompt` gaps are fine (migration 0176 deleted the duplicate ACPX prompts 40-52, leaving an intentional hole). **Still: NEVER renumber existing ids** (things refer to prompts by number) — to add a new prompt, **find the current highest `idPrompt`** (read the latest `*_demo_prompts.py` migration) and **APPEND** at the next free slot, and set its `category` (migration 0175 pattern; untagged prompts fall into the "More" section). `MAX_PROMPTS=256`; keep the JS const + CLAUDE.md + this guide + the `tlamatini-agent-creation` skill byte-coherent.
-- **⚠️ SET `sort_rank` TOO (migration 0181, 2026-07-20) — otherwise your prompt lands LAST in its section.** Display order inside a section is `sort_rank`, not `idPrompt` (`views.list_prompts_view` orders by category rank → `sort_rank` → `idPrompt`). You still APPEND at max(id)+1; `sort_rank` decides where the card actually shows up, so no renumber is ever required. Ranks are seeded in steps of 10 (`20, 30, 40, …`) — pick a value between the two neighbours your prompt belongs between, e.g. `sort_rank=45` to sit between the cards at 40 and 50. **Rank 10 is RESERVED** in every section for its Step-by-Step opener. Leaving `sort_rank` at 0 is fail-open, not fatal: an unranked prompt sorts LAST in its section (never first), so it is visible but out of place. Sections must read least-complex → most-complex: a prerequisite-establishing prompt (setup wizard, scaffolder, "add the contact") goes BEFORE the prompts that need it; zero-setup before hardware/API-key/external-server; read-only before state-changing; keep tool families contiguous. Pinned by `agent/test_prompt_catalog_contiguous.py`.
-- **⚠️ CREATING A NEW SECTION COSTS TWO PROMPTS, NOT ONE (2026-09-12, learned on VOICE COMMANDS).** A new section needs (a) a `('<key>', '<Label>')` entry in `views.PROMPT_CATEGORY_ORDER` — position it deliberately; `voice_commands` sat at **index 0**, ahead of Getting Started, because Angela asked for it there, until v1.96.1 removed it — and (b) a **Step-by-Step opener at `sort_rank` 10**. That opener is not optional: `test_known_section_openers` fails for any live section absent from its `expected_first` map, and `test_every_section_opens_with_a_genuine_step_by_step_wizard` reads the opener's CONTENT for the Step-by-Step checkbox AND a promise to WAIT. Ship a section with one card and both go RED. Add your section to `expected_first` in the same pass. **Nothing else changes** — the catalog modal is fully data-driven from `/agent/list_prompts/`, so a new section needs no JS, no CSS, no template and no `STATIC_VERSION` bump. Historical migrations that mirror the category order (e.g. `0179`'s `_CATEGORY_ORDER`) are frozen history — do NOT edit them.
-- **⚠️ THE MODE BADGES ARE DERIVED FROM YOUR PROMPT TEXT — you cannot set them.** `tools_dialog.js::classifyPromptModes` decides, and clicking the card then ticks exactly those toolbar boxes. It first SCRUBS every `do not use …` clause (so a tool your prompt FORBIDS is never counted as one it requires), then: an `acp_*` / `invoke_skill` / `list_skills` token ⇒ **ACPX** (which implies Multi-turn); a `chat_agent_*` mention or the words "multi-turn" ⇒ **Multi-turn**; the **hyphenated** `step-by-step` token near "tick/check/enable", or followed by wizard/checkbox/mode/… ⇒ **Step-by-Step**; and every non-one-shot card also gets **Exec-report**. Consequences when authoring: to make a card ACPX you must NAME an ACPX tool in a non-forbidding sentence (parking it inside "do not use …" silently deletes the badge); to keep a card OFF Step-by-Step, never write the hyphenated token (numbered "Step 1 / Step 2" is safe); and a PRE-FLIGHT line naming the checkboxes is how you document what the badges will be. Worked example: `agent/migrations/0201_add_voice_commands_section.py` (that section was removed in v1.96.1).
+- Seed new `Prompt` rows in `agent/migrations/<NNNN>_add_<name>_demo_prompts.py` at `max(idPrompt) + 1` with `promptName='prompt-<N>'`, `promptContent`, `category` and `sort_rank`. Leave gaps intact. `GET /agent/list_prompts/` groups visible rows by `views.PROMPT_CATEGORY_ORDER`, then `sort_rank` and `idPrompt`. Use increments of 10, prerequisites first. Reserve 10 for the Step-by-Step opener and keep 0 last. Register new labels in `views.PROMPT_CATEGORY_ORDER` and each guided opener in `agent/test_prompt_catalog_contiguous.py` (`expected_first`). The opener must name the checkbox and wait for the user. The legacy fallback tolerates gaps, with `MAX_PROMPTS=256`. Keep 90–93 retired, 121–122 hidden, Getting Started first and `voice_commands` absent. See `agent/test_voice_commands_catalog.py`.
+- Place simpler tasks first. Insert a rank between two neighbors when needed, such as 45 between 40 and 50. Keep prerequisite tasks before their dependents. Run `test_known_section_openers` and `test_every_section_opens_with_a_genuine_step_by_step_wizard`. The category list is data-driven. Leave past migrations intact.
+- `tools_dialog.js::classifyPromptModes` reads the text. `chat_agent_*` or Multi-Turn sets Multi-Turn and Exec Report. A supported ACPX tool or skill also enables ACPX. Keep prohibited tools inside a separate “do not use …” clause for the ACPX scan. Mention the Step-by-Step checkbox explicitly for guided pacing. Test the resulting badges and switches.
 - The prompt must drive the new agent via `chat_agent_<agent_name>`, with a **realistic, SAFE** task (the daily chat test may run it — no destructive ops).
-- Phrase it so the prompt-catalog **mode badges** infer the right toggles (Multi-Turn ON for operator prompts); style the HTML banner to mirror the agent's CSS gradient (copy a recent sibling's prompt migration).
+- **Card text**. Give each prompt a short task title. Keep simple requests direct. Put user fields `[[ … ]]` first when needed and state what to do if they are empty. Name any optional default and stop for missing required data. Reserve `{{ … }}` for runtime values and `< … >` for report slots. Preserve exact tool calls, permissions, limits, stop conditions and expected output. Use safe, repeatable `chat_agent_<name>` tasks and follow the Temp/Templates policy for scratch paths.
+- Run `python/python.exe -u scripts/prompt_catalog_visible.py` from the repository root. Keep Chrome in the foreground while Playwright checks the inserted text and modes. Test execution separately.
 - Implement the reverse migration (delete the seeded rows) and set `dependencies` on the previous migration. Then `python manage.py migrate` and confirm the prompt shows in the `#prompts-catalog` modal.
 
 ---
@@ -593,18 +605,15 @@ npm run lint                   # fix errors only (ignore warnings)
 
 ## Step 9 · Self-Update & Self-Modify Carriage (ship the agent to users + Tlamatini's own source)
 
-A new agent must reach (a) existing users via **self-update**, and (b) Tlamatini's own
-rebuildable source tree via **self-modify**. The good news: an agent built exactly as above
-is carried **AUTOMATICALLY** by both — but you MUST verify, and a new *dependency* is the one
-manual case.
+Verify both paths for each edition. Existing installations receive the executable templates
+through **self-update**. **Self-modify** needs a complete source snapshot and accurate
+instructions. A working source checkout alone cannot prove either installation path.
 
-**Automatic — no action needed:**
 - **Self-update release** — `build.py` ships the whole `agent/agents/` tree via
   `optional_dir_copies` (carrier mechanism 3) plus the PyInstaller import graph, so
   `agents/<agent_name>/` auto-ships. On update, `apply_update.ps1` does `agents -> agents_backup`
   then drops the new version in, so your agent lands.
-- **Self-modify snapshot** — `copy_source_assets.py`'s generic walk carries every new `.py` /
-  `config.yaml` (the `config.yaml` is auto-**redacted**). Nothing to add.
+- **Self-modify snapshot** — `copy_source_assets.py` walks the source tree and redacts `config.yaml`. Register required scripts, shared helpers, templates and tests in `REQUIRED_SNAPSHOT_FILES` when their absence would break a rebuild. Update `Tlamatini/agent/Tlamatini.md` with the exact names, arguments and failure conditions.
 - **Your migration's rows reach EXISTING users** — the new `Agent` row, the
   `Chat-Agent-<Name>` `Tool` row (Step 7.5), and the demo `Prompt` rows (Step 7.8) are applied
   to the user's existing database by the self-update's **post-update migrate**: the updater
@@ -612,9 +621,7 @@ manual case.
   runs `migrate` on the next launch (see `apply_update.ps1` step 3b + `manage.py`). So just ship
   the migration normally — the user keeps their chat history + toggles AND gets your new agent.
 
-**MANUAL — only if your agent imports a NEW third-party library** (the numpy/opencv-class case;
-a pool agent runs under the **carried Python**, NOT the frozen exe, so its libs must be present
-there): it must be
+**New third-party libraries** must be
 1. pinned in `requirements.txt`,
 2. asserted in `build.py` — add the import name to `_AGENT_RUNTIME_IMPORTS`, the shared
    carried-tree verification list (and `_CARRIED_PYTHON_REQUIRED_IMPORTS` if needed by the
@@ -682,8 +689,9 @@ the updater preserve lists stay coherent, and new migrations reach users. Full r
        and WILL raise a false alarm.
 [ ] 7. README.md: count, structure, classification, Workflow table (Purpose = ACP
        Description menu + sidebar tooltip text), Glossary, Changelog, API endpoint
-[ ] 7.5 (OPTIONAL) ChatWrappedAgentSpec in chat_agent_registry.py
-       (tool_name starts with chat_agent_, display_name matches DB agentDescription)
+[ ] 7.5 For Multi-Turn, add ChatWrappedAgentSpec and the matching Chat-Agent-<Display>
+       Tool row. Check both Agent and Tool gates, including missing rows in Compact mode.
+       Register exactly one pre-launch preview class and validate typed arguments.
 [ ] 7.6 (MANDATORY for EVERY Multi-Turn agent) Exec-report capture is AUTOMATIC
        (no code if Step 7.5 done — observational agents INCLUDED) — VERIFY a
        "List of <Agent> Operations" table appears with Exec report ON, and keep
@@ -692,13 +700,13 @@ the updater preserve lists stay coherent, and new migrations reach users. Full r
 [ ] 7.7 (REQUIRED if 7.5) Flow-Generator branch in _mapToolArgsToAgentConfig
        (set() helper, no empty strings, no target/source_agents)
 [ ] 7.8 (MANDATORY if 7.5 — Multi-Turn agent) ≥1 Catalog-of-Prompts example seeded
-       via a Prompt-model migration (contiguous idPrompt/prompt-N, SAFE task driving
+       via a Prompt-model migration (append-only idPrompt/prompt-N, SAFE task driving
        chat_agent_<name>) → migrate → appears in #prompts-catalog. A Multi-Turn agent
        WITHOUT a catalog prompt is INCOMPLETE.
 [ ] 8. ruff check (fix all) + npm run lint (fix errors); manual sidebar/canvas color parity
-[ ] 9. Self-update/self-modify carriage: agent source + migration rows auto-ship AND reach
-       EXISTING users via the post-update migrate (DB/ToLoad + manage.py). A NEW third-party
-       dependency is the only manual case: add it to requirements.txt + build.py
+[ ] 9. Verify self-update migration of Agent, Tool and Prompt rows and self-modify
+       carriage of templates, helpers, tests and Tlamatini.md. Include each new
+       dependency in requirements.txt + build.py
        (_AGENT_RUNTIME_IMPORTS plus interpreter ownership; frozen collection only when
        the web process actually uses it). VERIFY both inclusion sweeps exit CLEAN:
        sweep_self_modify.py + sweep_self_update.py

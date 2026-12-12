@@ -1,6 +1,6 @@
 # `include/` — project header files
 
-> Latest released version: **[v1.105.1](../../../../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 Put your own `.h` / `.hpp` files here. PlatformIO adds this directory to the

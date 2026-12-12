@@ -13,7 +13,7 @@ description: The authoritative Tlamatini agent NAMING CONVENTION — invoke befo
 
 # Tlamatini Agent Naming Convention
 
-> Latest released version: **[v1.105.1](../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. VISIBLE FOREGROUND EXECUTION ONLY.** Every command, automated test, diagnostic, script, build, agent and browser must run in a visible foreground window on Angela's real desktop. Use forked CMD/PowerShell windows, `execute_forked_window: true`, and `headless: false`. Monitor live; if visibility cannot be confirmed, do not run. Read the [mandatory execution policy](../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).
@@ -28,15 +28,15 @@ description: The authoritative Tlamatini agent NAMING CONVENTION — invoke befo
 > is the real single source of truth.** Add every new/renamed agent there or `str.title()`
 > names it and it ships mangled — this is precisely how PDFer shipped as **"Pdfer"**
 > (plus Sqler / Ssher / Pser / Scper / Acpxer / Esp32Er / Esphomer / Videoplayer /
-> Audioplayer / Flowcreator / Teletlamatini …, 33 of installed agents). The NEWEST case is **PPTXer** (agent #89, 2026-09-15): `str.title()` renders `"Pptxer"`, so `agents/pptxer` carries an explicit **`PPTXer`** override — the deck-composing third member of the document family, sharing PDFer's three-capital shape. The worked example below is
+> Audioplayer / Flowcreator / Teletlamatini …, among others). An example is **PPTXer** (agent #89, 2026-09-15): `str.title()` renders `"Pptxer"`, so `agents/pptxer` carries an explicit **`PPTXer`** override — the deck-composing third member of the document family, sharing PDFer's three-capital shape. The worked example below is
 > **LaTeXer** (agent #87): `str.title()` renders `"Latexer"`, so `agents/latexer` carries an
 > explicit override. Its display name is LaTeX's own capitalisation plus the Tlamatini
 > `-er` suffix — `L` `a` `T` `e` `X` `e` `r` → **`LaTeXer`**, never `Latexer` / `LaTexer` /
 > `LATEXER`. Pinned by `test_agent_display_names.py::test_latexer_is_exactly_LaTeXer`.
 >
 > **HYPHEN vs SPACE IS FUNCTIONAL.** `acp-canvas-core.js` compares
-> `targetAgentName.toLowerCase()` **without collapsing whitespace**, and for eleven agents it
-> tests ONLY the hyphenated literal: `Kyber-KeyGen`, `Kyber-Cipher`, `Kyber-DeCipher`,
+> `targetAgentName.toLowerCase()` **without collapsing whitespace**, and for ten agents it
+> tests ONLY the hyphenated literal: `Kyber-Cipher`, `Kyber-DeCipher`,
 > `J-Decompiler`, `Video-Analyzer`, `De-Compresser`, `File-Creator`, `File-Extractor`,
 > `File-Interpreter`, `Image-Interpreter`, `Monitor-Log`. A spaced name matches nothing and
 > the canvas connection is **silently never saved**. (`Monitor Netstat` /
@@ -63,6 +63,15 @@ it is what a fresh DB shows before the first boot). The canvas
 `agentic_control_panel.html` renders that string **verbatim** as the sidebar/canvas label
 (via `consumers.AgentConsumer.agent_establishment(agentName, agentDescription, agentContent)`
 → the JS palette). So the display name must carry the exact intended casing.
+
+## Separate key formats
+
+| Display | Template | Chat tool | Use |
+|---|---|---|---|
+| `KyberKeyGen` | `kyberkeygen` | `chat_agent_kyberkeygen` | Standard ML-KEM-1024 or ML-DSA-87 |
+| `LegacyBufferKeys` | `legacybufferkeys` | `chat_agent_legacybufferkeys` | Historical Base64 test buffers |
+
+Preserve retired buffer identifiers only when importing saved flows and reading their logs. Keep their aliases out of chat.
 
 ## The per-context transform table — memorize and apply
 

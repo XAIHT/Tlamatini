@@ -12,7 +12,7 @@ description: How to add a new MCP-backed context provider or unified-agent tool 
 
 # Create a New MCP or Tool in Tlamatini
 
-> Latest released version: **[v1.105.1](../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 Follow this guide when adding:
@@ -274,6 +274,9 @@ Usually must not touch:
 Must usually touch:
 
 - `agent/chat_agent_registry.py` → append `ChatWrappedAgentSpec`
+- A migration for the matching `Chat-Agent-<Display>` Tool row and at least one safe catalog prompt per agent. Match the Agent display name exactly.
+- Use a short task title, preserve tool names and guards, and rank the card without changing existing IDs. Run `python/python.exe -u scripts/prompt_catalog_visible.py` and keep Chrome in the foreground. The Playwright test checks the draft and toolbar switches in Chrome without sending the prompt. Verify the wrapper separately.
+- `agent/tools.py` → classify the preview for each template and promote the structured output fields used in chat.
 - Exec Report → **AUTOMATIC** for every wrapped chat-agent (no code); just VERIFY it appears (mandatory). `_EXEC_REPORT_TOOLS` + exec-report CSS in `agent_page.css` are OPTIONAL refinements (shared keys / native caption gradient only)
 - `agent/static/agent/js/agent_page_chat.js` → Flow-Generator mapping branch
 
@@ -281,11 +284,7 @@ May need to touch:
 
 - the underlying `agent/agents/<name>/` template agent if it doesn't exist yet (follow `create_new_agent.md` first in that case)
 
-Usually must not touch:
-
-- `agent/tools.py` (the wrapped-agent runner is already implemented)
-- `agent/rag/factory.py`
-- `Tool` or `Mcp` seed rows — ⚠️ EXCEPT the wrapper's own `Chat-Agent-<Name>` `Tool` row, which you DO seed (assumption #12; while the toolbar's **Compact mode** box is ON, a wrapper with no Tool row is invisible to the model)
+Keep the shared launcher. A wrapper alone needs neither a new `Mcp` row nor a context sidecar or changes to `agent/rag/factory.py`.
 
 ### If adding an MCP-backed context provider only
 
@@ -417,6 +416,21 @@ If unified-agent mode is disabled, the tool is effectively dead code from the ch
 
 Follow these steps when the feature is an imperative action best served by **launching an isolated template-agent runtime copy**, and you want the unified agent to drive it during chat.
 
+### Example · six post-quantum file agents
+
+| Canvas | Multi-Turn | MCP stdio |
+|---|---|---|
+| `KyberKeyGen` | `chat_agent_kyberkeygen` | `kyberkeygen` |
+| `KyberEncryptor` | `chat_agent_kyberencryptor` | `kyberencryptor` |
+| `KyberDecryptor` | `chat_agent_kyberdecryptor` | `kyberdecryptor` |
+| `KyberSigner` | `chat_agent_kybersigner` | `kybersigner` |
+| `KyberVerifSign` | `chat_agent_kyberverifsign` | `kyberverifsign` |
+| `KyberCertIssuer` | `chat_agent_kybercertissuer` | `kybercertissuer` |
+
+Use the middle column in the chat registry, demos and flow conversion. The root `tlamatini_mcp_server.py` independently discovers a runnable directory by its matching script and `config.yaml`. It exposes the right column to stdio clients. Check `--list` with the interpreter and script from the same checkout. This is separate from ACPX coding sessions and from prefetching chat context.
+
+Keep `chat_agent_kyberkeygen` separate from legacy `chat_agent_legacybufferkeys`. ML-KEM-1024 establishes the encryption secret. ML-DSA-87 signs files and certificates. Only pass a protected private-key reference. [Operation details and limits](../../docs/post-quantum-agents.md).
+
 ### Step 1: Decide whether the underlying template agent already exists
 
 Browse `agent/agents/`. If a template agent exists that does what the user wants (SSHer, Dockerer, Apirer, Gitter, SQLer, ...), you are **configuring** that agent, not writing a new runner.
@@ -443,7 +457,7 @@ ChatWrappedAgentSpec(
 ),
 ```
 
-No further wiring is needed inside `mcp_agent.py` or `tools.py`. The registry drives `WRAPPED_CHAT_AGENT_BY_TOOL_NAME`, `get_mcp_tools()` auto-returns a `Tool.from_function(..., name=spec.tool_name, ...)` wrapper, and the unified agent picks up the tool on its next chain build.
+The registry populates `WRAPPED_CHAT_AGENT_BY_TOOL_NAME` and `tools.tool_gate_table()`. The common launcher is reused. In `tools.py`, classify each agent in exactly one of `_PRE_LAUNCH_PREVIEW_BY_TEMPLATE` and `_PRE_LAUNCH_PREVIEW_OBSERVATIONAL_TEMPLATES`. Review `_PROMOTE_SECTION_FIELDS_BY_TEMPLATE_DIR` and the Ask Execs policy separately. For example, the five Kyber writers refuse existing destinations and show previews. Read-only `KyberVerifSign` remains eligible for Exec Report.
 
 ### Step 3: Ensure the template agent accepts Parametrizer-style key=value input
 
@@ -478,11 +492,11 @@ Add an agent-specific branch in `_mapToolArgsToAgentConfig` (in `agent/static/ag
 
 Without this branch, the "Create Flow" button produces a `.flw` whose node for your agent has **no config fields set**, and the runtime silently falls back to template defaults.
 
-### Step 6: No `Tool` DB row is needed
+### Step 6: Seed the wrapper Tool row and verify both gates
 
-Wrapped chat-agent tools are not managed through the `Tool` table. They are enabled whenever the unified agent is active. The `Tool` table is for the dynamic tool-toggle UI of direct @tool functions in `tools.py` — wrapped chat-agents are always-on when the unified agent runs.
+Seed the `Agent` row with the exact `display_name` and the `Tool` row with the exact `tool_description`, normally `Chat-Agent-<Display>`. Preserve existing preferences. In Compact mode, leave new rows disabled. Append a safe prompt for every wrapper, preserve IDs and set each `sort_rank`. See this edition’s `*_post_quantum_agents.py` migration for a grouped example.
 
-⚠️ **Superseded — read assumption #12 below, and Compact mode (2026-10-02).** A wrapped chat-agent IS gated by its wrapper `Tool` row `Chat-Agent-<Name>` AND its `Agent` row, so DO seed the Tool row with a migration (like `0121_add_chat_agent_talker_tool.py`). Outside Compact mode a missing row fails open; while the toolbar's **Compact mode** box is ON, `get_mcp_tools()` reads a gate with NO row as DISABLED, so an un-seeded wrapper is invisible. You still edit nothing in `tools.py`: `tools.tool_gate_table()` loops over `WRAPPED_CHAT_AGENT_SPECS` and adds every wrapper itself.
+`get_mcp_tools()` requires both gates. Disable each independently in a test and verify the tool disappears. A missing gate defaults to disabled in Compact mode and enabled outside it. Confirm the linked UI switches, preview classification and Exec Report capture. Keep private-key bytes out of arguments, previews, logs and results.
 
 ### Step 7: No management-tools treatment unless it is truly management
 
@@ -676,7 +690,7 @@ If you added a wrapped chat-agent tool, verify:
 - the underlying `agent/agents/<name>/` template exists and accepts the advertised `example_request` fields
 - (MANDATORY) it appears in the Exec Report (Multi-Turn + Exec Report ON) — automatic for every wrapped chat-agent; `_EXEC_REPORT_TOOLS` entry + CSS are OPTIONAL styling refinements only
 - branch in `_mapToolArgsToAgentConfig` so `.flw` generation produces populated config fields
-- NO new `Tool` DB row (wrapped chat-agents are always-on, not in the `Tool` toggle UI) — ⚠️ superseded: DO seed the `Chat-Agent-<Name>` Tool row (assumption #12); without it the agent is invisible while Compact mode is ON
+- the `Agent` and `Chat-Agent-<Display>` `Tool` rows both exist and both gates work, including Compact mode. The corresponding catalog prompt calls the same `chat_agent_<key>`.
 
 If you added an MCP context provider, verify:
 

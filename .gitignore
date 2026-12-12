@@ -229,6 +229,9 @@ key.txt
 # NEVER commit a key: this repo's history is append-only and can never be
 # rewritten, so a committed secret can only be rotated, never scrubbed.
 *.key
+# Local PKCS#8 and Windows DPAPI private-key files.
+*.p8
+*.dpapi
 open_router.key
 
 #Lnk

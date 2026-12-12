@@ -157,6 +157,30 @@ def verify_pptx_structure(facts: dict, path: Path) -> dict:
     return {"slides": len(prs.slides), "problems": problems, "tree_parity": parity}
 
 
+def close_previous_render(path: Path) -> None:
+    """Release only the last read-only preview before saving a replacement."""
+    try:
+        import pythoncom
+        import win32com.client
+    except ImportError:
+        return
+    pythoncom.CoInitialize()
+    try:
+        try:
+            app = win32com.client.GetActiveObject("PowerPoint.Application")
+        except pythoncom.com_error:
+            return  # No active PowerPoint session.
+        for item in list(app.Presentations):
+            if Path(item.FullName).resolve() != path.resolve():
+                continue
+            if not item.Saved or not item.ReadOnly:
+                raise RuntimeError(f"Save and close the open editable copy of {path} before regenerating it.")
+            print(f"Closing previous read-only preview: {path}", flush=True)
+            item.Close()
+    finally:
+        pythoncom.CoUninitialize()
+
+
 def verify_pptx_native(path: Path) -> dict:
     try:
         import pythoncom
@@ -185,22 +209,29 @@ def verify_pptx_native(path: Path) -> dict:
     # open the file just written, or this check would measure the previous deck.
     for item in list(app.Presentations):
         if Path(item.FullName).resolve() == path.resolve():
-            if not (item.ReadOnly or item.Saved):
+            if not (item.ReadOnly and item.Saved):
                 raise RuntimeError(f"{path.name} is open in PowerPoint with unsaved changes; "
                                    "save or close it, then run the dossier again.")
             item.Close()
+    def dossier_frames():
+        matches = set()
+        win32gui.EnumWindows(
+            lambda h, _: matches.add(h)
+            if (win32gui.GetClassName(h) == "PPTFrameClass"
+                and path.stem.casefold() in win32gui.GetWindowText(h).casefold()) else None,
+            None,
+        )
+        return matches
+
+    # Both editions have the same filename. PowerPoint can expose HWND as
+    # an unsupported COM member. Identify the newly opened frame by difference.
+    existing = dossier_frames()
     deck = app.Presentations.Open(str(path), True, False, True)
     window = deck.Windows(1)
     window.Activate()
-    # PowerPoint does not expose Excel\'s Application.Hwnd COM property.
-    # Match the actual document frame after activating this exact presentation.
-    frames: list[int] = []
-    win32gui.EnumWindows(
-        lambda handle, _: frames.append(handle)
-        if (win32gui.GetClassName(handle) == "PPTFrameClass"
-            and path.stem.casefold() in win32gui.GetWindowText(handle).casefold()) else None,
-        None,
-    )
+    if Path(deck.FullName).resolve() != path.resolve():
+        raise RuntimeError(f"PowerPoint opened a different file: {deck.FullName}")
+    frames = list(dossier_frames() - existing)
     if len(frames) != 1:
         raise RuntimeError(f"Expected one PowerPoint dossier frame, found {len(frames)}.")
     hwnd = frames[0]

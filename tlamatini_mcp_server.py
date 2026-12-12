@@ -102,6 +102,13 @@ def discover_agents() -> Dict[str, Dict[str, Any]]:
     if not os.path.isdir(AGENTS_ROOT):
         return agents
     for name in sorted(os.listdir(AGENTS_ROOT)):
+        if name == 'kyber_keygen' and all(
+            os.path.isfile(os.path.join(AGENTS_ROOT, 'legacybufferkeys', item))
+            for item in ('legacybufferkeys.py', 'config.yaml')
+        ):
+            # An overlay installation can retain the previous template.
+            # Never offer a second launcher under the retired spelling.
+            continue
         d = os.path.join(AGENTS_ROOT, name)
         script = os.path.join(d, f"{name}.py")
         cfg = os.path.join(d, "config.yaml")

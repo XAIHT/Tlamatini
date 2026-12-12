@@ -70,6 +70,11 @@ def normalize_agent_type(value: str) -> str:
     text = text.replace("-", "_").replace(" ", "_")
     text = re.sub(r"[^A-Za-z0-9_]+", "_", text)
     text = re.sub(r"_+", "_", text).strip("_").lower()
+    # Saved flows predating LegacyBufferKeys used a separator. The unbroken
+    # kyberkeygen identifier always belongs to the standard key generator.
+    legacy = re.fullmatch(r"kyber_keygen(_\d+)?", text)
+    if legacy:
+        return "legacybufferkeys" + (legacy[1] or "")
     return text
 
 
@@ -120,7 +125,13 @@ def display_name_from_agent_type(agent_type: str) -> str:
         "telegrammer": "Telegrammer",
         "whatsapper": "Whatsapper",
         "j_decompiler": "J-Decompiler",
-        "kyber_keygen": "Kyber-KeyGen",
+        "kyberkeygen": "KyberKeyGen",
+        "kyberencryptor": "KyberEncryptor",
+        "kyberdecryptor": "KyberDecryptor",
+        "kybersigner": "KyberSigner",
+        "kyberverifsign": "KyberVerifSign",
+        "kybercertissuer": "KyberCertIssuer",
+        "legacybufferkeys": "LegacyBufferKeys",
         "kyber_cipher": "Kyber-Cipher",
         "kyber_decipher": "Kyber-DeCipher",
         "stm32er": "STM32er",

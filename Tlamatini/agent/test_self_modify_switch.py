@@ -8,7 +8,7 @@ Pins Angela's design, piece by piece:
   FROZEN build only when ``build.py --self-modify`` bundled
   TlamatiniSourceCode/ - and is COMPLETELY absent from the page otherwise;
 * OFF: the identity bullets give way to one honest line and the whole
-  <self_knowledge> section (Tlamatini.md, ~28K tokens) is NOT sent; ON: the
+  <self_knowledge> section (Tlamatini.md) is NOT sent; ON: the
   prompt is byte-for-byte what it always was;
 * it can be ticked if and only if the model can hold the self-knowledge on
   top of the request - otherwise it is locked OFF, and the server refuses a
@@ -172,7 +172,14 @@ class PromptSwitchTests(_Dirs):
         _, prompt, _ = rc.load_config_and_prompt(str(AGENT_DIR))
         off = rc.apply_self_modify_switch(prompt, False, str(AGENT_DIR))
         saved = len(prompt) - len(off)
-        self.assertGreater(saved, 100_000)          # Tlamatini.md is ~112K characters
+        knowledge = (AGENT_DIR / "Tlamatini.md").read_text(encoding="utf-8")
+        self.assertGreaterEqual(saved, len(knowledge))
+        # The public tool names can also appear outside the private knowledge
+        # block. Check the actual guide, not the presence of an isolated name.
+        guide = knowledge.split("## 8.2 ", 1)[1].split("\n## 9.", 1)[0].strip()
+        self.assertIn("chat_agent_kyberkeygen", guide)
+        self.assertIn(guide, prompt)
+        self.assertNotIn(guide, off)
         self.assertNotIn("</self_knowledge>", off)
         self.assertIn(rc.SELF_MODIFY_OFF_NOTICE, off)
         print(f"\n    [self-modify switch] real prompt {len(prompt):,} -> {len(off):,} chars "
@@ -430,9 +437,16 @@ class FrozenPageTests(TestCase):
                     self.assertIn(f'id="{identifier}"', html)
                 self.assertIn('role="menuitemcheckbox"', html)
                 self.assertIn('data-layout-user="', html)
-                for script in ("agent_page_layout.js", "avatar_size.js",
-                               "agent_page_canvas.js", "agent_page_init.js"):
-                    self.assertRegex(html, re.escape(script) + r'\?v=[^"\s]*_views1')
+                # Layout/avatar still carry the Views cache revision. Canvas,
+                # its tab manager and init were revised together for tab support.
+                for script, revision in (
+                    ("agent_page_layout.js", "_views1"),
+                    ("avatar_size.js", "_presence1_views1"),
+                    ("agent_page_canvas.js", "_tabs1"),
+                    ("agent_page_canvas_tabs.js", "_tabs1"),
+                    ("agent_page_init.js", "_tabs1"),
+                ):
+                    self.assertRegex(html, re.escape(script) + r'\?v=[^"\s]*' + re.escape(revision) + '"')
 
     def test_a_frozen_build_without_self_modify_sends_no_self_knowledge(self):
         exe_dir = _app_dir(with_tree=False)

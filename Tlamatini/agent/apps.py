@@ -21,6 +21,14 @@ _DISCOVERY_GATE_LOCK = _threading.Lock()
 _discovery_thread_started = False
 
 
+def _preserve_buffer_key_choice(previous_flags):
+    """Reuse the legacy toggle on first startup, including before migration."""
+    for alias in ("kyber-keygen", "kyber keygen", "kyber_keygen"):
+        if alias in previous_flags:
+            previous_flags.setdefault("legacybufferkeys", previous_flags[alias])
+            break
+
+
 def _canonical_agent_display_name(folder_name, fallback):
     """Canonical sidebar/canvas display name for an ``agents/<folder>`` template.
 
@@ -283,15 +291,12 @@ class AgentConfig(AppConfig):
                     agents_dir = os.path.join(module_dir, 'agents')
 
                 if os.path.exists(agents_dir):
-                    # Get all agent folders
-                    agent_folders = []
-                    for item in os.listdir(agents_dir):
-                        item_path = os.path.join(agents_dir, item)
-                        # Skip pools, pycache, and non-directories
-                        if os.path.isdir(item_path) and item.lower() not in ['pools', '__pycache__']:
-                            agent_folders.append(item)
-                    
-                    agent_folders.sort()
+                    # Keep the sidebar and published catalog in sync on upgrades.
+                    # Incomplete directories and superseded templates are not agents.
+                    from .agent_manifest import iter_complete_agents
+                    agent_folders = [name for name, _, _ in iter_complete_agents(agents_dir)]
+                    if not agent_folders:
+                        raise RuntimeError("No complete agent templates found; keeping existing catalog")
                     
                     # Keep each agent's Configure Agents choice across the
                     # rebuild (Angela, 2026-10-02): the table is wiped and
@@ -307,6 +312,7 @@ class AgentConfig(AppConfig):
                         }
                     except Exception:
                         previous_flags = {}
+                    _preserve_buffer_key_choice(previous_flags)
                     new_agent_flag = 'true'
                     try:
                         from .models import CompactState
@@ -341,6 +347,8 @@ class AgentConfig(AppConfig):
                             display_name = 'Monitor-Log'
                         elif display_name.lower() == 'monitor netstat':
                             display_name = 'Monitor Netstat'
+                        elif display_name.lower() == 'legacybufferkeys':
+                            display_name = 'LegacyBufferKeys'
                         elif display_name.lower() == 'recmailer':
                              display_name = 'RecMailer'
                         elif display_name.lower() == 'stm32er':

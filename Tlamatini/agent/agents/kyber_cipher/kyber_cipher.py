@@ -258,7 +258,7 @@ def start_agent(agent_name):
         return False
 
 
-# --- CRYSTALS-Kyber Encapsulation + AES-256-CTR Encryption ---
+# --- CRYSTALS-Kyber Encapsulation + legacy SHAKE-256 XOR Encryption ---
 
 KYBER_PARAMS = {
     'kyber-512': {'k': 2, 'n': 256, 'q': 3329, 'eta1': 3, 'eta2': 2, 'du': 10, 'dv': 4},
@@ -449,18 +449,18 @@ def kyber_encapsulate(public_key_b64, variant='kyber-768'):
     return encapsulation_b64, shared_secret_b64
 
 
-def aes256_ctr_encrypt(key_bytes, plaintext_bytes):
-    """AES-256-CTR encryption using a derived shared secret as key."""
+def _legacy_buffer_encrypt(key_bytes, plaintext_bytes):
+    """legacy SHAKE-256 XOR encryption using a derived shared secret as key."""
     iv = secrets.token_bytes(16)
 
-    # AES-256-CTR using hashlib-based CTR stream (no external crypto dependency)
+    # The historical stream has no authentication tag.
     ciphertext = bytearray()
     block_count = (len(plaintext_bytes) + 15) // 16
 
     for counter in range(block_count):
         # Build counter block: IV (first 12 bytes as nonce) + 4-byte big-endian counter
         counter_block = iv[:12] + (counter).to_bytes(4, 'big')
-        # Use SHAKE-256 keyed with AES key + counter block as a PRF
+        # Derive the next 16 bytes from the shared secret and counter block.
         keystream_block = hashlib.shake_256(key_bytes + counter_block).digest(16)
 
         start = counter * 16
@@ -534,11 +534,11 @@ def main():
             logging.error(f"Kyber encapsulation failed: {e}")
             sys.exit(1)
 
-        # Encrypt buffer using AES-256-CTR with the shared secret
+        # Encrypt buffer using legacy SHAKE-256 XOR with the shared secret
         try:
             shared_secret_bytes = base64.b64decode(shared_secret_b64)
             plaintext_bytes = buffer_text.encode('utf-8')
-            iv, ciphertext = aes256_ctr_encrypt(shared_secret_bytes, plaintext_bytes)
+            iv, ciphertext = _legacy_buffer_encrypt(shared_secret_bytes, plaintext_bytes)
 
             iv_b64 = base64.b64encode(iv).decode('ascii')
             ciphertext_b64 = base64.b64encode(ciphertext).decode('ascii')

@@ -1,0 +1,8 @@
+# KyberKeyGen Agent Configuration
+# Paths must be explicit and absolute. Existing outputs are never overwritten.
+# Private-key fields are protected file references, never secret key contents.
+key_type: "ML-KEM-1024"
+output_dir: ""
+key_label: "key"
+source_agents: []
+target_agents: []

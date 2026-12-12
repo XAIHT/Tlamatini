@@ -7,7 +7,7 @@
 -->
 # Tlamatini — Companion-App Discovery Contract
 
-> Latest released version: **[v1.105.1](changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](changes/2026-12-12-v2.0.0.md)**.
 
 
 A stable lookup surface that lets XAIHT **companion apps** (e.g. **Tlamatini-FlowPills**)

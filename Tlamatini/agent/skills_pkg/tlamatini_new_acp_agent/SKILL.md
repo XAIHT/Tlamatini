@@ -1,6 +1,6 @@
 ---
 name: tlamatini-new-acp-agent
-description: Scaffold a new Tlamatini visual agent end-to-end across the 8 places the agent contract requires (script + config.yaml, view + url, migration, CSS gradient, 4 JS files, agentic_skill.md, README.md, lint).
+description: Scaffold a visual agent through the nine-step Tlamatini contract, including the template, connections, registration, canvas, chat tools, tests, self-modify and self-update.
 metadata:
   openclaw:
     emoji: "🧱"
@@ -42,7 +42,7 @@ metadata:
       - { name: agent_name, type: string, required: true,
           description: "snake_case folder/pool name (e.g. stm32er). NOT the display name." }
       - { name: display_name, type: string, required: false,
-          description: "The EXACT display name with its intended casing, hyphens and spaces (STM32er, PDFer, Kyber-KeyGen, Monitor Netstat). Register it in agent_paths.display_name_from_agent_type FIRST; never derive it by title-casing." }
+          description: "The EXACT display name with its intended casing, hyphens and spaces (STM32er, PDFer, LegacyBufferKeys, Monitor Netstat). Register it in agent_paths.display_name_from_agent_type FIRST; never derive it by title-casing." }
       - { name: category,   type: enum,
           values: ["control","routing","gates","action","crypto","utility","terminal"],
           required: true }
@@ -67,13 +67,13 @@ metadata:
 
 # New ACP agent
 
-> Latest released version: **[v1.105.1](../../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. VISIBLE FOREGROUND EXECUTION ONLY.** Every command, automated test, diagnostic, script, build, agent and browser must run in a visible foreground window on Angela's real desktop. Use forked CMD/PowerShell windows, `execute_forked_window: true`, and `headless: false`. Monitor live; if visibility cannot be confirmed, do not run. Read the [mandatory execution policy](../../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).
 
 Read `Tlamatini/.agents/workflows/create_new_agent.md` first. It is the
-ground truth for the 8-step contract. This skill drives that procedure
+ground truth for the nine-step contract. This skill drives that procedure
 end-to-end.
 
 ## Steps
@@ -93,10 +93,9 @@ end-to-end.
    hover variant.
 6. Update the four JS files: connector, classMap (6 locations), undo/redo,
    .flw load.
-7. Update `agentic_skill.md` and `README.md` (agent count, table,
-   classification, glossary, changelog, API table).
-8. Run `python -m ruff check` and `npm run lint`. Stop on any error and
-   report.
+7. Update FlowCreator, FlowHypervisor, README, the tooltip table and `Tlamatini/agent/Tlamatini.md`. For Multi-Turn follow `Tlamatini/.mcps/create_new_mcp.md`. Verify both Agent and Tool gates, Compact defaults, pre-launch preview, Exec Report, flow generation and a ranked safe prompt. Use a short task title, preserve tool names and guards, and rank the card without changing existing IDs. Run `python/python.exe -u scripts/prompt_catalog_visible.py` and keep Chrome in the foreground.
+8. Run lint and persistent tests including canvas connections, removal, undo/redo, flow round trips and Parametrizer where applicable.
+9. Confirm source and runtime delivery independently. Review `copy_source_assets.py` and the migration list. Run `sweep_self_modify.py` and `sweep_self_update.py`. Report which checks ran and which required a packaged installation.
 
 ## Output
 
@@ -109,9 +108,9 @@ Return:
 }
 ```
 
-## Current installed-agent contract — 2026-09-15
+## Installed-agent contract
 
-Use `agent/agents/flowcreator/flow_catalog.json` for canonical names, current config schemas, output/input slots, lifecycle flags and structured fields for all 89 installed types. GUI-Manager is design only. After changing a template/contract/reference, run `python scripts/update_flow_catalog.py` and its `--check` mode in the repository. Deployment refreshes runtime snapshots.
+Use `agent/agents/flowcreator/flow_catalog.json` for canonical names, current config schemas, output/input slots, lifecycle flags and structured fields for all installed types. GUI-Manager is design only. After changing a template/contract/reference, run `python scripts/update_flow_catalog.py` and its `--check` mode in the repository. Deployment refreshes runtime snapshots.
 
 FlowCreator selects capabilities before detailed design, validates the generated plan, and uses bounded repair. Declare Ender input connections explicitly; Ender `target_agents` is a kill list. Counter uses L/G slots; source dependencies do not choose a conditional output branch. Generated Parametrizers require valid `_parametrizer_mappings`, one source and one target. Do not maintain a separate hardcoded Parametrizer producer list.
 

@@ -27,31 +27,54 @@ from .base import Callbacks, summarize_or_none
 # false-positive file-listing detection.
 _CODE_BLOCK_RE = re.compile(r"```[\s\S]*?```|'''[\s\S]*?'''")
 
-# Helper for file listing queries
+_LOADED_CONTEXT = re.compile(
+    r"\b(?:(?:loaded|provided) context|contexto (?:cargado|proporcionado|facilitado))\b", re.I)
+_DISK_SCOPE = re.compile(
+    r"\b(?:(?:allowed|permitted|authorized) (?:locations|paths|directories|folders)|"
+    r"(?:ubicaciones|carpetas|rutas|directorios) (?:permitid[oa]s|autorizad[oa]s))\b", re.I)
+_FILE_LIST = re.compile(
+    r"\b(?:(?:show(?: me)?|enlist|list|enumerate|display|print)\s+(?:all\s+)?(?:of\s+)?"
+    r"(?:the\s+)?(?:snippets|programs|files?|documents|docs)|"
+    r"(?:lista(?:me)?|l[ií]stame|listar|muestra(?:me)?|muéstrame|enumera|enumerar)\s+"
+    r"(?:todos\s+)?(?:los\s+)?(?:archivos|ficheros|documentos|programas))\b", re.I)
+_EXTENSION_LIST = re.compile(
+    r"(?:\b(?:list|show|display|print|find|lista|muestra|busca)\b[^.\n]{0,60}"
+    r"(?:\*?\.\w+\s+(?:files?|archivos)|files?\s+(?:with (?:the )?extension|ending in)|\*\.\w+)"
+    r"|^\s*\*\.\w+\s*[?!]?\s*$)", re.I)
+
+
+def explicit_context_request(question):
+    """Recognize a request about loaded material, excluding mixed live lookups."""
+    text = _CODE_BLOCK_RE.sub("", question or "")
+    return bool(_LOADED_CONTEXT.search(text) and not _DISK_SCOPE.search(text) and not re.search(
+        r"\b(?:cpu|ram|disk usage|free memory|system metrics|current time|disco|hora actual|"
+        r"memoria libre|filesystem|on disk|en el disco)\b", text, re.I))
+
+
 def _is_list_files_query(q: str) -> bool:
-    if not q:
+    text = _CODE_BLOCK_RE.sub("", q or "")
+    return bool(not _DISK_SCOPE.search(text) and
+                (_FILE_LIST.search(text) or _EXTENSION_LIST.search(text)))
+
+
+def _scoped_rewrite(question, candidate):
+    """Keep a history model from turning an explicit task into a file list."""
+    if (candidate != question and _is_list_files_query(candidate)
+            and not _is_list_files_query(question)
+            and (_DISK_SCOPE.search(question) or explicit_context_request(question)
+                 or re.search(r"\bchat_agent_\w+", question, re.I))):
+        return question
+    return candidate
+
+
+def _should_include_file_manifest(question: str, q_rewritten: str) -> bool:
+    """A rewrite may clarify a follow-up, never redirect a scoped operation."""
+    if _is_list_files_query(question):
+        return True
+    if _DISK_SCOPE.search(question) or explicit_context_request(question):
         return False
+    return _is_list_files_query(q_rewritten)
 
-    # Strip code blocks to avoid false positives from embedded code content
-    # (e.g. a Java comment saying "The login.conf FILE is not needed")
-    cleaned_q = _CODE_BLOCK_RE.sub("", q)
-
-    pat = r"(show|enlist|list|enumerate|display|print)\s+(all\s+)?(of\s+)?(the\s+)?(snippets|programs|files|documents|docs|file)"
-    extension_pat = r"(files?\s+with\s+(the\s+)?extension|files?\s+ending\s+in|(?<!\w)\.\w+\s+files?|\*\.\w+)"
-    detectedFilesPrompt = bool(re.search(pat, cleaned_q, flags=re.IGNORECASE))
-    detectedExtensionQuery = bool(re.search(extension_pat, cleaned_q, flags=re.IGNORECASE))
-
-    # For long prompts (likely containing inline code/context even without
-    # fences), require an explicit listing verb — the extension pattern alone
-    # is too easy to trigger on incidental mentions of file names.
-    if detectedExtensionQuery and not detectedFilesPrompt and len(cleaned_q.strip()) > 500:
-        print("--- _is_list_files_query: extension pattern matched but prompt is long and has no listing verb → ignoring ---\n")
-        return False
-
-    result = detectedFilesPrompt or detectedExtensionQuery
-    if result:
-        print("--- Detected files prompt! ---\n")
-    return result
 
 class HistoryAwareNoDocsChain:
     """
@@ -408,7 +431,7 @@ class OptimizedHistoryAwareRAGChain:
                 "input": original_input, 
                 "chat_history": hist
             })
-            q_rewritten = _sanitize_rewritten_question(self._to_text(rewritten))
+            q_rewritten = _scoped_rewrite(question, _sanitize_rewritten_question(self._to_text(rewritten)))
             show_rephrased_question(q_rewritten, payload.get("conversation_user_id"))
         else:
             q_rewritten = original_input
@@ -416,7 +439,7 @@ class OptimizedHistoryAwareRAGChain:
         # NEW: Expand query with technical context if enabled
         if self.retrieval_cfg.get("enable_query_expansion", False):
             try:
-                q_rewritten = expand_query_with_context(q_rewritten, hist)
+                q_rewritten = _scoped_rewrite(question, expand_query_with_context(q_rewritten, hist))
                 print(f"--- Expanded query: {q_rewritten}")
             except Exception as e:
                 print(f"Warning: Query expansion failed: {e}")
@@ -424,10 +447,11 @@ class OptimizedHistoryAwareRAGChain:
         # SPECIAL CASE: corpus catalog (bypass retrieval)
         files_ctx = payload.get("files_context", "")
         
-        # Check if user explicitly asks for "provided context" - if so, prioritize knowledge base
-        explicit_kb_request = "provided context" in question.lower() or "provided context" in q_rewritten.lower()
+        # The original scope takes precedence over a history rewrite.
+        explicit_kb_request = explicit_context_request(question)
         
-        if files_ctx and files_ctx.strip() and not explicit_kb_request:
+        multi_turn_enabled = bool(payload.get("multi_turn_enabled", False))
+        if not multi_turn_enabled and files_ctx and files_ctx.strip() and not explicit_kb_request:
             # Check if files_context is a clarification request (not actual file results)
             is_not_useful = (
                 "LLM Clarification" in files_ctx or
@@ -447,16 +471,15 @@ class OptimizedHistoryAwareRAGChain:
                 print("--- FileSearchRAGChain returned non-useful result, using knowledge base instead ---")
                 files_ctx = ""  # Clear it so we proceed to knowledge base check
         elif explicit_kb_request:
-            print("--- User explicitly requested 'provided context', ignoring FileSearchRAGChain results ---")
+            print("--- User explicitly requested loaded context, ignoring FileSearchRAGChain results ---")
             files_ctx = "" # Clear it so we proceed to knowledge base check
         
         # In Multi-Turn mode, NEVER short-circuit with a file listing.
         # Multi-Turn is LLM-free thinking: the user's request (e.g. "Make a .js
         # file…") must always reach the LLM / agent pipeline, even if the
         # regex accidentally matches an extension pattern in the prompt.
-        multi_turn_enabled = bool(payload.get("multi_turn_enabled", False))
 
-        if not multi_turn_enabled and (_is_list_files_query(question) or _is_list_files_query(q_rewritten)):
+        if not multi_turn_enabled and _should_include_file_manifest(question, q_rewritten):
             self.retrieval_cfg["k_fused"] = max(30, int(self.retrieval_cfg.get("k_fused", 10)))
             files = _unique_filenames_from_split(self.split_docs)
             if not files:
@@ -486,7 +509,7 @@ class OptimizedHistoryAwareRAGChain:
             # No extension filter - return all files
             listing = f"Available files in knowledge base ({len(files)} total):\n" + "\n".join(f"• {f}" for f in files)
             return {"answer": listing}
-        elif multi_turn_enabled and (_is_list_files_query(question) or _is_list_files_query(q_rewritten)):
+        elif multi_turn_enabled and _should_include_file_manifest(question, q_rewritten):
             print("--- Multi-Turn mode: file-listing detection triggered but BYPASSED → request goes to LLM ---")
 
         # 3) Retrieve
@@ -541,7 +564,7 @@ class OptimizedHistoryAwareRAGChain:
                 merged = merged[: max_ctx_chars] + "…"
             context_blob = merged
 
-        if _is_list_files_query(question) or _is_list_files_query(q_rewritten):
+        if _should_include_file_manifest(question, q_rewritten):
             manifest = _unique_filenames_from_split(self.split_docs)
             header = "FILE MANIFEST (all loaded):\n" + "\n".join(f"- {f}" for f in manifest)
             context_blob = header + "\n\n" + context_blob
@@ -558,7 +581,6 @@ class OptimizedHistoryAwareRAGChain:
 
         # Always provide all placeholders independently
         sys_ctx = payload.get("system_context", "")
-        files_ctx = payload.get("files_context", "") # <NEW>
 
         format_kwargs["system_context"] = sys_ctx or ""
         format_kwargs["files_context"] = files_ctx or "" # <NEW>

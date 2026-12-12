@@ -10,9 +10,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 from typing import Any
 
-from .agent_contracts import get_agent_contract, resolve_agent_type
+from .agent_contracts import DEFAULT_CONNECTION_FIELDS, get_agent_contract, resolve_agent_type
 from .agent_paths import display_name_from_agent_type, parse_canvas_agent_name, pool_name_from_canvas_id
 
 
@@ -70,7 +71,84 @@ def _node_id_from_text(text: str, counters: dict[str, int]) -> str:
     return f"{agent_type.replace('_', '-')}-{counters[agent_type]}"
 
 
+# Persisted diagrams before the rename used both canvas IDs (hyphens) and
+# pool IDs (underscores). Never fold the unseparated standard KyberKeyGen.
+_BUFFER_NAME = re.compile(r"kyber[-_ ]keygen", re.I)
+_BUFFER_ID = re.compile(r"kyber[-_]keygen([-_])([1-9][0-9]*)", re.I)
+
+
+def upgrade_buffer_key_nodes(payload: dict[str, Any]) -> dict[str, Any]:
+    """Upgrade historical node identities in memory, leaving user data intact."""
+    nodes = payload.get("nodes")
+    if not isinstance(nodes, list):
+        return payload
+
+    def reference(value):
+        if isinstance(value, str) and (match := _BUFFER_ID.fullmatch(value)):
+            return "legacybufferkeys" + match[1] + match[2]
+        return value
+
+    upgraded = []
+    seen = set()
+    changed = False
+    for node in nodes:
+        if not isinstance(node, dict):
+            upgraded.append(node)
+            continue
+        label = next((key for key in ("text", "agentName", "agent_name") if node.get(key)), "text")
+        name = str(node.get(label) or "").strip()
+        old_name = bool(_BUFFER_NAME.fullmatch(name))
+        identifier = node.get("id")
+        old_id = isinstance(identifier, str) and _BUFFER_ID.fullmatch(identifier)
+        if old_id and name and not old_name and name.lower() != "legacybufferkeys":
+            raise ValueError("LegacyBufferKeys ID conflicts with the saved agent name.")
+        if old_name or old_id:
+            changed = True
+            node = {**node, label: "LegacyBufferKeys"}
+            if old_id:
+                node["id"] = "legacybufferkeys-" + old_id[2]
+            elif identifier and not re.fullmatch(r"legacybufferkeys-[1-9][0-9]*", str(identifier), re.I):
+                raise ValueError("Invalid LegacyBufferKeys node ID.")
+            # The old description identified a different cryptographic format.
+            node.pop("agentPurpose", None)
+            node.pop("agent_purpose", None)
+        upgraded.append(node)
+    if not changed:
+        return payload
+
+    for index, node in enumerate(upgraded):
+        if not isinstance(node, dict):
+            continue
+        identifier = node.get("id")
+        if isinstance(identifier, str):
+            if identifier in seen:
+                raise ValueError("Duplicate node ID after LegacyBufferKeys migration.")
+            seen.add(identifier)
+        field = "configData" if node.get("configData") is not None else "config"
+        if isinstance(node.get(field), dict):
+            config = dict(node[field])
+            for key in DEFAULT_CONNECTION_FIELDS:
+                if key in config:
+                    value = config[key]
+                    config[key] = [reference(v) for v in value] if isinstance(value, list) else reference(value)
+            upgraded[index] = {**node, field: config}
+
+    def edge(item):
+        if not isinstance(item, dict):
+            return item
+        updated = dict(item)
+        for field in ("sourceId", "targetId"):
+            value = updated.get(field)
+            if isinstance(value, str) and (match := _BUFFER_ID.fullmatch(value)):
+                updated[field] = "legacybufferkeys-" + match[2]
+        return updated
+
+    return {**payload, "nodes": upgraded,
+            "connections": [edge(item) for item in payload.get("connections") or []]}
+
+
 def normalize_flow_payload(payload: dict[str, Any]) -> FlowSpec:
+    payload = upgrade_buffer_key_nodes(payload)
     raw_nodes = payload.get("nodes") or []
     raw_connections = payload.get("connections") or []
     artifacts = payload.get("artifacts") or {}

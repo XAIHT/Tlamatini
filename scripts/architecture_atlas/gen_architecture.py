@@ -32,6 +32,8 @@ import re
 import subprocess
 import sys
 
+from source_inventory import DOCUMENT_SOURCE_ADDITIONS, PQC_AGENTS, application_paths
+
 ROOT = os.environ.get("TLAMATINI_REPO") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir))
 OUT = os.path.join(ROOT, "Temp", "architecture")
@@ -64,16 +66,11 @@ def n2(x):
 
 
 # ----------------------------------------------------------------------------- inventory
-DOCUMENT_SOURCE_ADDITIONS = {
-    "Tlamatini/agent/canvas_documents_context.py",
-    "Tlamatini/agent/static/agent/css/canvas_tabs.css",
-    "Tlamatini/agent/static/agent/js/agent_page_canvas_tabs.js",
-}
 TRACKED_FILES = {f for f in git("ls-files", "-z").split("\0") if f}
 WORKING_SOURCE_FILES = DOCUMENT_SOURCE_ADDITIONS.intersection(
     git("ls-files", "--others", "--exclude-standard", "-z").split("\0"))
-ALL_FILES = sorted(TRACKED_FILES | WORKING_SOURCE_FILES, key=lambda p: p.lower())
-note("Inventory: %d tracked files + %d explicitly listed Canvas source additions (no staging)."
+ALL_FILES = application_paths(TRACKED_FILES, WORKING_SOURCE_FILES)
+note("Inventory: %d tracked files + %d explicitly listed source additions (no staging)."
      % (len(TRACKED_FILES), len(WORKING_SOURCE_FILES)))
 FILES = list(ALL_FILES)
 PATHSET = set(FILES)
@@ -389,6 +386,11 @@ def load_agent_catalog():
 
 
 AGENT_DIRS = load_agent_catalog()
+for pqc_name in PQC_AGENTS:
+    if pqc_name not in AGENT_DISPLAY or AGENT_DISPLAY[pqc_name].lower() != pqc_name:
+        raise ValueError(f"Missing or ambiguous PQC template in the atlas: {pqc_name}")
+if AGENT_DISPLAY.get("legacybufferkeys") != "LegacyBufferKeys":
+    raise ValueError("The atlas must distinguish LegacyBufferKeys from KyberKeyGen.")
 WRAPPED = set(re.findall(r'template_dir="([^"]+)"', FI[A + "chat_agent_registry.py"].content))
 
 VENDOR_DESC = {
@@ -640,6 +642,14 @@ def bat_desc(fi):
 
 
 SPECIAL_DESC = {
+    "docs/prompt-catalog.md": "Catalog of Prompts. Choose one of 131 cards, fill the inputs and review the draft before sending.",
+    "Tlamatini/tests_e2e/test_prompts_catalog_visual.py": "Chrome checks for catalog search, sections, badges, unsent drafts and toolbar modes.",
+    "scripts/prompt_catalog_visible.py": "Runs Python and Playwright checks in foreground Chrome against an isolated Django database.",
+    A + "prompt_catalog_v1.py": "Frozen card text for the catalog migration. New revisions need their own migration.",
+    A + "test_catalog_admission.py": "Checks the request handler for each card with its browser modes, without running tools.",
+    A + "test_compact_prompt_catalog.py": "Regression tests for task titles, prompt text and the migration of existing cards.",
+    A + "migrations/0229_compact_prompt_catalog.py": "Updates matching shipped prompts while preserving local edits, identity, visibility and display order.",
+    A + "static/agent/js/tools_dialog.js": "Groups catalog cards by category and sets the draft and toolbar modes when a user chooses a card.",
     "LICENSE": "MIT license of Tlamatini.",
     ".gitignore": "Git ignore rules: Temp/, Templates/, databases, secrets (data.keys), build output, generated _version.py.",
     ".gitattributes": "Git attributes: line-ending and binary handling.",
@@ -1725,7 +1735,7 @@ def sheet_agents():
     roles = {"Control Agents": "start, stop, schedule and clean up flows", "Routing Agents": "branch on patterns, choices and counters",
              "Logic Gates": "join parallel branches", "Action Agents": "do the work: shell, files, web, cloud, devices, media, documents",
              "Notification Agents": "watch, notify and message people", "Utility Agents": "parametrize, back up, design and supervise flows",
-             "Cryptography Agents": "post-quantum CRYSTALS-Kyber", "Multi-Channel Bridges": "bridges between outside channels and Tlamatini",
+             "Cryptography Agents": "ML-KEM-1024, ML-DSA-87, CMS and X.509", "Multi-Channel Bridges": "bridges between outside channels and Tlamatini",
              "External Coding-Agent Driver": "external coding-agent CLIs from the canvas"}
     for cat, ds in cats.items():
         if not ds:
@@ -2298,9 +2308,9 @@ def sheet_release_11050():
     return sh
 
 
-def sheet_current_release():
+def sheet_release_11051():
     sh = new_sheet('Voice Mode waits until you finish',
-                   f"Latest released version {TAG}", "presentation")
+                   "Carried from v1.105.1", "presentation")
     cards = [
         ['Long requests', 'Lpresentation', [
             'After 5 s of speech the turn is a long request: a pause to think no longer ends it.',
@@ -2317,6 +2327,33 @@ def sheet_current_release():
         ['Every word kept', 'Lplatform', [
             'The Ear and the page keep up to 12,000 characters of one turn (they were cut at 4,000).',
             'A turn longer than 30 s is transcribed with timestamps, so no word is lost at a cut.',
+        ]],
+    ]
+    for i, (title, color, lines) in enumerate(cards):
+        box(sh.body, 12 if i % 2 == 0 else 215, TOP - 82 * (i // 2),
+            193, color, title, lines, h=72, size=14, tsize=14)
+    return sh
+
+
+def sheet_current_release():
+    sh = new_sheet('Post-quantum files and protected drafts',
+                   f"Latest released version {TAG}", "integration")
+    cards = [
+        ['File encryption', 'Lintelligence', [
+            'Use KyberKeyGen to create an ML-KEM-1024 pair.',
+            'KyberEncryptor seals the file. KyberDecryptor recovers it.',
+        ]],
+        ['Signatures and trust', 'Lplatform', [
+            'Use an ML-DSA-87 pair with KyberSigner and KyberVerifSign.',
+            'KyberCertIssuer issues certificates for a private trust chain.',
+        ]],
+        ['Existing workflows', 'Ltransport', [
+            'Old buffer workflows open with LegacyBufferKeys.',
+            'Direct MCP clients must replace kyber_keygen with legacybufferkeys.',
+        ]],
+        ['Prompts and Canvas', 'Lpresentation', [
+            'All 131 cards keep their own modes. Card 8 lists allowed folders.',
+            'Save a copy to keep your draft when the file on disk changes.',
         ]],
     ]
     for i, (title, color, lines) in enumerate(cards):
@@ -2614,6 +2651,7 @@ sheet_live_editor()
 sheet_canvas_documents()
 sheet_interaction_settings()
 sheet_torrenter()
+sheet_release_11051()
 sheet_current_release()
 sheet_release_11050()
 sheet_release_builds()
@@ -2648,7 +2686,7 @@ def fill_cover():
     text_node(o, 14, 238, r"Complete Architecture Atlas", size=26, color="black!80")
     text_node(o, 14, 226.5, r"\itshape eXtended Artificial Intelligence, Humanly Tempered \textperiodcentered{} ``one who knows''", size=12, color="black!65")
     text_node(o, 14, 218, r"Created by \textbf{Angela L\'opez Mendoza} \textperiodcentered{} XAIHT", size=11.5, color="black!75")
-    text_node(o, 14, 211, esc("Release %s \u00b7 commit %s (%s) \u00b7 generated %s: tracked files + %d explicit Canvas source additions" % (TAG, HEAD, COMMIT_DATE, TODAY, len(WORKING_SOURCE_FILES))), size=8, color="black!60")
+    text_node(o, 14, 211, esc("Release %s \u00b7 commit %s (%s) \u00b7 generated %s: tracked files + %d explicit source additions" % (TAG, HEAD, COMMIT_DATE, TODAY, len(WORKING_SOURCE_FILES))), size=8, color="black!60")
     kpis = [
         ("{:,}".format(len(FILES)), "listed application files"),
         ("{:,}".format(TOTAL_LOC), "lines of text"),
@@ -2802,10 +2840,15 @@ PREAMBLE = r"""\documentclass{article}
 \newcommand{\FR}[2]{\hyperlink{fi#1}{\textcolor{refc}{\ttfamily #2}}}
 \newcommand{\CODE}[1]{{\ttfamily\color{codec}#1}}
 \newcommand{\tilescale}{1}
+% A file can appear in several diagrams. The index returns to its first tile.
+\newcommand{\FileTileTarget}[1]{%
+  \ifcsname tlmTile#1\endcsname\else
+    \expandafter\gdef\csname tlmTile#1\endcsname{}\hypertarget{ft#1}{}%
+  \fi}
 \newcommand{\Tile}[9]{\begin{scope}[shift={(#1,#2)},scale=\tilescale,transform shape]%
 \filldraw[#4,line width=0.18pt] (0,0) rectangle (#3,3.1);%
 \fill[#5] (0.55,0.75) rectangle (2.15,2.35);%
-\node[anchor=west,inner sep=0pt] at (2.65,1.55) {\hypertarget{ft#6}{}\hyperlink{fi#6}{\adjustbox{max width=#7mm}{\fontsize{5}{5.5}\selectfont\ttfamily\color{black!88}#8}}};%
+\node[anchor=west,inner sep=0pt] at (2.65,1.55) {\FileTileTarget{#6}\hyperlink{fi#6}{\adjustbox{max width=#7mm}{\fontsize{5}{5.5}\selectfont\ttfamily\color{black!88}#8}}};%
 \node[anchor=east,inner sep=0pt,text=black!52] at (#3-0.45,1.55) {\fontsize{3.5}{4}\selectfont\sffamily #9};%
 \end{scope}}
 \newcommand{\FE}[4]{\par\hangindent=1.2em\hangafter=1\noindent\hypertarget{fi#1}{}\hyperlink{ft#1}{\textbf{\color{refc}#1}}\enspace{\ttfamily\color{black!85}#2}\enspace{\color{black!45}\fontsize{4.6}{5}\selectfont[#3]}\enspace{\color{black!62}\itshape #4}\par}

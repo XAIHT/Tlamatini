@@ -16,7 +16,7 @@
 // Agentic Control Panel - Canvas Core: Items, Connections, Selection, Drag & Drop
 // LOAD ORDER: #7 - Depends on: acp-globals.js, acp-session.js, acp-undo-manager.js,
 //                              acp-agent-connectors.js
-/* global updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateKyberKeygenConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, openParametrizerDialog, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateTelegrammerConnection, updateWhatsapperConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateVideoAnalyzerConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, updateNetSpeedCalculatorConnection */
+/* global updateLegacyBufferKeysConnection, updateKyberKeyGenConnection, updateKyberEncryptorConnection, updateKyberDecryptorConnection, updateKyberSignerConnection, updateKyberVerifSignConnection, updateKyberCertIssuerConnection, updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateLegacyBufferKeysConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, openParametrizerDialog, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateTelegrammerConnection, updateWhatsapperConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateVideoAnalyzerConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, updateNetSpeedCalculatorConnection */
 
 // ========================================
 // ITEM COUNTER / REGISTRATION
@@ -65,7 +65,8 @@ function normalizeAgentPurposeKey(agentName) {
 
 function getAgentPurposeForName(agentName) {
     const purposeMap = getAgentPurposeMap();
-    return purposeMap[normalizeAgentPurposeKey(agentName)] || '';
+    return purposeMap['exact:' + String(agentName || '').trim().toLowerCase()]
+        || purposeMap[normalizeAgentPurposeKey(agentName)] || '';
 }
 
 function setCanvasItemMetadata(item, agentName, agentPurpose = null) {
@@ -201,6 +202,12 @@ const AGENT_TYPE_CLASS_MAP = {
     'mover': 'mover-agent',
     'cleaner': 'cleaner-agent',
     'sleeper': 'sleeper-agent',
+    'kyberkeygen': 'kyberkeygen-agent',
+    'kyberencryptor': 'kyberencryptor-agent',
+    'kyberdecryptor': 'kyberdecryptor-agent',
+    'kybersigner': 'kybersigner-agent',
+    'kyberverifsign': 'kyberverifsign-agent',
+    'kybercertissuer': 'kybercertissuer-agent',
     'shoter': 'shoter-agent',
     'camcorder': 'camcorder-agent',
     'globber': 'globber-agent',
@@ -271,7 +278,7 @@ const AGENT_TYPE_CLASS_MAP = {
     'netspeed-calculator': 'netspeed-calculator-agent',
     'file-creator': 'filecreator-agent',
     'file-extractor': 'fileextractor-agent',
-    'kyber-keygen': 'kyberkeygen-agent',
+    'legacybufferkeys': 'legacybufferkeys-agent',
     'kyber-cipher': 'kybercipher-agent',
     'kyber-decipher': 'kyberdecipher-agent',
     'parametrizer': 'parametrizer-agent',
@@ -960,14 +967,26 @@ function removeConnection(conn) {
         if (sourceAgentName.toLowerCase() === 'image-interpreter') updateImageInterpreterConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'video-analyzer') updateVideoAnalyzerConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'video-analyzer') updateVideoAnalyzerConnection(sourceId, targetId, 'remove', 'target');
+        if (targetAgentName.toLowerCase() === 'kyberkeygen') updateKyberKeyGenConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kyberencryptor') updateKyberEncryptorConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kyberdecryptor') updateKyberDecryptorConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kybersigner') updateKyberSignerConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kyberverifsign') updateKyberVerifSignConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kybercertissuer') updateKyberCertIssuerConnection(targetId, sourceId, 'remove', 'source');
         if (targetAgentName.toLowerCase() === 'netspeed-calculator') updateNetSpeedCalculatorConnection(targetId, sourceId, 'remove', 'source');
+        if (sourceAgentName.toLowerCase() === 'kyberkeygen') updateKyberKeyGenConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kyberencryptor') updateKyberEncryptorConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kyberdecryptor') updateKyberDecryptorConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kybersigner') updateKyberSignerConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kyberverifsign') updateKyberVerifSignConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kybercertissuer') updateKyberCertIssuerConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'netspeed-calculator') updateNetSpeedCalculatorConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'file-creator') updateFileCreatorConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'file-creator') updateFileCreatorConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'file-extractor') updateFileExtractorConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'file-extractor') updateFileExtractorConnection(sourceId, targetId, 'remove', 'target');
-        if (targetAgentName.toLowerCase() === 'kyber-keygen') updateKyberKeygenConnection(targetId, sourceId, 'remove', 'source');
-        if (sourceAgentName.toLowerCase() === 'kyber-keygen') updateKyberKeygenConnection(sourceId, targetId, 'remove', 'target');
+        if (targetAgentName.toLowerCase() === 'legacybufferkeys') updateLegacyBufferKeysConnection(targetId, sourceId, 'remove', 'source');
+        if (sourceAgentName.toLowerCase() === 'legacybufferkeys') updateLegacyBufferKeysConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'kyber-cipher') updateKyberCipherConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'kyber-cipher') updateKyberCipherConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'kyber-decipher') updateKyberDecipherConnection(targetId, sourceId, 'remove', 'source');
@@ -1104,14 +1123,26 @@ function removeConnectionsFor(node, deletingNodes = null) { // eslint-disable-li
         if (sourceAgentName.toLowerCase() === 'image-interpreter' && !sourceBeingDeleted) updateImageInterpreterConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'video-analyzer' && !targetBeingDeleted) updateVideoAnalyzerConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'video-analyzer' && !sourceBeingDeleted) updateVideoAnalyzerConnection(sourceId, targetId, 'remove', 'target');
+        if (targetAgentName.toLowerCase() === 'kyberkeygen' && !targetBeingDeleted) updateKyberKeyGenConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kyberencryptor' && !targetBeingDeleted) updateKyberEncryptorConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kyberdecryptor' && !targetBeingDeleted) updateKyberDecryptorConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kybersigner' && !targetBeingDeleted) updateKyberSignerConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kyberverifsign' && !targetBeingDeleted) updateKyberVerifSignConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'kybercertissuer' && !targetBeingDeleted) updateKyberCertIssuerConnection(targetId, sourceId, 'remove', 'source');
         if (targetAgentName.toLowerCase() === 'netspeed-calculator' && !targetBeingDeleted) updateNetSpeedCalculatorConnection(targetId, sourceId, 'remove', 'source');
+        if (sourceAgentName.toLowerCase() === 'kyberkeygen' && !sourceBeingDeleted) updateKyberKeyGenConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kyberencryptor' && !sourceBeingDeleted) updateKyberEncryptorConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kyberdecryptor' && !sourceBeingDeleted) updateKyberDecryptorConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kybersigner' && !sourceBeingDeleted) updateKyberSignerConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kyberverifsign' && !sourceBeingDeleted) updateKyberVerifSignConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'kybercertissuer' && !sourceBeingDeleted) updateKyberCertIssuerConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'netspeed-calculator' && !sourceBeingDeleted) updateNetSpeedCalculatorConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'file-creator' && !targetBeingDeleted) updateFileCreatorConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'file-creator' && !sourceBeingDeleted) updateFileCreatorConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'file-extractor' && !targetBeingDeleted) updateFileExtractorConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'file-extractor' && !sourceBeingDeleted) updateFileExtractorConnection(sourceId, targetId, 'remove', 'target');
-        if (targetAgentName.toLowerCase() === 'kyber-keygen' && !targetBeingDeleted) updateKyberKeygenConnection(targetId, sourceId, 'remove', 'source');
-        if (sourceAgentName.toLowerCase() === 'kyber-keygen' && !sourceBeingDeleted) updateKyberKeygenConnection(sourceId, targetId, 'remove', 'target');
+        if (targetAgentName.toLowerCase() === 'legacybufferkeys' && !targetBeingDeleted) updateLegacyBufferKeysConnection(targetId, sourceId, 'remove', 'source');
+        if (sourceAgentName.toLowerCase() === 'legacybufferkeys' && !sourceBeingDeleted) updateLegacyBufferKeysConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'kyber-cipher' && !targetBeingDeleted) updateKyberCipherConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'kyber-cipher' && !sourceBeingDeleted) updateKyberCipherConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'kyber-decipher' && !targetBeingDeleted) updateKyberDecipherConnection(targetId, sourceId, 'remove', 'source');
@@ -1669,14 +1700,26 @@ function initCanvasEvents() {
                     if (sourceAgentName.toLowerCase() === 'image-interpreter') updateImageInterpreterConnection(sourceId, targetId, 'add', 'target');
                     if (targetAgentName.toLowerCase() === 'video-analyzer') updateVideoAnalyzerConnection(targetId, sourceId, 'add', 'source');
                     if (sourceAgentName.toLowerCase() === 'video-analyzer') updateVideoAnalyzerConnection(sourceId, targetId, 'add', 'target');
+                    if (targetAgentName.toLowerCase() === 'kyberkeygen') updateKyberKeyGenConnection(targetId, sourceId, 'add', 'source');
+                    if (targetAgentName.toLowerCase() === 'kyberencryptor') updateKyberEncryptorConnection(targetId, sourceId, 'add', 'source');
+                    if (targetAgentName.toLowerCase() === 'kyberdecryptor') updateKyberDecryptorConnection(targetId, sourceId, 'add', 'source');
+                    if (targetAgentName.toLowerCase() === 'kybersigner') updateKyberSignerConnection(targetId, sourceId, 'add', 'source');
+                    if (targetAgentName.toLowerCase() === 'kyberverifsign') updateKyberVerifSignConnection(targetId, sourceId, 'add', 'source');
+                    if (targetAgentName.toLowerCase() === 'kybercertissuer') updateKyberCertIssuerConnection(targetId, sourceId, 'add', 'source');
                     if (targetAgentName.toLowerCase() === 'netspeed-calculator') updateNetSpeedCalculatorConnection(targetId, sourceId, 'add', 'source');
+                    if (sourceAgentName.toLowerCase() === 'kyberkeygen') updateKyberKeyGenConnection(sourceId, targetId, 'add', 'target');
+                    if (sourceAgentName.toLowerCase() === 'kyberencryptor') updateKyberEncryptorConnection(sourceId, targetId, 'add', 'target');
+                    if (sourceAgentName.toLowerCase() === 'kyberdecryptor') updateKyberDecryptorConnection(sourceId, targetId, 'add', 'target');
+                    if (sourceAgentName.toLowerCase() === 'kybersigner') updateKyberSignerConnection(sourceId, targetId, 'add', 'target');
+                    if (sourceAgentName.toLowerCase() === 'kyberverifsign') updateKyberVerifSignConnection(sourceId, targetId, 'add', 'target');
+                    if (sourceAgentName.toLowerCase() === 'kybercertissuer') updateKyberCertIssuerConnection(sourceId, targetId, 'add', 'target');
                     if (sourceAgentName.toLowerCase() === 'netspeed-calculator') updateNetSpeedCalculatorConnection(sourceId, targetId, 'add', 'target');
                     if (targetAgentName.toLowerCase() === 'file-creator') updateFileCreatorConnection(targetId, sourceId, 'add', 'source');
                     if (sourceAgentName.toLowerCase() === 'file-creator') updateFileCreatorConnection(sourceId, targetId, 'add', 'target');
                     if (targetAgentName.toLowerCase() === 'file-extractor') updateFileExtractorConnection(targetId, sourceId, 'add', 'source');
                     if (sourceAgentName.toLowerCase() === 'file-extractor') updateFileExtractorConnection(sourceId, targetId, 'add', 'target');
-                    if (targetAgentName.toLowerCase() === 'kyber-keygen') updateKyberKeygenConnection(targetId, sourceId, 'add', 'source');
-                    if (sourceAgentName.toLowerCase() === 'kyber-keygen') updateKyberKeygenConnection(sourceId, targetId, 'add', 'target');
+                    if (targetAgentName.toLowerCase() === 'legacybufferkeys') updateLegacyBufferKeysConnection(targetId, sourceId, 'add', 'source');
+                    if (sourceAgentName.toLowerCase() === 'legacybufferkeys') updateLegacyBufferKeysConnection(sourceId, targetId, 'add', 'target');
                     if (targetAgentName.toLowerCase() === 'kyber-cipher') updateKyberCipherConnection(targetId, sourceId, 'add', 'source');
                     if (sourceAgentName.toLowerCase() === 'kyber-cipher') updateKyberCipherConnection(sourceId, targetId, 'add', 'target');
                     if (targetAgentName.toLowerCase() === 'kyber-decipher') updateKyberDecipherConnection(targetId, sourceId, 'add', 'source');

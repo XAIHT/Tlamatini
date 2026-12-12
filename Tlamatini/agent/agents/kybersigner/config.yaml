@@ -1,0 +1,10 @@
+# KyberSigner Agent Configuration
+# Paths must be explicit and absolute. Existing outputs are never overwritten.
+# Private-key fields are protected file references, never secret key contents.
+input_path: ""
+private_key_ref: ""
+signer_certificate_path: ""
+output_path: ""
+max_input_bytes: 67108864
+source_agents: []
+target_agents: []

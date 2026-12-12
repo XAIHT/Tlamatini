@@ -71,11 +71,12 @@ SECTION 3 — AGENT TYPES AND EXPECTED BEHAVIOR
 ══════════════════════════════════════════
 
 SHORT-LIVED agents (should start, do work, and exit quickly):
+  KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign, KyberCertIssuer,
   Starter, Ender, Cleaner, Executer, Pythonxer, Shoter, Sleeper, SSHer, SCPer,
   Gitter, Dockerer, Kuberneter, Apirer, Jenkinser, Prompter, PSer, Crawler,
   Googler, Asker, Counter, Summarizer, Mouser, Keyboarder, Windower, Telegrammer, Whatsapper, Instant Messaging Doctor, FlowCreator,
   File-Interpreter, Image-Interpreter, File-Creator, File-Extractor, J-Decompiler,
-  De-Compresser, Kyber-KeyGen, Kyber-Cipher, Kyber-DeCipher, Parametrizer, FlowBacker, Barrier,
+  De-Compresser, LegacyBufferKeys, Kyber-Cipher, Kyber-DeCipher, Parametrizer, FlowBacker, Barrier,
   ACPXer, MCP Doctor, Unrealer, Blenderer, Reviewer, Analyzer, Playwrighter, Kalier, STM32er, ESP32er, ESPHomer, Arduiner,
   Camcorder, Recorder, Whisperer, Talker, Editor, Grepper, Globber, Discoverer, Video-Analyzer, Nmapper, PDFer, LaTeXer,
   PPTXer, NetSpeed-Calculator
@@ -887,6 +888,7 @@ EXTERNAL-WINDOW agents (SQLer, Mongoxer):
   These run in a separate console window. Their logs may NOT be visible. Missing SQLer/Mongoxer logs is NORMAL — NEVER flag it.
 
 TYPICAL TIMING:
+  - Standard PQC agents (KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign, KyberCertIssuer): bounded local input (normally at most 64 MiB), native CPU cryptography and local storage only. Runtime depends on storage and content size; do not label a cryptographic refusal as a crash. Investigate a still-running process after 5 minutes without new progress; there is no network/toolchain download or intentional human wait.
   - Starter: < 10 seconds
   - Executer/SSHer/SCPer: seconds to minutes (flag if > 10 min with no output)
   - Crawler: seconds for one page (`crawl_type: page`, the default) up to about `deadline_seconds` (default 900) for a range crawl, each page plus one bounded LLM call. Every page has a hard `page_timeout_seconds` (default 45) and the run stops by itself at `max_pages` (default 25) or the deadline and says so ("Crawl deadline ... reached", "page budget reached"). Lines such as "BLOCKED:" or "TIMEOUT:" and a final section with `status: blocked` / `timeout` / `unreachable` / `skipped` whose body says "NOTHING WAS ANALYZED" are the agent reporting a refusal or a dead server truthfully, NOT a crash. Flag only if the process is still alive well past `deadline_seconds` (normally > 16 min)
@@ -966,7 +968,7 @@ STRUCTURED OUTPUT SECTION markers (NORMAL — agents emitting data for Parametri
   ">>>END_SECTION_<AGENT_TYPE>" — end of a unified structured output section
   These appear in source agent logs (Apirer, Crawler, Googler, Summarizer, Prompter,
   FlowCreator, File-Interpreter, Image-Interpreter, File-Extractor, Gitter, Kuberneter,
-  Kyber-KeyGen, Kyber-Cipher, Kyber-DeCipher, ACPXer,
+  LegacyBufferKeys, Kyber-Cipher, Kyber-DeCipher, ACPXer,
   Shoter, Camcorder, Recorder, Talker, Mouser, Keyboarder, Windower, Playwrighter, De-Compresser, Unrealer, Blenderer,
   Reviewer, Analyzer, Kalier, STM32er, ESP32er, ESPHomer, Arduiner, Editor, Grepper, Globber).
   They are NOT errors — they are structured data blocks consumed by Parametrizer.
@@ -1129,3 +1131,58 @@ Mouser/Keyboarder action_status=input_sent means input delivery only; observed m
 Current configs are reloaded each cycle; use total_time and keyboard pacing rather than a universal five-second timeout. Latest desktop receipts are retained through bounded current-log tail reads even when incremental output is empty. This watchdog remains advisory and does not implement GUI-Manager or UI Automation verification.
 
 Model selection: Config → Models manages 38 model/engine/voice settings across Core, Vision, Speech, Workflows, Documents and Monitoring & messaging for all 21 model-backed agents. Preserve quoted `"@config"` and omitted registered fields as inheritance; never replace them with guessed tags. Literal canvas/standalone values are overrides. Wrapped chat starts from globals, then explicit tool arguments; standalone MCP resolves inherited template values before invocation overrides. Do not volunteer model arguments unless the user asks. Save applies on the next configuration load; reconnect chat and restart already running agents as needed. Talker requires an Orpheus-compatible model and supported voice. Whisperer local/cloud engine and cleanup model are separate; cleanup still needs `ollama_cleanup: true`. Video audio uses its independent local `transcription.model`. Empty Whisperer cloud model selects the provider default; empty LaTeXer repair model disables repair. Credentials, URLs, audio devices and external ACPX/MCP provider settings remain separate. Image/video model failures accumulate in the shared themed fatal-error dialog. Preserve Tlamatini's existing retry and recovery tactics and the configured model identities. Never substitute a model or accept missing-observer/raw-concatenation output as success; HTTP 410 may indicate retirement. Robotics cannot report PASS from missing evidence. See `docs/model_configuration.md` for all defaults, paths and source/frozen checks.
+
+
+LEGACYBUFFERKEYS SPECIAL NOTES:
+  LegacyBufferKeys is a short-lived compatibility agent. Expect "LegacyBufferKeys AGENT STARTED",
+  one INI_SECTION_LEGACYBUFFERKEYS block on success, then "LegacyBufferKeys agent finished."
+  Never copy the raw Base64 private_key into a report. This is unrelated to KYBERKEYGEN's
+  file references and should never be reported as a standard ML-KEM or ML-DSA operation.
+
+KYBERKEYGEN SPECIAL NOTES:
+  KyberKeyGen is SHORT-LIVED and ACTIVE. It emits INI_SECTION_KYBERKEYGEN<<< ... >>>END_SECTION_KYBERKEYGEN atomically and then starts target_agents, including after failure.
+  STARTUP marker: "KyberKeyGen AGENT STARTED"; completion: "KyberKeyGen agent finished." Reanimation appends to the existing log.
+  Structured status outcomes are normal routable content: a refused collision, wrong key, invalid signature, missing input, unsupported certificate or authentication failure must not be mistaken for an unhandled crash. A reported error still means the requested work failed; inspect its message.
+  Never demand private key, shared-secret or plaintext bytes in the log. Those are deliberately absent. signature_valid is separate from trusted; no configured trust anchor means unverified trust, not a broken verifier.
+  Only missing completion with a still-running process beyond the bounded-file timing, an unhandled exception, or inability to start is a lifecycle fault.
+
+KYBERENCRYPTOR SPECIAL NOTES:
+  KyberEncryptor is SHORT-LIVED and ACTIVE. It emits INI_SECTION_KYBERENCRYPTOR<<< ... >>>END_SECTION_KYBERENCRYPTOR atomically and then starts target_agents, including after failure.
+  STARTUP marker: "KyberEncryptor AGENT STARTED"; completion: "KyberEncryptor agent finished." Reanimation appends to the existing log.
+  Structured status outcomes are normal routable content: a refused collision, wrong key, invalid signature, missing input, unsupported certificate or authentication failure must not be mistaken for an unhandled crash. A reported error still means the requested work failed; inspect its message.
+  Never demand private key, shared-secret or plaintext bytes in the log. Those are deliberately absent. signature_valid is separate from trusted; no configured trust anchor means unverified trust, not a broken verifier.
+  Only missing completion with a still-running process beyond the bounded-file timing, an unhandled exception, or inability to start is a lifecycle fault.
+
+KYBERDECRYPTOR SPECIAL NOTES:
+  KyberDecryptor is SHORT-LIVED and ACTIVE. It emits INI_SECTION_KYBERDECRYPTOR<<< ... >>>END_SECTION_KYBERDECRYPTOR atomically and then starts target_agents, including after failure.
+  STARTUP marker: "KyberDecryptor AGENT STARTED"; completion: "KyberDecryptor agent finished." Reanimation appends to the existing log.
+  Structured status outcomes are normal routable content: a refused collision, wrong key, invalid signature, missing input, unsupported certificate or authentication failure must not be mistaken for an unhandled crash. A reported error still means the requested work failed; inspect its message.
+  Never demand private key, shared-secret or plaintext bytes in the log. Those are deliberately absent. signature_valid is separate from trusted; no configured trust anchor means unverified trust, not a broken verifier.
+  Only missing completion with a still-running process beyond the bounded-file timing, an unhandled exception, or inability to start is a lifecycle fault.
+
+KYBERSIGNER SPECIAL NOTES:
+  KyberSigner is SHORT-LIVED and ACTIVE. It emits INI_SECTION_KYBERSIGNER<<< ... >>>END_SECTION_KYBERSIGNER atomically and then starts target_agents, including after failure.
+  STARTUP marker: "KyberSigner AGENT STARTED"; completion: "KyberSigner agent finished." Reanimation appends to the existing log.
+  Structured status outcomes are normal routable content: a refused collision, wrong key, invalid signature, missing input, unsupported certificate or authentication failure must not be mistaken for an unhandled crash. A reported error still means the requested work failed; inspect its message.
+  Never demand private key, shared-secret or plaintext bytes in the log. Those are deliberately absent. signature_valid is separate from trusted; no configured trust anchor means unverified trust, not a broken verifier.
+  Only missing completion with a still-running process beyond the bounded-file timing, an unhandled exception, or inability to start is a lifecycle fault.
+
+KYBERVERIFSIGN SPECIAL NOTES:
+  KyberVerifSign is SHORT-LIVED and ACTIVE. It emits INI_SECTION_KYBERVERIFSIGN<<< ... >>>END_SECTION_KYBERVERIFSIGN atomically and then starts target_agents, including after failure.
+  STARTUP marker: "KyberVerifSign AGENT STARTED"; completion: "KyberVerifSign agent finished." Reanimation appends to the existing log.
+  Structured status outcomes are normal routable content: a refused collision, wrong key, invalid signature, missing input, unsupported certificate or authentication failure must not be mistaken for an unhandled crash. A reported error still means the requested work failed; inspect its message.
+  Never demand private key, shared-secret or plaintext bytes in the log. Those are deliberately absent. signature_valid is separate from trusted; no configured trust anchor means unverified trust, not a broken verifier.
+  Only missing completion with a still-running process beyond the bounded-file timing, an unhandled exception, or inability to start is a lifecycle fault.
+
+KYBERCERTISSUER SPECIAL NOTES:
+  KyberCertIssuer is SHORT-LIVED and ACTIVE. It emits INI_SECTION_KYBERCERTISSUER<<< ... >>>END_SECTION_KYBERCERTISSUER atomically and then starts target_agents, including after failure.
+  STARTUP marker: "KyberCertIssuer AGENT STARTED"; completion: "KyberCertIssuer agent finished." Reanimation appends to the existing log.
+  Structured status outcomes are normal routable content: a refused collision, wrong key, invalid signature, missing input, unsupported certificate or authentication failure must not be mistaken for an unhandled crash. A reported error still means the requested work failed; inspect its message.
+  Never demand private key, shared-secret or plaintext bytes in the log. Those are deliberately absent. signature_valid is separate from trusted; no configured trust anchor means unverified trust, not a broken verifier.
+  Only missing completion with a still-running process beyond the bounded-file timing, an unhandled exception, or inability to start is a lifecycle fault.
+
+THINGS THAT ARE NORMAL (DO NOT FLAG) — STANDARD PQC:
+  - Native ML-KEM/ML-DSA work with protected file references; no secret values in INI sections.
+  - Rejection of tampered CMS, wrong keys, unsupported algorithms or existing output files.
+  - A valid signature without an explicitly trusted CA; trust is reported separately.
+  - The six agents ending promptly and routing their result downstream even after refusal.

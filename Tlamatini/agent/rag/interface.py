@@ -379,7 +379,7 @@ def _get_classifier_llm():
 
     try:
         config_path = os.path.join(application_path, 'config.json')
-        with open(config_path, 'r', encoding='utf-8') as f:
+        with open(config_path, 'r', encoding='utf-8-sig') as f:
             cfg = json.load(f)
     except Exception as exc:
         logging.error("_get_classifier_llm: cannot load config.json: %s", exc)
@@ -573,7 +573,10 @@ def _validate_accesses_in_prompt(question: str):
         str    – a rejection message to return to the user.
     """
     # 1) Extract all path-like tokens from the prompt
-    found_paths = _PATH_PATTERN.findall(question)
+    # Windows drive syntax must not consume the end of "https://", and
+    # URL path components are not local Unix paths. Inspect other operands.
+    local_text = re.sub(r"""\b(?:https?|ftp)://[^\s\\,;"'<>)]*""", " ", question, flags=re.I)
+    found_paths = _PATH_PATTERN.findall(local_text)
     if not found_paths:
         deterministic_intent = _has_deterministic_filesystem_intent(question)
 
@@ -677,12 +680,15 @@ def _validate_accesses_in_prompt(question: str):
 
     print(f"--- _validate_accesses_in_prompt: paths outside allowed: {outside_paths}")
 
-    if _WRAPPED_CHAT_AGENT_OPERATION.search(question):
-        print("--- _validate_accesses_in_prompt: outside paths allowed for wrapped chat-agent request -> proceed")
-        return None
-
+    # A tool keyword is an intent hint, never permission to open a path.
+    # Catalog cards put file/folder values on separate lines before the
+    # instruction. A filled field can therefore precede the action verb.
+    outside_field = any(
+        line.strip().strip("'\"") in outside_paths
+        for line in question.splitlines()
+    )
     deterministic_intent = _has_deterministic_filesystem_intent(question)
-    if deterministic_intent:
+    if outside_field or deterministic_intent or _DECOMPILE.search(question):
         print("--- _validate_accesses_in_prompt: deterministic outside-path access intent detected -> reject")
         return REJECTION_MESSAGE
 
@@ -784,7 +790,7 @@ def _ask_rag_impl(rag_chain, question, chat_history=None, inet_enabled=False):
         step_by_step_enabled = False
 
     try:
-        with open(os.path.join(application_path, 'config.json'), 'r', encoding='utf-8') as f:
+        with open(os.path.join(application_path, 'config.json'), 'r', encoding='utf-8-sig') as f:
             cfg = json.load(f)
         max_input_tokens = int(cfg.get("max_input_tokens", 300))
     except Exception:

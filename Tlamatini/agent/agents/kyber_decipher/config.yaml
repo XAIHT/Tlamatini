@@ -3,7 +3,7 @@
 # Kyber variant: kyber-512, kyber-768, or kyber-1024
 kyber_variant: "kyber-768"
 
-# Private key in base64 format (from Kyber-KeyGen agent)
+# Private key in Base64 format from LegacyBufferKeys
 private_key: ""
 
 # Encapsulation in base64 format (from Kyber-Cipher agent)

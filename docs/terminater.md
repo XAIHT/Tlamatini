@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza -->
 # Terminater — visible, user-supervised terminals
 
-> Latest released version: **[v1.105.1](changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](changes/2026-12-12-v2.0.0.md)**.
 
 > **Status: released in [v1.88.0](changes/2026-10-20-v1.88.0.md)** (tagged 2026-10-20),
 > carried in [v1.91.1](changes/2026-10-27-v1.91.1.md). See [the change record](changes/2026-10-19-terminater.md).
@@ -185,9 +185,7 @@ without a click.
   Decision can branch on; only a hub refusal stops the flow. **Stop** aborts typing and the
   running command. Python and the JavaScript model validate the same action table, kinds and
   numeric ranges.
-* **Catalog of Prompts** — three SAFE cards in *Run & Execute*: **127 FIRST LOOK**,
-  **128 HAND-OVER** (`ping <<USER:...>>`) and **129 GUIDED TOUR** (CMD and PowerShell tiled,
-  then `watch_user`; a Step-by-Step card).
+* In the [Catalog of Prompts](prompt-catalog.md), look under **Run & Execute** for **127** (first look), **128** (hand over `ping <<USER:...>>`) and **129** (guided tour with tiled CMD and PowerShell, then `watch_user`). Check the draft before sending. Keep **Step-by-Step** enabled for **129**.
 * **FlowCreator and FlowHypervisor** — FlowCreator's reference and `flow_catalog.json` list
   Terminater; the watchdog prompt has a *TERMINATER SPECIAL NOTES* block: a quiet stretch
   while a person types or a hand-over waits for a human is normal for up to

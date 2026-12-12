@@ -1859,7 +1859,7 @@ body.resizing-vertical iframe {
     color: #ffffff;
 }
 
-.exec-report-caption-kyberkeygen {
+.exec-report-caption-kyberkeygenlegacy {
     background: linear-gradient(135deg, #7B2FBE 0%, #00BFA5 50%, #FFD740 100%);
     color: #ffffff;
 }
@@ -2507,3 +2507,34 @@ body.resizing-vertical iframe {
 #canvas-refresh-cancel:focus-visible { outline: 2px solid var(--tlm-accent, #55bbaa); outline-offset: 2px; }
 #canvas-refresh-cancel { flex: 0 0 auto; font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 4px; }
 #canvas-refresh-cancel[hidden] { display: none; }
+
+/* Standardized PQC reports use the same six colors as their canvas agents. */
+.exec-report-caption-kyberkeygen {
+    background: linear-gradient(135deg, #24334a 0%, #314e6b 33%, #3c6682 66%, #467b94 100%);
+    color: #ffffff;
+}
+
+.exec-report-caption-kyberencryptor {
+    background: linear-gradient(135deg, #123c47 0%, #15515b 33%, #1a6470 66%, #23757b 100%);
+    color: #ffffff;
+}
+
+.exec-report-caption-kyberdecryptor {
+    background: linear-gradient(135deg, #423356 0%, #57416e 33%, #6a4b83 66%, #7e5a94 100%);
+    color: #ffffff;
+}
+
+.exec-report-caption-kybersigner {
+    background: linear-gradient(135deg, #4c233e 0%, #682c4e 33%, #80385d 66%, #93466b 100%);
+    color: #ffffff;
+}
+
+.exec-report-caption-kyberverifsign {
+    background: linear-gradient(135deg, #233f2c 0%, #33543b 33%, #466549 66%, #5c7556 100%);
+    color: #ffffff;
+}
+
+.exec-report-caption-kybercertissuer {
+    background: linear-gradient(135deg, #4a351d 0%, #614525 33%, #77572c 66%, #8a6937 100%);
+    color: #ffffff;
+}

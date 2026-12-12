@@ -375,7 +375,9 @@ def catalog_sections() -> list[tuple[str, str]]:
     block = re.search(r"PROMPT_CATEGORY_ORDER\s*=\s*\[(.*?)\n\]", text, re.S)
     if not block:
         raise RuntimeError("PROMPT_CATEGORY_ORDER not found")
-    return re.findall(r"\('([a-z0-9_]+)',\s*'([^']+)'\)", block.group(1))
+    # The fallback category is empty on a fresh installation.
+    categories = re.findall(r"\('([a-z0-9_]+)',\s*'([^']+)'\)", block.group(1))
+    return [(key, label) for key, label in categories if key != "other"]
 
 
 def acpx_peers() -> list[str]:
@@ -440,18 +442,11 @@ def release_facts(published: dict, head_short: str) -> dict:
 
 def release_statements(rel: dict, version: str) -> tuple[list[str], list[list[str]], list[tuple[str, str]]]:
     statements = [
-        f"**The latest released version is {version}.** The application, user guides, "
-        "PDF dossier and PowerPoint deck all use this one release version.",
-        f"This guide covers the reviewed working tree based on commit `{rel['head_short']}`, "
-        "including Voice Mode waiting until you finish a long request, "
-        "Voice Mode and the avatar taking turns, setup windows that install exactly where you say, "
-        "the Steer button beside Cancel, spoken commands, Multi-Turn and Ask Execs by voice, "
-        "her voice files and listening on "
-        "the graphics card, talking over her in Voice Mode, the speech model loaded from disk, "
-        "steering, Voice Mode answers spoken sentence by sentence, "
-        "the hosted xaiht.org onboarding page, canonical tool names for Ask Execs, "
-        "the PDFer, PPTXer, LaTeXer and Torrenter fixes, the multi-document Canvas, the Tlamatini-RC remote "
-        "control and the carried canvas, voice and execution changes.",
+        f"**The latest released version is {version}.** Both editions have 93 workflow agents and 131 prompt cards.",
+        f"This guide is based on commit `{rel['head_short']}`. The six Kyber agents use separate keys for encryption "
+        "and signatures. Existing workflows retain LegacyBufferKeys. Review direct calls to the former generator.",
+        "Canvas protects drafts when another application edits the file. "
+        "You can list allowed folders while the model loads.",
     ]
     points = [("Latest released version", version),
               ("Inspected base commit", rel["head_short"]),
@@ -639,7 +634,7 @@ def main() -> None:
     from dossier_content import build_chapters, validate_families
     from dossier_pdf import build_pdf
     from dossier_pptx import build_pptx
-    from dossier_verify import verify_all
+    from dossier_verify import close_previous_render, verify_all
 
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
     print("Collecting source, Git, release and line-count facts...", flush=True)
@@ -653,6 +648,7 @@ def main() -> None:
     pdf_pages = build_pdf(facts, chapters, PDF_OUTPUT)
     print(f"PDF written: {PDF_OUTPUT} ({pdf_pages} pages)")
     print("Rendering the complete PowerPoint dossier...", flush=True)
+    close_previous_render(PPT_OUTPUT)
     slides = build_pptx(facts, chapters, PPT_OUTPUT)
     print(f"PPTX written: {PPT_OUTPUT} ({slides} slides)")
     report = verify_all(facts, PDF_OUTPUT, PPT_OUTPUT)

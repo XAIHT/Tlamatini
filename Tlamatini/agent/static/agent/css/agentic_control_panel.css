@@ -2634,14 +2634,14 @@ body.resizing {
     box-shadow: 0 6px 15px rgba(63, 81, 181, 0.5);
 }
 
-/* Kyber-KeyGen Agent */
-.canvas-item.kyberkeygen-agent {
+/* LegacyBufferKeys Agent */
+.canvas-item.legacybufferkeys-agent {
     background-color: #7B2FBE;
     background: linear-gradient(135deg, #7B2FBE 0%, #00BFA5 50%, #FFD740 100%);
     color: white;
     font-size: smaller;
 }
-.canvas-item.kyberkeygen-agent:hover {
+.canvas-item.legacybufferkeys-agent:hover {
     background: linear-gradient(135deg, #9C4DCC 0%, #26D9B8 50%, #FFE57F 100%);
     box-shadow: 0 6px 15px rgba(123, 47, 190, 0.5);
 }
@@ -2886,3 +2886,99 @@ body.resizing {
 
 .acp-editor-dialog { text-align: left; }
 .acp-editor-dialog-window .ui-dialog-buttonset { flex-wrap: wrap; }
+
+/* KyberKeyGen: standardized PQC, distinct from the legacy Kyber agents. */
+.canvas-item.kyberkeygen-agent {
+    background-color: #24334a;
+    background: linear-gradient(135deg, #24334a 0%, #314e6b 33%, #3c6682 66%, #467b94 100%);
+    color: #ffffff;
+    font-size: smaller;
+}
+.canvas-item.kyberkeygen-agent:hover {
+    background: linear-gradient(135deg, #314e6b 0%, #3c6682 33%, #467b94 66%, #24334a 100%);
+    box-shadow: 0 6px 15px rgba(20, 30, 45, 0.5);
+}
+/* The shared applyAgentToolIconStyle helper copies the canvas gradient. */
+.agent-tool-item[data-content="KyberKeyGen"] .agent-tool-icon {
+    color: #ffffff;
+}
+
+/* KyberEncryptor: standardized PQC, distinct from the legacy Kyber agents. */
+.canvas-item.kyberencryptor-agent {
+    background-color: #123c47;
+    background: linear-gradient(135deg, #123c47 0%, #15515b 33%, #1a6470 66%, #23757b 100%);
+    color: #ffffff;
+    font-size: smaller;
+}
+.canvas-item.kyberencryptor-agent:hover {
+    background: linear-gradient(135deg, #15515b 0%, #1a6470 33%, #23757b 66%, #123c47 100%);
+    box-shadow: 0 6px 15px rgba(20, 30, 45, 0.5);
+}
+/* The shared applyAgentToolIconStyle helper copies the canvas gradient. */
+.agent-tool-item[data-content="KyberEncryptor"] .agent-tool-icon {
+    color: #ffffff;
+}
+
+/* KyberDecryptor: standardized PQC, distinct from the legacy Kyber agents. */
+.canvas-item.kyberdecryptor-agent {
+    background-color: #423356;
+    background: linear-gradient(135deg, #423356 0%, #57416e 33%, #6a4b83 66%, #7e5a94 100%);
+    color: #ffffff;
+    font-size: smaller;
+}
+.canvas-item.kyberdecryptor-agent:hover {
+    background: linear-gradient(135deg, #57416e 0%, #6a4b83 33%, #7e5a94 66%, #423356 100%);
+    box-shadow: 0 6px 15px rgba(20, 30, 45, 0.5);
+}
+/* The shared applyAgentToolIconStyle helper copies the canvas gradient. */
+.agent-tool-item[data-content="KyberDecryptor"] .agent-tool-icon {
+    color: #ffffff;
+}
+
+/* KyberSigner: standardized PQC, distinct from the legacy Kyber agents. */
+.canvas-item.kybersigner-agent {
+    background-color: #4c233e;
+    background: linear-gradient(135deg, #4c233e 0%, #682c4e 33%, #80385d 66%, #93466b 100%);
+    color: #ffffff;
+    font-size: smaller;
+}
+.canvas-item.kybersigner-agent:hover {
+    background: linear-gradient(135deg, #682c4e 0%, #80385d 33%, #93466b 66%, #4c233e 100%);
+    box-shadow: 0 6px 15px rgba(20, 30, 45, 0.5);
+}
+/* The shared applyAgentToolIconStyle helper copies the canvas gradient. */
+.agent-tool-item[data-content="KyberSigner"] .agent-tool-icon {
+    color: #ffffff;
+}
+
+/* KyberVerifSign: standardized PQC, distinct from the legacy Kyber agents. */
+.canvas-item.kyberverifsign-agent {
+    background-color: #233f2c;
+    background: linear-gradient(135deg, #233f2c 0%, #33543b 33%, #466549 66%, #5c7556 100%);
+    color: #ffffff;
+    font-size: smaller;
+}
+.canvas-item.kyberverifsign-agent:hover {
+    background: linear-gradient(135deg, #33543b 0%, #466549 33%, #5c7556 66%, #233f2c 100%);
+    box-shadow: 0 6px 15px rgba(20, 30, 45, 0.5);
+}
+/* The shared applyAgentToolIconStyle helper copies the canvas gradient. */
+.agent-tool-item[data-content="KyberVerifSign"] .agent-tool-icon {
+    color: #ffffff;
+}
+
+/* KyberCertIssuer: standardized PQC, distinct from the legacy Kyber agents. */
+.canvas-item.kybercertissuer-agent {
+    background-color: #4a351d;
+    background: linear-gradient(135deg, #4a351d 0%, #614525 33%, #77572c 66%, #8a6937 100%);
+    color: #ffffff;
+    font-size: smaller;
+}
+.canvas-item.kybercertissuer-agent:hover {
+    background: linear-gradient(135deg, #614525 0%, #77572c 33%, #8a6937 66%, #4a351d 100%);
+    box-shadow: 0 6px 15px rgba(20, 30, 45, 0.5);
+}
+/* The shared applyAgentToolIconStyle helper copies the canvas gradient. */
+.agent-tool-item[data-content="KyberCertIssuer"] .agent-tool-icon {
+    color: #ffffff;
+}

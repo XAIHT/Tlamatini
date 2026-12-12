@@ -6,7 +6,26 @@ Tlamatini Author Banner — do not remove
 
 # Tlamatini instructions for Codex and every coding agent
 
-> Latest released version: **[v1.105.1](docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](docs/changes/2026-12-12-v2.0.0.md)**.
+
+## Post-quantum file workflows
+
+[Kyber agent contracts](docs/post-quantum-agents.md) cover six separate workflow agents.
+KyberKeyGen creates one key pair per purpose. KyberEncryptor and KyberDecryptor
+use ML-KEM-1024 with CMS authenticated encryption. KyberSigner and KyberVerifSign
+use ML-DSA-87 for detached signatures. KyberCertIssuer signs private X.509
+certificates with ML-DSA-87. Treat signature validity and CA trust separately.
+
+LegacyBufferKeys (`legacybufferkeys`) supplies the older buffer format. Use the exact names in MCP tools,
+flows and documentation. Check the 93 templates, 74 chat wrappers, 117 built-in
+Multi-Turn tools and 110 root stdio tools against their own registries.
+Run `scripts/run_pqc_regressions.py` for the isolated source checks and both
+inclusion sweeps. After regenerating the dossiers, run
+`scripts/check_pqc_documentation.py` to check the names in the guides, PDFs and slides.
+
+## v2.0.0 — Post-quantum files, 131 prompts and Canvas draft protection
+
+Six Kyber agents generate keys, encrypt and decrypt files, sign and verify files, and issue certificates. Canvas protects drafts when a file changes on disk. Each of the 131 catalog cards retains its execution modes. Older workflows retain LegacyBufferKeys. Update direct calls to the former generator using the migration guide.
 
 ## v1.105.1 — Voice Mode waits for long requests (the sound gate)
 
@@ -401,6 +420,8 @@ Ollama failure is retried after 15 s and Refresh rechecks a refused connection. 
 
 ## Existing repository contracts
 
+**Catalog of Prompts**. The [catalog guide](docs/prompt-catalog.md) covers 131 visible cards in 14 sections. Migration `0229_compact_prompt_catalog` uses the frozen `Tlamatini/agent/prompt_catalog_v1.py`. Preserve that snapshot. Change existing cards in a new migration by exact previous-text match and preserve user edits, IDs, visibility, category and rank. Check `Tlamatini/agent/test_compact_prompt_catalog.py` and run `python/python.exe -u scripts/prompt_catalog_visible.py` from a foreground console. Python and Playwright check each card in visible Chrome. Keep Chrome in front during the test. Migration `0230_catalog_guard_corrections` corrects tool names and mode instructions only on exact stock matches. Keep `agent/prompt_catalog_v2.py` alongside the first snapshot and both migrations. Run `python/python.exe -u scripts/prompt_catalog_routes.py` in a foreground console to check routing.
+
 Read [CLAUDE.md](CLAUDE.md) and relevant documents indexed by
 [docs/claude/INDEX.md](docs/claude/INDEX.md). Preserve unrelated local edits.
 Never rewrite Git history. Do not modify the protected database backup/restore
@@ -473,7 +494,7 @@ Contract: [CLAUDE.md](CLAUDE.md) → *Self-modify*,
 for every page: each dropped file is recognised by its bytes and sent to its own mechanism, so an MCP
 .json imports everywhere and never errors, opens as text or navigates away."* It was published on GitHub
 on 2026-10-14 ("Tlamatini Release v1.83.0 Win11x64", marked Latest), so self-update delivered `v1.83.0` then;
-that historical runtime version was `1.83.0`. The current release is `v1.105.1`. `v1.83.0` carried everything in `v1.82.0` plus the three
+that historical runtime version was `1.83.0`. The current release is `v2.0.0`. `v1.83.0` carried everything in `v1.82.0` plus the three
 changes below. `v1.83.0` added no migration after 0213 (0214 arrived in v1.87.0); the frontend has 60 JS modules and 26
 stylesheets, and the live `STATIC_VERSION` cache suffix is now `-agent-catalog-1-quality-cleanup-1-usage-status-2`.
 

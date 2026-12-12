@@ -1425,7 +1425,7 @@
       "aliases": [
         "flowcreator"
       ],
-      "purpose": "Designs a workflow from your objective. It first selects from all 87 installed agent types, then uses their detailed instructions and current configuration/connection contracts to produce a .flw file. It checks references, branches, fields and Parametrizer mappings before publishing, with bounded repair for invalid plans. The generated flow remains reviewable before you run it; catalog coverage does not guarantee every external application or service is ready.",
+      "purpose": "Designs a workflow from your objective. It first selects from all 93 installed agent types, then uses their detailed instructions and current configuration/connection contracts to produce a .flw file. It checks references, branches, fields and Parametrizer mappings before publishing, with bounded repair for invalid plans. The generated flow remains reviewable before you run it; catalog coverage does not guarantee every external application or service is ready.",
       "config_schema": {
         "flow_filename": "str",
         "prompt": "str",
@@ -2209,7 +2209,7 @@
       "aliases": [
         "kyber_cipher"
       ],
-      "purpose": "Encrypts a plaintext buffer with a CRYSTALS-Kyber public key. Internally uses Kyber **encapsulation** to derive a shared secret and AES-256-CTR to encrypt the buffer; the agent logs the encapsulation, IV, and cipher text in base64, all wired so they can be piped into Kyber-DeCipher by Parametrizer.",
+      "purpose": "Encodes a legacy buffer with a SHAKE-256-derived XOR stream. Use KyberEncryptor for authenticated CMS file encryption.",
       "config_schema": {
         "kyber_variant": "str",
         "public_key": "str",
@@ -2253,7 +2253,7 @@
       "aliases": [
         "kyber_decipher"
       ],
-      "purpose": "The inverse of Kyber-Cipher. Decrypts a base64 cipher text using the matching CRYSTALS-Kyber **private key** plus the encapsulation and IV that Kyber-Cipher emitted. Emits the recovered plaintext into its log, ready for File-Creator or another consumer.",
+      "purpose": "Decodes legacy Kyber-Cipher buffers and logs the recovered plaintext. Use KyberDecryptor for CMS files.",
       "config_schema": {
         "kyber_variant": "str",
         "private_key": "str",
@@ -2292,20 +2292,343 @@
       "never_starts_targets": false,
       "special": ""
     },
-    "kyber_keygen": {
-      "display_name": "Kyber-KeyGen",
+    "kybercertissuer": {
+      "display_name": "KyberCertIssuer",
       "aliases": [
-        "kyber_keygen"
+        "kybercertissuer"
       ],
-      "purpose": "Generates a CRYSTALS-Kyber post-quantum public/private key pair in base64. Three variants are supported: `kyber-512`, `kyber-768` (default), and `kyber-1024`. Output is logged in a structured block so a downstream Parametrizer can route the keys directly into Kyber-Cipher and Kyber-DeCipher.",
+      "purpose": "Creates a self-signed ML-DSA-87 root CA or issues an X.509 leaf certificate for ML-DSA-87 signing or ML-KEM-1024 key encapsulation. Leaves the Windows trust store unchanged.",
       "config_schema": {
-        "kyber_variant": "str",
+        "action": "str",
+        "subject_public_key_path": "str",
+        "issuer_private_key_ref": "str",
+        "issuer_certificate_path": "str",
+        "common_name": "str",
+        "organization": "str",
+        "country": "str",
+        "validity_days": "int",
+        "dns_names": "list",
+        "email_addresses": "list",
+        "output_path": "str",
         "source_agents": "list",
         "target_agents": "list"
       },
       "output_fields": [
-        "public_key",
-        "private_key"
+        "status",
+        "success",
+        "operation",
+        "algorithm",
+        "output_path",
+        "public_key_path",
+        "private_key_ref",
+        "certificate_path",
+        "key_id",
+        "signature_valid",
+        "trusted",
+        "trust_status",
+        "bytes_processed",
+        "sha256",
+        "message",
+        "recipient_key_id",
+        "certificate_serial"
+      ],
+      "output_slots": {
+        "0": "target_agents"
+      },
+      "input_slots": {
+        "0": "source_agents"
+      },
+      "connection_fields": [
+        "source_agents",
+        "target_agents",
+        "output_agents",
+        "source_agent",
+        "target_agent",
+        "source_agent_1",
+        "source_agent_2",
+        "target_agents_a",
+        "target_agents_b",
+        "target_agents_l",
+        "target_agents_g"
+      ],
+      "no_input": false,
+      "no_output": false,
+      "singleton": false,
+      "long_running": false,
+      "never_starts_targets": false,
+      "special": ""
+    },
+    "kyberdecryptor": {
+      "display_name": "KyberDecryptor",
+      "aliases": [
+        "kyberdecryptor"
+      ],
+      "purpose": "Uses the matching protected ML-KEM-1024 private key to open a CMS envelope. Writes the recovered bytes to a new file only after authentication succeeds.",
+      "config_schema": {
+        "input_path": "str",
+        "private_key_ref": "str",
+        "output_path": "str",
+        "max_input_bytes": "int",
+        "source_agents": "list",
+        "target_agents": "list"
+      },
+      "output_fields": [
+        "status",
+        "success",
+        "operation",
+        "algorithm",
+        "output_path",
+        "public_key_path",
+        "private_key_ref",
+        "certificate_path",
+        "key_id",
+        "signature_valid",
+        "trusted",
+        "trust_status",
+        "bytes_processed",
+        "sha256",
+        "message",
+        "recipient_key_id",
+        "certificate_serial"
+      ],
+      "output_slots": {
+        "0": "target_agents"
+      },
+      "input_slots": {
+        "0": "source_agents"
+      },
+      "connection_fields": [
+        "source_agents",
+        "target_agents",
+        "output_agents",
+        "source_agent",
+        "target_agent",
+        "source_agent_1",
+        "source_agent_2",
+        "target_agents_a",
+        "target_agents_b",
+        "target_agents_l",
+        "target_agents_g"
+      ],
+      "no_input": false,
+      "no_output": false,
+      "singleton": false,
+      "long_running": false,
+      "never_starts_targets": false,
+      "special": ""
+    },
+    "kyberencryptor": {
+      "display_name": "KyberEncryptor",
+      "aliases": [
+        "kyberencryptor"
+      ],
+      "purpose": "Encrypts a file for one ML-KEM-1024 recipient using CMS AuthEnvelopedData, HKDF-SHA256, AES-256-KW and AES-256-GCM. Requires a new output path.",
+      "config_schema": {
+        "input_path": "str",
+        "recipient_public_key_path": "str",
+        "recipient_certificate_path": "str",
+        "trusted_ca_path": "str",
+        "output_path": "str",
+        "max_input_bytes": "int",
+        "source_agents": "list",
+        "target_agents": "list"
+      },
+      "output_fields": [
+        "status",
+        "success",
+        "operation",
+        "algorithm",
+        "output_path",
+        "public_key_path",
+        "private_key_ref",
+        "certificate_path",
+        "key_id",
+        "signature_valid",
+        "trusted",
+        "trust_status",
+        "bytes_processed",
+        "sha256",
+        "message",
+        "recipient_key_id",
+        "certificate_serial"
+      ],
+      "output_slots": {
+        "0": "target_agents"
+      },
+      "input_slots": {
+        "0": "source_agents"
+      },
+      "connection_fields": [
+        "source_agents",
+        "target_agents",
+        "output_agents",
+        "source_agent",
+        "target_agent",
+        "source_agent_1",
+        "source_agent_2",
+        "target_agents_a",
+        "target_agents_b",
+        "target_agents_l",
+        "target_agents_g"
+      ],
+      "no_input": false,
+      "no_output": false,
+      "singleton": false,
+      "long_running": false,
+      "never_starts_targets": false,
+      "special": ""
+    },
+    "kyberkeygen": {
+      "display_name": "KyberKeyGen",
+      "aliases": [
+        "kyberkeygen"
+      ],
+      "purpose": "Generates an ML-KEM-1024 or ML-DSA-87 key pair. Returns paths to the public PEM and the private PKCS#8 file protected by Windows DPAPI for the current account.",
+      "config_schema": {
+        "key_type": "str",
+        "output_dir": "str",
+        "key_label": "str",
+        "source_agents": "list",
+        "target_agents": "list"
+      },
+      "output_fields": [
+        "status",
+        "success",
+        "operation",
+        "algorithm",
+        "output_path",
+        "public_key_path",
+        "private_key_ref",
+        "certificate_path",
+        "key_id",
+        "signature_valid",
+        "trusted",
+        "trust_status",
+        "bytes_processed",
+        "sha256",
+        "message",
+        "recipient_key_id",
+        "certificate_serial"
+      ],
+      "output_slots": {
+        "0": "target_agents"
+      },
+      "input_slots": {
+        "0": "source_agents"
+      },
+      "connection_fields": [
+        "source_agents",
+        "target_agents",
+        "output_agents",
+        "source_agent",
+        "target_agent",
+        "source_agent_1",
+        "source_agent_2",
+        "target_agents_a",
+        "target_agents_b",
+        "target_agents_l",
+        "target_agents_g"
+      ],
+      "no_input": false,
+      "no_output": false,
+      "singleton": false,
+      "long_running": false,
+      "never_starts_targets": false,
+      "special": ""
+    },
+    "kybersigner": {
+      "display_name": "KyberSigner",
+      "aliases": [
+        "kybersigner"
+      ],
+      "purpose": "Creates a detached CMS signature. ML-DSA-87 signs attributes containing the file’s SHA-512 digest. The signer can include a matching certificate.",
+      "config_schema": {
+        "input_path": "str",
+        "private_key_ref": "str",
+        "signer_certificate_path": "str",
+        "output_path": "str",
+        "max_input_bytes": "int",
+        "source_agents": "list",
+        "target_agents": "list"
+      },
+      "output_fields": [
+        "status",
+        "success",
+        "operation",
+        "algorithm",
+        "output_path",
+        "public_key_path",
+        "private_key_ref",
+        "certificate_path",
+        "key_id",
+        "signature_valid",
+        "trusted",
+        "trust_status",
+        "bytes_processed",
+        "sha256",
+        "message",
+        "recipient_key_id",
+        "certificate_serial"
+      ],
+      "output_slots": {
+        "0": "target_agents"
+      },
+      "input_slots": {
+        "0": "source_agents"
+      },
+      "connection_fields": [
+        "source_agents",
+        "target_agents",
+        "output_agents",
+        "source_agent",
+        "target_agent",
+        "source_agent_1",
+        "source_agent_2",
+        "target_agents_a",
+        "target_agents_b",
+        "target_agents_l",
+        "target_agents_g"
+      ],
+      "no_input": false,
+      "no_output": false,
+      "singleton": false,
+      "long_running": false,
+      "never_starts_targets": false,
+      "special": ""
+    },
+    "kyberverifsign": {
+      "display_name": "KyberVerifSign",
+      "aliases": [
+        "kyberverifsign"
+      ],
+      "purpose": "Verifies the original file against a detached ML-DSA-87 CMS signature. Reports signature validity and trust in an explicit root CA separately. Leaves files unchanged.",
+      "config_schema": {
+        "input_path": "str",
+        "signature_path": "str",
+        "public_key_path": "str",
+        "trusted_ca_path": "str",
+        "max_input_bytes": "int",
+        "source_agents": "list",
+        "target_agents": "list"
+      },
+      "output_fields": [
+        "status",
+        "success",
+        "operation",
+        "algorithm",
+        "output_path",
+        "public_key_path",
+        "private_key_ref",
+        "certificate_path",
+        "key_id",
+        "signature_valid",
+        "trusted",
+        "trust_status",
+        "bytes_processed",
+        "sha256",
+        "message",
+        "recipient_key_id",
+        "certificate_serial"
       ],
       "output_slots": {
         "0": "target_agents"
@@ -2428,6 +2751,47 @@
         "style_mode",
         "style_count",
         "response_body"
+      ],
+      "output_slots": {
+        "0": "target_agents"
+      },
+      "input_slots": {
+        "0": "source_agents"
+      },
+      "connection_fields": [
+        "source_agents",
+        "target_agents",
+        "output_agents",
+        "source_agent",
+        "target_agent",
+        "source_agent_1",
+        "source_agent_2",
+        "target_agents_a",
+        "target_agents_b",
+        "target_agents_l",
+        "target_agents_g"
+      ],
+      "no_input": false,
+      "no_output": false,
+      "singleton": false,
+      "long_running": false,
+      "never_starts_targets": false,
+      "special": ""
+    },
+    "legacybufferkeys": {
+      "display_name": "LegacyBufferKeys",
+      "aliases": [
+        "legacybufferkeys"
+      ],
+      "purpose": "Generates a legacy Base64 key pair. Its log contains private material. Keep it confidential. Use KyberKeyGen for ML-KEM-1024 and ML-DSA-87.",
+      "config_schema": {
+        "kyber_variant": "str",
+        "source_agents": "list",
+        "target_agents": "list"
+      },
+      "output_fields": [
+        "public_key",
+        "private_key"
       ],
       "output_slots": {
         "0": "target_agents"
@@ -4518,7 +4882,7 @@
       "aliases": [
         "unrealer"
       ],
-      "purpose": "Drives an Unreal Engine 5 editor instance through the Unreal MCP plugin's TCP protocol (default 127.0.0.1:55557 — the plugin must already be running inside UE5; the agent does not start the engine). Sends one JSON command per execution (`{\"type\": <command>, \"params\": {...}}`) and captures the full Unreal response into an `INI_SECTION_UNREALER` block so Parametrizer can route specific fields into downstream agents. Forwards any command the connected plugin build exposes; the extended Unreal MCP surface is 53 commands across nine categories: actor manipulation incl. `focus_viewport` and `take_screenshot` (observe-your-change), Blueprint creation/editing incl. `set_pawn_properties`, Blueprint node-graph wiring incl. `find_blueprint_nodes`, input mappings, UMG widget building, **system** (`execute_python` — the universal in-editor escape hatch — plus `execute_console_command`, `get_class_info`, `list_assets`), **level/world** (`open_level` / `save_current_level` / `save_all` / `new_level` / `get_current_level`), **asset** (`import_asset` / `duplicate_asset` / `rename_asset` / `delete_asset` / `save_asset` / `create_folder`), and **material** (`create_material` / `create_material_instance` / `set_material_parameter` / `assign_material`). Headless build/cook/test is out of scope (that needs UnrealEditor-Cmd, not this editor socket). The visual-canvas counterpart of the wrapped `chat_agent_unrealer` Multi-Turn tool — same command surface, same response shape, fully unattended and chainable through Parametrizer. The recommended plugin to install is Tlamatini's own extended Unreal MCP fork — the Unreal Engine MCP modified specifically for this system — at https://github.com/XAIHT/XaihtUnrealEngineMCP.git (built on the upstream https://github.com/chongdashu/unreal-mcp; it ships the full 53-command surface). That same repo ALSO ships `scaffold_unreal_project.py`, which scaffolds a ready-to-open, ready-to-build **UE 5.8** C++ project (UnrealMCP pre-wired, **Visual Studio 2026** solution generated) from just a project name + directory — driven by the Catalog-of-Prompts entry `prompt-106`.",
+      "purpose": "Drives an Unreal Engine 5 editor instance through the Unreal MCP plugin's TCP protocol (default 127.0.0.1:55557 — the plugin must already be running inside UE5; the agent does not start the engine). Sends one JSON command per execution (`{\"type\": <command>, \"params\": {...}}`) and captures the full Unreal response into an `INI_SECTION_UNREALER` block so Parametrizer can route specific fields into downstream agents. Forwards any command the connected plugin build exposes; the extended Unreal MCP surface is 53 commands across nine categories: actor manipulation incl. `focus_viewport` and `take_screenshot` (observe-your-change), Blueprint creation/editing incl. `set_pawn_properties`, Blueprint node-graph wiring incl. `find_blueprint_nodes`, input mappings, UMG widget building, **system** (`execute_python` — the universal in-editor escape hatch — plus `execute_console_command`, `get_class_info`, `list_assets`), **level/world** (`open_level` / `save_current_level` / `save_all` / `new_level` / `get_current_level`), **asset** (`import_asset` / `duplicate_asset` / `rename_asset` / `delete_asset` / `save_asset` / `create_folder`), and **material** (`create_material` / `create_material_instance` / `set_material_parameter` / `assign_material`). Headless build/cook/test is out of scope (that needs UnrealEditor-Cmd, not this editor socket). The visual-canvas counterpart of the wrapped `chat_agent_unrealer` Multi-Turn tool — same command surface, same response shape, fully unattended and chainable through Parametrizer. The recommended plugin to install is Tlamatini's own extended Unreal MCP fork — the Unreal Engine MCP modified specifically for this system — at https://github.com/XAIHT/XaihtUnrealEngineMCP.git (built on the upstream https://github.com/chongdashu/unreal-mcp; it ships the full 53-command surface). That same repo ALSO ships `scaffold_unreal_project.py`, which scaffolds a ready-to-open, ready-to-build **UE 5.8** C++ project (UnrealMCP pre-wired, **Visual Studio 2026** solution generated) from just a project name + directory — driven by the Catalog-of-Prompts entry `prompt-56`.",
       "config_schema": {
         "host": "str",
         "port": "int",

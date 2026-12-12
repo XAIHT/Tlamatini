@@ -362,7 +362,10 @@ def _discover_template_agents():
                     }
         except OSError:
             continue
-    return sorted(agents.values(), key=lambda item: item['dir_name'])
+    # An overlay install can retain the retired template directory. It
+    # must never become an additional tool or shadow standard KyberKeyGen.
+    current = [item for item in agents.values() if item['dir_name'].lower() != 'kyber_keygen']
+    return sorted(current, key=lambda item: item['dir_name'])
 
 
 def _extract_agent_name_fragment(request_text, patterns=None):
@@ -392,7 +395,20 @@ def _resolve_template_agent(request_text, patterns=None, action_label='use'):
         )
 
     fragment = _extract_agent_name_fragment(request_text, patterns=patterns)
+    # Only imported flows may translate the retired spelling. Chat callers
+    # must choose an exact agent instead of reaching a different format via
+    # punctuation folding or a fuzzy match.
+    if re.search(r'\bkyber[\s_-]+key[\s_-]*gen\b|\bkyberkey[\s_-]+gen\b',
+                 fragment or request_text, re.IGNORECASE):
+        return None, ("Error: Ambiguous agent name. Use KyberKeyGen for standard keys "
+                      "or LegacyBufferKeys for legacy buffers.")
     if fragment:
+        # Keep separator-aware identities ahead of legacy punctuation folding.
+        exact_key = _normalize_param_name(fragment)
+        exact_matches = [agent for agent in available_agents
+                         if _normalize_param_name(agent["dir_name"]) == exact_key]
+        if len(exact_matches) == 1:
+            return exact_matches[0], None
         fragment_key = _normalize_identifier(fragment)
         direct_matches = [
             agent for agent in available_agents
@@ -400,6 +416,8 @@ def _resolve_template_agent(request_text, patterns=None, action_label='use'):
         ]
         if len(direct_matches) == 1:
             return direct_matches[0], None
+        if len(direct_matches) > 1:
+            return None, "Error: Ambiguous agent name; use an exact installed agent name."
         close_matches = difflib.get_close_matches(
             fragment_key,
             [agent['normalized_name'] for agent in available_agents],
@@ -407,9 +425,10 @@ def _resolve_template_agent(request_text, patterns=None, action_label='use'):
             cutoff=0.72,
         )
         if close_matches:
-            for agent in available_agents:
-                if agent['normalized_name'] == close_matches[0]:
-                    return agent, None
+            candidates = [agent for agent in available_agents
+                          if agent["normalized_name"] == close_matches[0]]
+            if len(candidates) == 1:
+                return candidates[0], None
 
     normalized_request = _normalize_identifier(request_text)
     request_matches = [
@@ -1566,6 +1585,12 @@ def _find_missing_required_config_paths(config, config_path, agent_script_path):
 # Multi-Turn LLM see e.g. ``output_path`` as a first-class field instead
 # of having to grep the log_excerpt for a saved-file path.
 _PROMOTE_SECTION_FIELDS_BY_TEMPLATE_DIR: dict = {
+    "kyberkeygen": ("status", "success", "operation", "algorithm", "output_path", "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid", "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial"),
+    "kyberencryptor": ("status", "success", "operation", "algorithm", "output_path", "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid", "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial"),
+    "kyberdecryptor": ("status", "success", "operation", "algorithm", "output_path", "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid", "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial"),
+    "kybersigner": ("status", "success", "operation", "algorithm", "output_path", "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid", "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial"),
+    "kyberverifsign": ("status", "success", "operation", "algorithm", "output_path", "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid", "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial"),
+    "kybercertissuer": ("status", "success", "operation", "algorithm", "output_path", "public_key_path", "private_key_ref", "certificate_path", "key_id", "signature_valid", "trusted", "trust_status", "bytes_processed", "sha256", "message", "recipient_key_id", "certificate_serial"),
     "file_creator": ("output_path", "bytes", "output_sha256", "status"),
     "shoter": ("output_path", "output_dir", "filename", "all_screens", "coordinate_space",
                "capture_left", "capture_top", "capture_width", "capture_height",
@@ -2111,13 +2136,23 @@ def _maybe_launch_instant_messaging_doctor(payload, spec, runtime_config, *, aut
 
 def _find_template_agent_by_dir_name(dir_name):
     normalized = _normalize_identifier(dir_name)
+    if normalized == 'kyberkeygen' and str(dir_name).strip().lower() != normalized:
+        return None
     logger.info("[tools._find_template_agent_by_dir_name] Looking for dir_name = %s (normalized = %s)", dir_name, normalized)
     discovered = _discover_template_agents()
     logger.info("[tools._find_template_agent_by_dir_name] Discovered %d template agents", len(discovered))
-    for agent in discovered:
-        if agent['normalized_name'] == normalized:
-            logger.info("[tools._find_template_agent_by_dir_name] FOUND: agent_dir = %s", agent['agent_dir'])
-            return agent
+    exact_key = _normalize_param_name(dir_name)
+    matches = [agent for agent in discovered
+               if _normalize_param_name(agent["dir_name"]) == exact_key]
+    if not matches:
+        matches = [agent for agent in discovered if agent["normalized_name"] == normalized]
+    if len(matches) == 1:
+        agent = matches[0]
+        logger.info("[tools._find_template_agent_by_dir_name] FOUND: agent_dir = %s", agent["agent_dir"])
+        return agent
+    if len(matches) > 1:
+        logger.warning("[tools._find_template_agent_by_dir_name] Ambiguous directory name: %s", dir_name)
+        return None
     logger.warning("[tools._find_template_agent_by_dir_name] NOT FOUND: %s (normalized: %s). Available: %s",
                    dir_name, normalized, [a['dir_name'] for a in discovered])
     return None
@@ -2127,6 +2162,40 @@ def _maybe_parse_requested_assignments(request_text):
     if _find_first_assignment_index(request_text) < 0:
         return {'assignments': [], 'ignored': []}, None
     return _parse_requested_assignments(request_text)
+
+
+_PQC_CHAT_TEMPLATES = frozenset({
+    "kyberkeygen", "kyberencryptor", "kyberdecryptor",
+    "kybersigner", "kyberverifsign", "kybercertissuer",
+})
+_PQC_SCALAR = re.compile(r"""[ \t]*(?:'[^'\r\n]*'|"[^"\r\n]*"|[0-9]+)(?=$|[\s,;.!?])""")
+
+
+def _pqc_assignment_request(template_dir, text):
+    """Keep explicit fields when a model puts prose between quoted paths.
+
+    Consume each entire value before looking for another key. Never infer
+    unlabelled paths or strip unknown settings from the validation input.
+    Leave list literals, ambiguous quoting and other agents to the usual parser.
+    """
+    if template_dir not in _PQC_CHAT_TEMPLATES:
+        return text
+    start = _find_first_assignment_index(text)
+    if start < 0:
+        return text
+    fields = []
+    key = _ASSIGNMENT_START_RE.match(text, start)
+    while key:
+        value = _PQC_SCALAR.match(text, key.end())
+        if not value:
+            return text
+        fields.append(text[key.start():value.end()])
+        key = _ASSIGNMENT_START_RE.search(text, value.end())
+        if key:
+            gap = text[value.end():key.start()]
+            if any(char in gap for char in "\"'=[]{}") or not gap or gap[-1] not in " \n\r\t,;":
+                return text
+    return ", ".join(fields) if len(fields) > 1 else text
 
 
 def _apply_executer_request(config, request_text):
@@ -2549,6 +2618,16 @@ _PRE_LAUNCH_PREVIEW_SECRET_LEAF_PATTERNS = (
 )
 
 _PRE_LAUNCH_PREVIEW_BY_TEMPLATE = {
+    "kyberkeygen": {"title": "KyberKeyGen NEW FILES",
+        "params": ("key_type", "output_dir", "key_label",)},
+    "kyberencryptor": {"title": "KyberEncryptor NEW FILES",
+        "params": ("input_path", "recipient_public_key_path", "recipient_certificate_path", "trusted_ca_path", "output_path", "max_input_bytes",)},
+    "kyberdecryptor": {"title": "KyberDecryptor NEW FILES",
+        "params": ("input_path", "output_path", "max_input_bytes",)},
+    "kybersigner": {"title": "KyberSigner NEW FILES",
+        "params": ("input_path", "signer_certificate_path", "output_path", "max_input_bytes",)},
+    "kybercertissuer": {"title": "KyberCertIssuer NEW FILES",
+        "params": ("action", "subject_public_key_path", "issuer_certificate_path", "common_name", "organization", "country", "validity_days", "dns_names", "email_addresses", "output_path",)},
     'torrenter': {'title': 'TORRENTER JOBS ACTION', 'body': ('action', 'action'),
                   'params': ()},
     # --- document / presentation authoring ------------------------------
@@ -2747,16 +2826,13 @@ _PRE_LAUNCH_PREVIEW_BY_TEMPLATE = {
                                   'params.output_path',
                                   'connect_timeout', 'read_timeout')},
 
-    # --- post-quantum crypto --------------------------------------------
-    'kyber_keygen':   {'title': 'KYBER-KEYGEN KEY PAIR TO GENERATE',
+    # --- legacy compatibility buffers -----------------------------------
+    'legacybufferkeys': {'title': 'LegacyBufferKeys — legacy Base64 test buffers',
+                         'params': ('kyber_variant',)},
+    'kyber_cipher':   {'title': 'Kyber-Cipher — legacy buffer compatibility',
                        'params': ('kyber_variant',)},
-    'kyber_cipher':   {'title': 'KYBER-CIPHER ENCRYPTION TO PERFORM',
-                       'body': ('buffer', 'plaintext to encrypt'),
-                       'params': ('kyber_variant', 'public_key')},
-    'kyber_decipher': {'title': 'KYBER-DECIPHER DECRYPTION TO PERFORM',
-                       'params': ('kyber_variant', 'private_key',
-                                  'encapsulation', 'initialization_vector',
-                                  'cipher_text')},
+    'kyber_decipher': {'title': 'Kyber-DeCipher — legacy buffer compatibility',
+                       'params': ('kyber_variant',)},
 
     # --- archives -------------------------------------------------------
     'de_compresser':  {'title': 'DE-COMPRESSER ARCHIVE OPERATION TO PERFORM',
@@ -2844,6 +2920,7 @@ _PRE_LAUNCH_PREVIEW_BY_TEMPLATE = {
 # before the spawn. The contract test in tests.py asserts every wrapped
 # chat-agent is in exactly one of these two sets.
 _PRE_LAUNCH_PREVIEW_OBSERVATIONAL_TEMPLATES = frozenset({
+    "kyberverifsign",
     'crawler', 'summarizer', 'prompter', 'file_interpreter', 'file_extractor',
     'image_interpreter', 'shoter', 'monitor_log', 'monitor_netstat',
     'recmailer', 'sleeper', 'pser',
@@ -3078,6 +3155,9 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
     # Seed Tlamatini-global defaults (e.g. Kalier's configured Kali server URL)
     # BEFORE applying the LLM's assignments, so an explicit per-call value wins.
     runtime_config = _seed_global_agent_defaults(spec.template_dir, runtime_config)
+    assignment_request = (
+        _pqc_assignment_request(spec.template_dir, str(request)) if config_overrides is None else ""
+    )
 
     if spec.template_dir == "torrenter":
         from .agents.torrenter.contract import validated
@@ -3102,7 +3182,7 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
     else:
         runtime_config, assignment_error, assignment_notes = _apply_requested_assignments_to_config(
             runtime_config,
-            str(request),
+            assignment_request,
         )
     if assignment_error:
         logger.error("[tools._launch_wrapped_chat_agent] Config assignment error: %s", assignment_error)
@@ -3157,7 +3237,7 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
             b64_value = runtime_config.get("%s_b64" % verbatim_field)
             if isinstance(b64_value, str) and b64_value.strip() != "":
                 continue  # the parser-immune channel already carries the bytes
-            verbatim_value = _extract_verbatim_assignment(str(request), verbatim_field)
+            verbatim_value = _extract_verbatim_assignment(assignment_request, verbatim_field)
             if verbatim_value is None:
                 continue
             verbatim_value, recovered = _recover_swallowed_assignments(

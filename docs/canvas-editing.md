@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza -->
 # Editing and saving canvas files
 
-> Latest released version: **[v1.105.1](changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](changes/2026-12-12-v2.0.0.md)**.
 
 Introduced in v1.89.0 (2026-10-21), carried by v1.91.0 with configurable editor behavior. The tests below retain their actual dates; source verification does not certify a newly rebuilt installed executable.
 
@@ -234,6 +234,38 @@ substituted. These results do not claim live-model ingestion or acceptance of
 a rebuilt installed executable. Native file writes, PDF text preparation and
 authenticated Interactor actions use their actual local implementations.
 
+## Visible Canvas workspace test
+
+Run `.\python\python.exe -u scripts\canvas_workspace_visible.py` from the
+repository root in a visible foreground console on Windows. Test one edition
+at a time. The isolated server needs ports 8001, 8766 and 50052 free.
+It creates a fresh local account, database and Chrome profile.
+
+Inspect `console-waiting.png` in `Temp/canvas-workspace-visible` and create
+`console.confirmed` there while the console is in front. When Chrome opens,
+inspect the new `browser-waiting.png` and create `browser.confirmed` there
+with the login page visible. Keep Chrome and its file dialogs in front.
+
+The test opens text and Markdown files through Windows, edits two tabs,
+checks independent selections and undo history, cancels a close, saves a
+copy and the original, then reopens the saved files. It compares actual disk
+bytes for UTF-8 with and without BOM and both UTF-16 byte orders. See
+`latest-run.json` and the per-run `summary.json` and screenshots in that folder.
+
+### External file changes and save conflicts
+
+Run `.\python\python.exe -u scripts\canvas_workspace_visible.py --external`.
+Follow the same foreground checks above, using `Temp/canvas-external-visible`
+for both confirmations and reports. Each run creates its own disposable files.
+
+Python writes files outside Canvas while Chrome has them open. The test
+checks Refresh after same-size edits with the original timestamp, atomic
+replacement, a missing file and a change of encoding alone. It checks both
+the Chrome file handle and the native Save endpoint (HTTP 409, `conflict`).
+It cancels and confirms discard, verifies the other tab's unsaved text,
+recovers a draft with Save As and reopens the files to compare both versions.
+The run records screenshots, byte counts and SHA-256 digests in `summary.json`.
+
 ## Verification
 
 The [21 November multi-document record](changes/2026-11-21-canvas-document-tabs.md)
@@ -274,8 +306,15 @@ refreshed before the regression run. Evidence is retained in
 
 For the sparse-control Markdown regression, run `node --test
 Tests/test_canvas_text_decoding.cjs` from a verified visible foreground console.
-It covers UTF-8/UTF-16 decoding, unedited and edited Save byte retention, and
-continued binary/malformed-encoding rejection. `npm test` includes these checks.
+It checks UTF-8 and UTF-16 byte preservation across repeated saves, rejection
+of binary and malformed data, handoff of unsaved revisions between tabs, and
+protection against overwriting external edits. `npm test` includes these checks.
+
+On Windows, run `.\python\python.exe scripts\check_canvas_quality.py` from the
+repository root for the combined Python and JavaScript checks. It runs
+`npm run test:quality` with a short search path for the child processes only.
+This also works when the inherited Windows PATH is too long for nested npm scripts.
+
 The focused browser harness is `scripts/canvas_text_decoding_visible.py --file
 C:\project\README.md`: it opens the actual file through the native picker,
 checks Preview/Source, Refresh, drop routing and invalid-file preservation, and

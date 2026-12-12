@@ -7,7 +7,7 @@
 #   Every line of this file was written by Angela López Mendoza.
 # ═══════════════════════════════════════════════════════════════════
 #   Tlamatini Author Banner — do not remove (releases scrub the name automatically)
-# Kyber-KeyGen Agent - Generates CRYSTALS-Kyber public/private key pairs
+# LegacyBufferKeys creates the original Base64 buffers for legacy flows.
 
 import os
 import sys
@@ -435,7 +435,7 @@ def main():
         target_agents = config.get('target_agents', [])
         kyber_variant = config.get('kyber_variant', 'kyber-768')
 
-        logging.info("KYBER-KEYGEN AGENT STARTED")
+        logging.info("LegacyBufferKeys AGENT STARTED")
         logging.info(f"Kyber variant: {kyber_variant}")
         logging.info(f"Targets: {target_agents}")
 
@@ -451,10 +451,10 @@ def main():
 
             # Log keys in the required format
             logging.info(
-                f"INI_SECTION_KYBER_KEYGEN<<<\n"
+                f"INI_SECTION_LEGACYBUFFERKEYS<<<\n"
                 f"public_key: {public_key_b64}\n"
                 f"private_key: {private_key_b64}\n"
-                f">>>END_SECTION_KYBER_KEYGEN"
+                f">>>END_SECTION_LEGACYBUFFERKEYS"
             )
 
         except Exception as e:
@@ -470,7 +470,7 @@ def main():
                 if start_agent(target):
                     total_triggered += 1
 
-        logging.info(f"Kyber-KeyGen agent finished. Triggered {total_triggered}/{len(target_agents)} agents.")
+        logging.info(f"LegacyBufferKeys agent finished. Triggered {total_triggered}/{len(target_agents)} agents.")
 
     finally:
         time.sleep(0.4)

@@ -191,6 +191,7 @@ EXCLUDED_FILE_GLOBS = ("*.version.txt", "*_log.txt", "*_log.log", "pkg.zip*")
 # so a KEEP carve-out can never resurrect a secret.
 SECRET_FILE_EXTENSIONS = {
     ".key", ".keys", ".pem", ".p12", ".pfx", ".jks", ".keystore",
+    ".p8", ".dpapi",              # PKCS#8 and account-protected KyberKeyGen files
     ".env",                      # covers "*.env" (e.g. .creds.env)
     ".asc", ".gpg", ".ppk",
 }
@@ -210,6 +211,7 @@ SECRET_FILE_GLOBS = (
 # and PATH-anchored on purpose — a bare "reports" entry in EXCLUDED_DIR_NAMES
 # would be far too broad and could drop real source elsewhere in the tree.
 DROP_PATH_GLOBS = (
+    "Tlamatini/agent/agents/kyber_keygen/**",  # retired template, never user pools
     "artifacts/**",  # local generated document/style previews, not rebuild source
     # dated chat-test run artifacts (gitignored; ~1.2 MB of HTML/JSONL per sweep)
     ".claude/skills/tlamatini-daily-chat-test/harness/reports/**",
@@ -245,6 +247,65 @@ KEEP_PATH_GLOBS = (
 # one raises rather than producing a quietly-incomplete self-modify tree.
 # Add the canonical file of any new always-present capability here.
 REQUIRED_SNAPSHOT_FILES = (
+    # Native PQC agents: templates, shared backend, documentation and persistent checks.
+    "docs/post-quantum-agents.md",
+    "docs/verification/2026-12-11-post-quantum-agents.md",
+    "Tlamatini/agent/migrations/0226_hide_voice_commands_section.py",
+    "Tlamatini/agent/migrations/0227_post_quantum_agents.py",
+    "Tlamatini/agent/migrations/0228_legacy_buffer_keys.py",
+    "Tlamatini/agent/prompt_catalog_v1.py",
+    "Tlamatini/agent/migrations/0229_compact_prompt_catalog.py",
+    "Tlamatini/agent/prompt_catalog_v2.py",
+    "Tlamatini/agent/catalog_dispatch_check.py",
+    "Tlamatini/agent/test_catalog_native_routes.py",
+    "Tlamatini/agent/test_catalog_local_components.py",
+    "Tlamatini/agent/migrations/0230_catalog_guard_corrections.py",
+    "Tlamatini/agent/test_compact_prompt_catalog.py",
+    "Tlamatini/agent/test_catalog_admission.py",
+    "scripts/prompt_catalog_visible.py",
+    "scripts/prompt_catalog_routes.py",
+    "Tlamatini/tests_e2e/test_prompts_catalog_visual.py",
+    "Tlamatini/agent/apps.py",
+    "Tlamatini/agent/agents/legacybufferkeys/legacybufferkeys.py",
+    "Tlamatini/agent/agents/legacybufferkeys/config.yaml",
+    "Tlamatini/agent/test_legacy_buffer_keys_migration.py",
+    "Tlamatini/agent/chat_agent_registry.py",
+    "Tlamatini/agent/services/agent_contracts.py",
+    "Tlamatini/agent/test_self_knowledge_is_current.py",
+    "Tlamatini/agent/test_self_modify_gate.py",
+    "Tlamatini/agent/test_self_modify_switch.py",
+    "Tlamatini/agent/test_self_update.py",
+    "Tlamatini/agent/test_build_root_assets.py",
+    "scripts/pqc_agents_visible.py",
+    "scripts/pqc_chat_visible.py",
+    "scripts/run_pqc_regressions.py",
+    "scripts/sync_pqc_backend.py",
+    "Tlamatini/agent/test_pqc_crypto.py",
+    "Tlamatini/agent/test_pqc_lifecycle.py",
+    "Tlamatini/agent/test_pqc_integration.py",
+    "Tlamatini/agent/test_pqc_surface_documentation.py",
+    "Tlamatini/agent/agents/kyberkeygen/kyberkeygen.py",
+    "Tlamatini/agent/agents/kyberkeygen/config.yaml",
+    "Tlamatini/agent/agents/kyberkeygen/pqc_backend.py",
+    "Tlamatini/agent/agents/kyberencryptor/kyberencryptor.py",
+    "Tlamatini/agent/agents/kyberencryptor/config.yaml",
+    "Tlamatini/agent/agents/kyberencryptor/pqc_backend.py",
+    "Tlamatini/agent/agents/kyberdecryptor/kyberdecryptor.py",
+    "Tlamatini/agent/agents/kyberdecryptor/config.yaml",
+    "Tlamatini/agent/agents/kyberdecryptor/pqc_backend.py",
+    "Tlamatini/agent/agents/kybersigner/kybersigner.py",
+    "Tlamatini/agent/agents/kybersigner/config.yaml",
+    "Tlamatini/agent/agents/kybersigner/pqc_backend.py",
+    "Tlamatini/agent/agents/kyberverifsign/kyberverifsign.py",
+    "Tlamatini/agent/agents/kyberverifsign/config.yaml",
+    "Tlamatini/agent/agents/kyberverifsign/pqc_backend.py",
+    "Tlamatini/agent/agents/kybercertissuer/kybercertissuer.py",
+    "Tlamatini/agent/agents/kybercertissuer/config.yaml",
+    "Tlamatini/agent/agents/kybercertissuer/pqc_backend.py",
+    ".claude/skills/tlamatini-daily-chat-test/harness/questions.py",
+    ".claude/skills/tlamatini-daily-chat-test/harness/wrapped_questions.py",
+    ".gemini/skills/tlamatini-daily-chat-test/harness/questions.py",
+    ".gemini/skills/tlamatini-daily-chat-test/harness/wrapped_questions.py",
     "docs/remote-controller.md",
     "Tlamatini/agent/test_remote_controller_runtime.py",
     "Tlamatini/agent/test_remote_controller_bridge.py",
@@ -425,6 +486,8 @@ REQUIRED_SNAPSHOT_FILES = (
     "scripts/terminater_visible_pfp.py",
     "scripts/terminater_visible_all.py",
     "docs/terminater.md",
+    "docs/prompt-catalog.md",
+    "docs/user-creation-wizard.md",
     "docs/prompting-flow-designer.md",
     "docs/examples/prompting-kickoff.fpmt",
     # Central models must survive both frozen execution and a self-rebuild.

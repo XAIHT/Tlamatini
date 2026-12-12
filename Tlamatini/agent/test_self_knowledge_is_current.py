@@ -7,15 +7,12 @@ answers from when a user asks what she is. A stale count there is not a typo: it
 makes her state a falsehood about herself, confidently, with nothing for the user to
 check it against, inside every ``--self-modify`` build.
 
-EVERY expectation here is DERIVED FROM SOURCE -- nothing is hand-typed -- so agent
-#86 (or a new wrapped launcher / skill) makes this fail and names the file to fix.
+Counts come from the checkout so each added agent, wrapped launcher or skill
+requires the corresponding self-knowledge update.
 It also checks the Multi-Turn tool breakdown ADDS UP, which is how an inconsistent
 edit is caught.
-
-Ported from the Tlamatini-Spanish tree; the Spanish-only
-``SpanishEditionSelfKnowledgeTests`` (which pinned the never-speak-English rule) is
-dropped -- it is meaningless in English.
 """
+import ast
 import os
 import re
 import unittest
@@ -67,6 +64,27 @@ class SelfKnowledgeCountsMatchSourceTests(unittest.TestCase):
                       f"the anatomy line must say '({self.agents} of them)'")
         # Catch the exact off-by-one drift this guard was written for.
         self.assertNotIn(f"({self.agents - 1} of them)", self.text)
+        acp, = (row for row in self.text.splitlines() if row.startswith("| `/agent/agentic_control_panel/`"))
+        self.assertEqual(re.findall(r"\b(\d+) (?:agents|agentes)\b", acp), [str(self.agents)])
+
+    def test_pqc_agent_to_chat_tool_mapping_and_update_instructions(self):
+        migration, = (AGENT_DIR / "migrations").glob("*_post_quantum_agents.py")
+        rename, = (AGENT_DIR / "migrations").glob("*_legacy_buffer_keys.py")
+        tree = ast.parse(migration.read_text(encoding="utf-8-sig"))
+        names = next(ast.literal_eval(node.value) for node in tree.body
+                     if isinstance(node, ast.Assign) and any(
+                         isinstance(t, ast.Name) and t.id == "AGENTS" for t in node.targets))
+        self.assertTrue(names)
+        rows = re.findall(r"^\| \*\*(Kyber\w+)\*\* · `(chat_agent_\w+)` \|", self.text, re.M)
+        self.assertCountEqual(rows, [(name, "chat_agent_" + name.lower()) for name in names])
+        for term in ("ML-KEM-1024", "ML-DSA-87", "Kyber-KeyGen", "Kyber-Cipher", "Kyber-DeCipher",
+                     "LegacyBufferKeys", "chat_agent_legacybufferkeys", "kyber_keygen", rename.stem,
+                     "private_key_ref", "trusted_ca_path", "signature_valid", "trusted", "trust_status",
+                     "DPAPI", "Parametrizer", "success", "docs/post-quantum-agents.md",
+                     "scripts/sync_pqc_backend.py --check", "scripts/run_pqc_regressions.py",
+                     "copy_source_assets.py", "build_runtime_assets.py", migration.stem):
+            with self.subTest(term=term):
+                self.assertIn(term, self.text)
 
     def test_wrapped_count_is_correct(self):
         self.assertIn(f"{self.wrapped} wrapped", self.text,

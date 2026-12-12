@@ -21,6 +21,7 @@ from django.db.models import Max
 from .models import AgentMessage, LLMProgram, LLMSnippet, Omission, Mcp, Tool, Agent, AgentProcess, SessionState, Skill
 from channels.db import database_sync_to_async
 from asgiref.sync import sync_to_async
+from .rag.directory_listing import available_directories_reply, directory_listing_language
 from .rag import (
     ask_rag, 
     setup_llm, 
@@ -1243,6 +1244,19 @@ class AgentConsumer(AsyncWebsocketConsumer):
                         {'type': 'agent_message', 'message': self._say(constants.MSG_AGENT_STILL_LOADING),
                          'username': 'Tlamatini'},
                     )
+                    return
+
+            # A pure directory inventory reads the same allowed roots as path_guard.
+            # Keep the wizard, voice and Canvas paths separate. In particular, never
+            # let ask_rag's finally block mark a rebuilding model as ready.
+            if canvas_explanation is None and not voice_mode:
+                inventory = available_directories_reply(message)
+                if inventory is not None:
+                    if not is_run_cancelled(broker_key, run_epoch):
+                        await process_llm_response(
+                            inventory, self.rag_chain, self.channel_layer, self.room_group_name,
+                            conversation_user=conversation_user, persist_artifacts=False,
+                        )
                     return
 
             # Check if rag_chain is ready
@@ -2496,7 +2510,10 @@ class AgentConsumer(AsyncWebsocketConsumer):
             wizard_candidate = type is None and request_candidate(
                 message, user_id=user.id, multi_turn_enabled=multi_turn_enabled,
             )
-            if not global_state.get_state('rag_chain_ready') and not wizard_candidate and canvas_explanation is None:
+            inventory_candidate = (type is None and not text_data_json.get('voice_mode')
+                                   and directory_listing_language(message) is not None)
+            if (not global_state.get_state('rag_chain_ready') and not wizard_candidate
+                    and not inventory_candidate and canvas_explanation is None):
                 print("!!! RAG chain not ready. Message rejected.")
                 # Self-heal: a not-ready chain (a build that failed, or a
                 # toggle-triggered rebuild that is mid-flight) would otherwise stay

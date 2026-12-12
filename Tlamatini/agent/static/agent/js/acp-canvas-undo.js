@@ -13,7 +13,7 @@
 // Agentic Control Panel - Canvas Undo/Redo Helpers & Keyboard Handler
 // LOAD ORDER: #8 - Depends on: acp-globals.js, acp-session.js, acp-undo-manager.js,
 //                              acp-agent-connectors.js, acp-canvas-core.js
-/* global updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateKyberKeygenConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateKeyboarderConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateVideoAnalyzerConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, updateWhatsapperConnection, getAgentPurposeForName, setCanvasItemMetadata, updateNetSpeedCalculatorConnection */
+/* global updateLegacyBufferKeysConnection, updateKyberKeyGenConnection, updateKyberEncryptorConnection, updateKyberDecryptorConnection, updateKyberSignerConnection, updateKyberVerifSignConnection, updateKyberCertIssuerConnection, updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateLegacyBufferKeysConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateKeyboarderConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateVideoAnalyzerConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, updateWhatsapperConnection, getAgentPurposeForName, setCanvasItemMetadata, updateNetSpeedCalculatorConnection */
 
 // ========================================
 // CAPTURE HELPERS (read-only snapshots)
@@ -469,8 +469,44 @@ async function removeConnectionWithoutUndo(sourceId, targetId) {
             if (sourceAgentName.toLowerCase() === 'video-analyzer') {
                 await updateVideoAnalyzerConnection(sourceId, targetId, 'remove', 'target');
             }
+            if (targetAgentName.toLowerCase() === 'kyberkeygen') {
+                await updateKyberKeyGenConnection(targetId, sourceId, 'remove', 'source');
+            }
+            if (targetAgentName.toLowerCase() === 'kyberencryptor') {
+                await updateKyberEncryptorConnection(targetId, sourceId, 'remove', 'source');
+            }
+            if (targetAgentName.toLowerCase() === 'kyberdecryptor') {
+                await updateKyberDecryptorConnection(targetId, sourceId, 'remove', 'source');
+            }
+            if (targetAgentName.toLowerCase() === 'kybersigner') {
+                await updateKyberSignerConnection(targetId, sourceId, 'remove', 'source');
+            }
+            if (targetAgentName.toLowerCase() === 'kyberverifsign') {
+                await updateKyberVerifSignConnection(targetId, sourceId, 'remove', 'source');
+            }
+            if (targetAgentName.toLowerCase() === 'kybercertissuer') {
+                await updateKyberCertIssuerConnection(targetId, sourceId, 'remove', 'source');
+            }
             if (targetAgentName.toLowerCase() === 'netspeed-calculator') {
                 await updateNetSpeedCalculatorConnection(targetId, sourceId, 'remove', 'source');
+            }
+            if (sourceAgentName.toLowerCase() === 'kyberkeygen') {
+                await updateKyberKeyGenConnection(sourceId, targetId, 'remove', 'target');
+            }
+            if (sourceAgentName.toLowerCase() === 'kyberencryptor') {
+                await updateKyberEncryptorConnection(sourceId, targetId, 'remove', 'target');
+            }
+            if (sourceAgentName.toLowerCase() === 'kyberdecryptor') {
+                await updateKyberDecryptorConnection(sourceId, targetId, 'remove', 'target');
+            }
+            if (sourceAgentName.toLowerCase() === 'kybersigner') {
+                await updateKyberSignerConnection(sourceId, targetId, 'remove', 'target');
+            }
+            if (sourceAgentName.toLowerCase() === 'kyberverifsign') {
+                await updateKyberVerifSignConnection(sourceId, targetId, 'remove', 'target');
+            }
+            if (sourceAgentName.toLowerCase() === 'kybercertissuer') {
+                await updateKyberCertIssuerConnection(sourceId, targetId, 'remove', 'target');
             }
             if (sourceAgentName.toLowerCase() === 'netspeed-calculator') {
                 await updateNetSpeedCalculatorConnection(sourceId, targetId, 'remove', 'target');
@@ -487,11 +523,11 @@ async function removeConnectionWithoutUndo(sourceId, targetId) {
             if (sourceAgentName.toLowerCase() === 'file-extractor') {
                 await updateFileExtractorConnection(sourceId, targetId, 'remove', 'target');
             }
-            if (targetAgentName.toLowerCase() === 'kyber-keygen') {
-                await updateKyberKeygenConnection(targetId, sourceId, 'remove', 'source');
+            if (targetAgentName.toLowerCase() === 'legacybufferkeys') {
+                await updateLegacyBufferKeysConnection(targetId, sourceId, 'remove', 'source');
             }
-            if (sourceAgentName.toLowerCase() === 'kyber-keygen') {
-                await updateKyberKeygenConnection(sourceId, targetId, 'remove', 'target');
+            if (sourceAgentName.toLowerCase() === 'legacybufferkeys') {
+                await updateLegacyBufferKeysConnection(sourceId, targetId, 'remove', 'target');
             }
             if (targetAgentName.toLowerCase() === 'kyber-cipher') {
                 await updateKyberCipherConnection(targetId, sourceId, 'remove', 'source');
@@ -882,8 +918,44 @@ async function recreateConnection(state) {
     if (sourceAgentName === 'video-analyzer') {
         await updateVideoAnalyzerConnection(sourceId, targetId, 'add', 'target');
     }
+    if (targetAgentName === 'kyberkeygen') {
+        await updateKyberKeyGenConnection(targetId, sourceId, 'add', 'source');
+    }
+    if (targetAgentName === 'kyberencryptor') {
+        await updateKyberEncryptorConnection(targetId, sourceId, 'add', 'source');
+    }
+    if (targetAgentName === 'kyberdecryptor') {
+        await updateKyberDecryptorConnection(targetId, sourceId, 'add', 'source');
+    }
+    if (targetAgentName === 'kybersigner') {
+        await updateKyberSignerConnection(targetId, sourceId, 'add', 'source');
+    }
+    if (targetAgentName === 'kyberverifsign') {
+        await updateKyberVerifSignConnection(targetId, sourceId, 'add', 'source');
+    }
+    if (targetAgentName === 'kybercertissuer') {
+        await updateKyberCertIssuerConnection(targetId, sourceId, 'add', 'source');
+    }
     if (targetAgentName === 'netspeed-calculator') {
         await updateNetSpeedCalculatorConnection(targetId, sourceId, 'add', 'source');
+    }
+    if (sourceAgentName === 'kyberkeygen') {
+        await updateKyberKeyGenConnection(sourceId, targetId, 'add', 'target');
+    }
+    if (sourceAgentName === 'kyberencryptor') {
+        await updateKyberEncryptorConnection(sourceId, targetId, 'add', 'target');
+    }
+    if (sourceAgentName === 'kyberdecryptor') {
+        await updateKyberDecryptorConnection(sourceId, targetId, 'add', 'target');
+    }
+    if (sourceAgentName === 'kybersigner') {
+        await updateKyberSignerConnection(sourceId, targetId, 'add', 'target');
+    }
+    if (sourceAgentName === 'kyberverifsign') {
+        await updateKyberVerifSignConnection(sourceId, targetId, 'add', 'target');
+    }
+    if (sourceAgentName === 'kybercertissuer') {
+        await updateKyberCertIssuerConnection(sourceId, targetId, 'add', 'target');
     }
     if (sourceAgentName === 'netspeed-calculator') {
         await updateNetSpeedCalculatorConnection(sourceId, targetId, 'add', 'target');
@@ -900,11 +972,11 @@ async function recreateConnection(state) {
     if (sourceAgentName === 'file-extractor') {
         await updateFileExtractorConnection(sourceId, targetId, 'add', 'target');
     }
-    if (targetAgentName === 'kyber-keygen') {
-        await updateKyberKeygenConnection(targetId, sourceId, 'add', 'source');
+    if (targetAgentName === 'legacybufferkeys') {
+        await updateLegacyBufferKeysConnection(targetId, sourceId, 'add', 'source');
     }
-    if (sourceAgentName === 'kyber-keygen') {
-        await updateKyberKeygenConnection(sourceId, targetId, 'add', 'target');
+    if (sourceAgentName === 'legacybufferkeys') {
+        await updateLegacyBufferKeysConnection(sourceId, targetId, 'add', 'target');
     }
     if (targetAgentName === 'kyber-cipher') {
         await updateKyberCipherConnection(targetId, sourceId, 'add', 'source');

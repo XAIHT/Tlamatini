@@ -125,6 +125,7 @@ def _parse_agent_purpose_map(lines) -> dict[str, str]:
         normalized_key = _normalize_agent_purpose_key(agent_name)
 
         if normalized_key and purpose:
+            purpose_map["exact:" + agent_name.lower()] = purpose
             purpose_map[normalized_key] = purpose
 
     return purpose_map
@@ -251,7 +252,12 @@ def load_canvas_view(request, filename):
     
 def load_prompt_view(request, prompt_name):
     try:
-        prompt = Prompt.objects.get(promptName=prompt_name)
+        try:
+            prompt = Prompt.objects.get(promptName=prompt_name)
+        except Prompt.DoesNotExist:
+            if prompt_name != "prompt-130":
+                raise
+            prompt = Prompt.objects.get(pk=130, promptName="INTERACTOR — Build a Dockerfile together")
         content = prompt.promptContent
         return HttpResponse(content, content_type="text/plain")
     except Prompt.DoesNotExist:
@@ -290,6 +296,8 @@ _PROMPT_CATEGORY_LABEL = dict(PROMPT_CATEGORY_ORDER)
 
 
 def list_prompts_view(request):
+    from .prompt_catalog_v2 import title_for
+
     # HIDDEN prompts (the deduplicated ACPX demos) are dropped from the catalog.
     # Ordered by (category display-rank, sort_rank, idPrompt) so the frontend can
     # render the cards already grouped, basic->advanced within each section.
@@ -331,6 +339,7 @@ def list_prompts_view(request):
                 'index': prompt['idPrompt'],
                 'name': prompt['promptName'],
                 'content': prompt['promptContent'],
+                'title': title_for(prompt['category'], prompt['sort_rank'], prompt['promptContent']),
                 'category': _cat(prompt),
             }
             for prompt in prompts
@@ -10563,8 +10572,8 @@ def version_view(request):
     Response shape::
 
         {
-          "version": "1.105.1",                       # public SemVer (clean, no suffix)
-          "build":   "1.105.1",                       # build descriptor (same as version)
+          "version": "2.0.0",                       # public SemVer (clean, no suffix)
+          "build":   "2.0.0",                       # build descriptor (same as version)
           "commit":  "abc1234",
           "date":    "2026-05-15T18:42:11Z",
           "source":  "generated" | "git" | "unknown"
@@ -11052,70 +11061,11 @@ def update_file_extractor_connection_view(request, agent_name):
         return HttpResponse(json.dumps({"error": str(e)}), content_type='application/json', status=500)
 
 
-@csrf_exempt
+@login_required
 @require_POST
-def update_kyber_keygen_connection_view(request, agent_name):
-    """Update a Kyber-KeyGen agent's config.yaml when connections are made/removed."""
-    try:
-        data = json.loads(request.body.decode('utf-8'))
-        target_agent = data.get('target_agent')
-        action = data.get('action', 'add')
-        connection_type = data.get('type', 'target')
-
-        if not target_agent:
-            return HttpResponse(json.dumps({"success": False, "message": "Missing target_agent"}),
-                                content_type='application/json', status=400)
-
-        parts = agent_name.split('-')
-        cardinal = None
-        if parts[-1].isdigit():
-            cardinal = parts.pop()
-        base_folder_name = "_".join(parts)
-        pool_folder_name = f"{base_folder_name}_{cardinal}" if cardinal else base_folder_name
-
-        if '..' in pool_folder_name or '/' in pool_folder_name or '\\' in pool_folder_name:
-            return HttpResponse(json.dumps({"success": False, "message": "Invalid agent name"}),
-                                content_type='application/json', status=400)
-
-        pool_base_path = get_pool_path(request)
-        config_path = os.path.join(pool_base_path, pool_folder_name, 'config.yaml')
-
-        if not os.path.exists(config_path):
-            return HttpResponse(json.dumps({"success": False, "message": f"Config not found: {config_path}"}),
-                                content_type='application/json', status=404)
-
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config = yaml.safe_load(f) or {}
-
-        target_parts = target_agent.split('-')
-        target_cardinal = None
-        if target_parts[-1].isdigit():
-            target_cardinal = target_parts.pop()
-        target_base = "_".join(target_parts)
-        target_pool_name = f"{target_base}_{target_cardinal}" if target_cardinal else target_base
-
-        list_name = 'source_agents' if connection_type == 'source' else 'target_agents'
-        if list_name not in config or not isinstance(config[list_name], list):
-            config[list_name] = []
-
-        if action == 'add':
-            if target_pool_name not in config[list_name]:
-                config[list_name].append(target_pool_name)
-            message = f"Added {target_pool_name} to {list_name}"
-        elif action == 'remove':
-            if target_pool_name in config[list_name]:
-                config[list_name].remove(target_pool_name)
-            message = f"Removed {target_pool_name} from {list_name}"
-        else:
-            message = f"Unknown action: {action}"
-
-        with open(config_path, 'w', encoding='utf-8') as f:
-            yaml.dump(config, f, default_flow_style=False, allow_unicode=True, sort_keys=False)
-
-        return HttpResponse(json.dumps({"success": True, "message": message}), content_type='application/json')
-    except Exception as e:
-        print(f"Error updating Kyber-KeyGen connection: {e}")
-        return HttpResponse(json.dumps({"error": str(e)}), content_type='application/json', status=500)
+def update_legacybufferkeys_connection_view(request, agent_name):
+    """Persist LegacyBufferKeys wiring in the current authenticated pool."""
+    return _update_pqc_connection(request, agent_name, 'legacybufferkeys')
 
 
 @csrf_exempt
@@ -12753,3 +12703,95 @@ def paste_image_view(request):
     except Exception as e:
         traceback.print_exc()
         return JsonResponse({"success": False, "message": str(e)}, status=500)
+
+
+# Standardized PQC agents use the existing session-pool connection contract.
+def _update_pqc_connection(request, agent_name, expected_type):
+    from .services.agent_paths import parse_canvas_agent_name
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+        if not isinstance(data, dict):
+            raise ValueError('Expected a JSON object')
+        target_agent = data.get('target_agent')
+        action = data.get('action', 'add')
+        direction = data.get('type', 'target')
+        if action not in ('add', 'remove') or direction not in ('source', 'target'):
+            raise ValueError('Invalid connection action or type')
+        if not isinstance(target_agent, str):
+            raise ValueError('Missing target_agent')
+        for value in (agent_name, target_agent):
+            if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*-[0-9]+', value):
+                raise ValueError('Invalid canvas agent name')
+        agent_type, pool_name = parse_canvas_agent_name(agent_name)
+        _, target_pool = parse_canvas_agent_name(target_agent)
+        if agent_type != expected_type:
+            raise ValueError('Agent type does not match this connection endpoint')
+        pool_root = os.path.realpath(get_pool_path(request))
+        config_path = os.path.realpath(os.path.join(pool_root, pool_name, 'config.yaml'))
+        if os.path.normcase(os.path.commonpath((pool_root, config_path))) != os.path.normcase(pool_root):
+            raise ValueError('Agent config is outside this session pool')
+        if not os.path.isfile(config_path):
+            return JsonResponse({'success': False, 'message': 'Agent config not found'}, status=404)
+        with open(config_path, 'r', encoding='utf-8-sig') as handle:
+            config = yaml.safe_load(handle) or {}
+        if not isinstance(config, dict):
+            raise ValueError('Agent config must be a mapping')
+        field = 'source_agents' if direction == 'source' else 'target_agents'
+        connected = config.get(field, [])
+        if not isinstance(connected, list):
+            raise ValueError('Connection field must be a list')
+        if action == 'add' and target_pool not in connected:
+            connected.append(target_pool)
+        elif action == 'remove' and target_pool in connected:
+            connected.remove(target_pool)
+        config[field] = connected
+        with open(config_path, 'w', encoding='utf-8') as handle:
+            yaml.safe_dump(config, handle, allow_unicode=True, sort_keys=False)
+        return JsonResponse({'success': True, 'field': field, 'connections': connected})
+    except (ValueError, UnicodeError, yaml.YAMLError) as exc:
+        return JsonResponse({'success': False, 'message': str(exc)}, status=400)
+    except OSError:
+        return JsonResponse({'success': False, 'message': 'Unable to update agent config'}, status=500)
+
+
+@login_required
+@require_POST
+def update_kyberkeygen_connection_view(request, agent_name):
+    """Persist KyberKeyGen input/output connections in the current session pool."""
+    return _update_pqc_connection(request, agent_name, 'kyberkeygen')
+
+
+@login_required
+@require_POST
+def update_kyberencryptor_connection_view(request, agent_name):
+    """Persist KyberEncryptor input/output connections in the current session pool."""
+    return _update_pqc_connection(request, agent_name, 'kyberencryptor')
+
+
+@login_required
+@require_POST
+def update_kyberdecryptor_connection_view(request, agent_name):
+    """Persist KyberDecryptor input/output connections in the current session pool."""
+    return _update_pqc_connection(request, agent_name, 'kyberdecryptor')
+
+
+@login_required
+@require_POST
+def update_kybersigner_connection_view(request, agent_name):
+    """Persist KyberSigner input/output connections in the current session pool."""
+    return _update_pqc_connection(request, agent_name, 'kybersigner')
+
+
+@login_required
+@require_POST
+def update_kyberverifsign_connection_view(request, agent_name):
+    """Persist KyberVerifSign input/output connections in the current session pool."""
+    return _update_pqc_connection(request, agent_name, 'kyberverifsign')
+
+
+@login_required
+@require_POST
+def update_kybercertissuer_connection_view(request, agent_name):
+    """Persist KyberCertIssuer input/output connections in the current session pool."""
+    return _update_pqc_connection(request, agent_name, 'kybercertissuer')

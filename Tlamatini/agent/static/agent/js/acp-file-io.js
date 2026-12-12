@@ -13,7 +13,7 @@
 // Agentic Control Panel - File I/O: Save, Open, Close, Load Diagram
 // LOAD ORDER: #9 - Depends on: acp-globals.js, acp-session.js, acp-canvas-core.js,
 //                              acp-canvas-undo.js, acp-agent-connectors.js
-/* global updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateKyberKeygenConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateTelegrammerConnection, updateWhatsapperConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, getAgentPurposeForName, setCanvasItemMetadata, getDefaultDiagramSaveFilename, getHeaders */
+/* global updateLegacyBufferKeysConnection, updateKyberKeyGenConnection, updateKyberEncryptorConnection, updateKyberDecryptorConnection, updateKyberSignerConnection, updateKyberVerifSignConnection, updateKyberCertIssuerConnection, updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateLegacyBufferKeysConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateTelegrammerConnection, updateWhatsapperConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, getAgentPurposeForName, setCanvasItemMetadata, getDefaultDiagramSaveFilename, getHeaders */
 
 // ========================================
 // SAVE BUTTON
@@ -600,10 +600,16 @@ async function restoreAgentConnection(sourceNode, targetNode, connData) {
                 case 'file-interpreter': await updateFileInterpreterConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'image-interpreter': await updateImageInterpreterConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'video-analyzer': await updateVideoAnalyzerConnection(sourceId, targetId, 'add', 'target'); break;
+                case 'kyberkeygen': await updateKyberKeyGenConnection(sourceId, targetId, 'add', 'target'); break;
+                case 'kyberencryptor': await updateKyberEncryptorConnection(sourceId, targetId, 'add', 'target'); break;
+                case 'kyberdecryptor': await updateKyberDecryptorConnection(sourceId, targetId, 'add', 'target'); break;
+                case 'kybersigner': await updateKyberSignerConnection(sourceId, targetId, 'add', 'target'); break;
+                case 'kyberverifsign': await updateKyberVerifSignConnection(sourceId, targetId, 'add', 'target'); break;
+                case 'kybercertissuer': await updateKyberCertIssuerConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'netspeed-calculator': await updateNetSpeedCalculatorConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'file-creator': await updateFileCreatorConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'file-extractor': await updateFileExtractorConnection(sourceId, targetId, 'add', 'target'); break;
-                case 'kyber-keygen': await updateKyberKeygenConnection(sourceId, targetId, 'add', 'target'); break;
+                case 'legacybufferkeys': await updateLegacyBufferKeysConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'kyber-cipher': await updateKyberCipherConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'kyber-decipher': await updateKyberDecipherConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'flowbacker': await updateFlowBackerConnection(sourceId, targetId, 'add', 'target'); break;
@@ -675,10 +681,16 @@ async function restoreAgentConnection(sourceNode, targetNode, connData) {
                 case 'file-interpreter': await updateFileInterpreterConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'image-interpreter': await updateImageInterpreterConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'video-analyzer': await updateVideoAnalyzerConnection(targetId, sourceId, 'add', 'source'); break;
+                case 'kyberkeygen': await updateKyberKeyGenConnection(targetId, sourceId, 'add', 'source'); break;
+                case 'kyberencryptor': await updateKyberEncryptorConnection(targetId, sourceId, 'add', 'source'); break;
+                case 'kyberdecryptor': await updateKyberDecryptorConnection(targetId, sourceId, 'add', 'source'); break;
+                case 'kybersigner': await updateKyberSignerConnection(targetId, sourceId, 'add', 'source'); break;
+                case 'kyberverifsign': await updateKyberVerifSignConnection(targetId, sourceId, 'add', 'source'); break;
+                case 'kybercertissuer': await updateKyberCertIssuerConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'netspeed-calculator': await updateNetSpeedCalculatorConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'file-creator': await updateFileCreatorConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'file-extractor': await updateFileExtractorConnection(targetId, sourceId, 'add', 'source'); break;
-                case 'kyber-keygen': await updateKyberKeygenConnection(targetId, sourceId, 'add', 'source'); break;
+                case 'legacybufferkeys': await updateLegacyBufferKeysConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'kyber-cipher': await updateKyberCipherConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'kyber-decipher': await updateKyberDecipherConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'flowbacker': await updateFlowBackerConnection(targetId, sourceId, 'add', 'source'); break;

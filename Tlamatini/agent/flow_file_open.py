@@ -107,7 +107,11 @@ def validate_agent_flow(value: object) -> dict:
         for key in ('inputSlot', 'outputSlot'):
             if type(edge.get(key, 0)) is not int or not 0 <= edge.get(key, 0) <= 1000:
                 raise FlowError('A connection slot must be a nonnegative integer.')
-    return value
+    from .services.flow_spec import upgrade_buffer_key_nodes
+    try:
+        return upgrade_buffer_key_nodes(value)
+    except ValueError as exc:
+        raise FlowError(str(exc)) from exc
 
 
 def validate_document(value: object, filename: str) -> dict:

@@ -81,6 +81,15 @@ class CheckForUpdateTests(unittest.TestCase):
         }],
     }
 
+    def test_release_feed_and_help_link_use_this_edition(self):
+        self.assertEqual(self_update.GITHUB_API_LATEST,
+                         "https://api.github.com/repos/XAIHT/Tlamatini/releases/latest")
+        self.assertEqual(self_update.RELEASES_PAGE, "https://github.com/XAIHT/Tlamatini/releases")
+        self.assertIn("XAIHT/Tlamatini``", self_update.__doc__)
+        knowledge = os.path.join(os.path.dirname(__file__), "Tlamatini.md")
+        with open(knowledge, encoding="utf-8") as stream:
+            self.assertIn("`XAIHT/Tlamatini`", stream.read())
+
     def test_update_available_when_remote_is_newer(self):
         with mock.patch.object(self_update, "_github_latest", return_value=self._RELEASE), \
              mock.patch.object(self_update, "_current_version", return_value="1.19.4"):

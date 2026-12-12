@@ -1,6 +1,6 @@
 ---
 name: create-new-mcp
-description: The authoritative reference for adding a NEW tool, MCP context provider, or BOTH to Tlamatini. READ THIS BEFORE registering a `@tool` in `tools.py`, before creating an `mcp_*_server.py` + `chain_*_lcel.py` pair, before seeding a `Tool` or `Mcp` row in a migration, before extending `factory.py`, or before touching the MCP/Tool checkboxes. Covers the three classes (tool-only / MCP-backed context provider / both), the tool-vs-MCP terminology distinction (`get_mcp_tools()` returns LangChain tools, NOT MCP services), and the known hardcoded assumptions in `factory.py` and the frontend.
+description: Choose the right Tlamatini integration for a direct tool, wrapped workflow agent, MCP context provider, external MCP or skill. Check Tool and Agent gates, Compact mode, Exec Report and stdio discovery.
 metadata:
   openclaw:
     emoji: "🧩"
@@ -39,15 +39,23 @@ metadata:
         - "tools.py"
         - "factory.py"
         - "mcp checkbox"
+        - "crear herramienta"
+        - "nuevo mcp"
+        - "herramienta de chat"
+        - "wrapped chat agent"
+        - "chat_agent_"
       file_globs:
         - "Tlamatini/agent/tools.py"
+        - "Tlamatini/agent/chat_agent_registry.py"
+        - "tlamatini_mcp_server.py"
         - "Tlamatini/agent/mcp_*_server.py"
         - "Tlamatini/agent/mcp_*_client.py"
         - "Tlamatini/agent/rag/chains/*.py"
         - "Tlamatini/agent/rag/chain_*_lcel.py"
         - "Tlamatini/agent/rag/factory.py"
-        - "Tlamatini/agent/migrations/00*_*tool*.py"
-        - "Tlamatini/agent/migrations/00*_*mcp*.py"
+        - "Tlamatini/agent/migrations/[0-9]*_*tool*.py"
+        - "Tlamatini/agent/migrations/[0-9]*_*mcp*.py"
+        - "Tlamatini/agent/migrations/[0-9]*_post_quantum_agents.py"
 ---
 <!--
 ═══════════════════════════════════════════════════════════════════
@@ -60,72 +68,46 @@ metadata:
 
 # Create New MCP / Tool — canonical reference
 
-> Latest released version: **[v1.105.1](../../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. VISIBLE FOREGROUND EXECUTION ONLY.** Every command, automated test, diagnostic, script, build, agent and browser must run in a visible foreground window on Angela's real desktop. Use forked CMD/PowerShell windows, `execute_forked_window: true`, and `headless: false`. Monitor live; if visibility cannot be confirmed, do not run. Read the [mandatory execution policy](../../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).
 
-The full, ground-truth procedure for adding a tool, an MCP context provider, or both lives at:
+Start with [the canonical guide](../../../.mcps/create_new_mcp.md). `get_mcp_tools()` returns LangChain tools for the unified agent. Choose the integration that owns the work.
 
-```
-Tlamatini/.mcps/create_new_mcp.md
-```
+## A wrapped workflow agent
 
-## First decision — classify the request before writing anything
+Use an isolated template when the action already belongs to a workflow agent. Follow `create-new-agent` for a new template. In `agent/chat_agent_registry.py` add a `ChatWrappedAgentSpec` with the exact directory, display name, `chat_agent_<key>`, `Chat-Agent-<Display>`, purpose, example, aliases, security hints and verbatim path fields.
 
-| Type | The request looks like... | Path to follow |
+- Seed the matching Agent and Tool rows, preserve choices, and add a safe Prompt. Both gates must allow the wrapper. A missing row is disabled in Compact mode and enabled outside it. The registry adds the wrapper to `tools.tool_gate_table()`. Use a short task title, preserve tool names and guards, and rank the card without changing existing IDs. Run `python/python.exe -u scripts/prompt_catalog_visible.py` and keep Chrome in the foreground.
+- Check the Parametrizer-style parser against the YAML. Classify each template in exactly one preview group. Review the selective Ask Execs allowlist separately. Keep read-only verification in Exec Report. Map arguments to typed flow fields with `_mapToolArgsToAgentConfig`.
+- Test a real launch, the structured results, the Exec Report table and reopening the generated flow. Retain the original spelling of file paths. A wrapper alone requires no new Mcp row, context chain or ACPX CLI registration.
+
+### The six post-quantum agents
+
+| Canvas | Multi-Turn | MCP stdio |
 |---|---|---|
-| **Tool only** | "let the LLM do X on demand" — run a command, start an agent, unzip, decompile, summarize. | Tool-only workflow (below). |
-| **MCP-backed context provider only** | "every chat turn, prefetch X and inject it as context" — system metrics, files search, repo inventory. | MCP context-provider workflow (below). |
-| **Both** | Pre-fetched context **and** a separate action tool. Rare; most are one or the other. | Do both halves. |
+| `KyberKeyGen` | `chat_agent_kyberkeygen` | `kyberkeygen` |
+| `KyberEncryptor` | `chat_agent_kyberencryptor` | `kyberencryptor` |
+| `KyberDecryptor` | `chat_agent_kyberdecryptor` | `kyberdecryptor` |
+| `KyberSigner` | `chat_agent_kybersigner` | `kybersigner` |
+| `KyberVerifSign` | `chat_agent_kyberverifsign` | `kyberverifsign` |
+| `KyberCertIssuer` | `chat_agent_kybercertissuer` | `kybercertissuer` |
 
-## Tool-only workflow (most common)
+Root `tlamatini_mcp_server.py` discovers the template directories independently. Verify the right column with `--list` from this checkout. Preserve legacy `legacybufferkeys` separately. ML-KEM-1024 establishes a secret for encryption. ML-DSA-87 signs and verifies. Pass DPAPI references only. [Parameters and limits](../../../../docs/post-quantum-agents.md).
 
-1. Implement an `@tool` function in `agent/tools.py` (sync, returns strings).
-2. Resolve any bundled paths for **both** source and frozen modes (`os.path.dirname(sys.executable)` vs `os.path.dirname(os.path.abspath(__file__))`). Assign dependencies to their executing interpreter: web-process clients need frozen collection; pool agents and their Python MCP servers need carried `python/`. Never duplicate pool-only native libraries into `_internal` merely for parity. Preserve all transports and both runtime verification gates; see `docs/self-management-carriage.md`.
-3. Register the tool in `get_mcp_tools()` under a `global_state` gate.
-4. Seed a `Tool` row via a new migration so the UI toggle row exists.
-5. Frontend usually needs **NO** changes — the tool checkbox UI is dynamic.
-6. The tool is only usable when the unified-agent / Multi-Turn chain is selected.
+## Other integrations
 
-## MCP context-provider workflow
+- **Direct action in Django**. Define the synchronous `@tool` in `agent/tools.py`, register it in `tools.tool_gate_table()` and seed the matching Tool toggle. Verify the status key and dynamic checkbox in Multi-Turn and Compact mode. Assign web dependencies to frozen collection and pool dependencies to carried Python.
+- **Context before the answer**. Add the server, client, sidecar, startup, `rag/factory.py` status mapping and all consuming chains. Seed an Mcp row and update the explicit UI checkboxes. The existing providers are System-Metrics and Files-Search. Check persistence and reconnect. Both flows are required when offering an action and context together.
+- **External MCP**. For a third-party server consult `adding-external-mcp` and use the catalog. Keep the four transports, ten supervisors, inactive defaults, tombstones and runtime provisioning intact. Use `external_mcp_defaults.py` for defaults. Public builds clear `TLAMATINI_BUNDLE_EXTERNAL_MCPS`.
+- **Procedural skill**. Use `SKILL.md` discovery. Test the plan delivered by `invoke_skill` separately from any execution.
 
-1. Create `mcp_<name>_server.py` + `mcp_<name>_client.py`.
-2. Create a sidecar chain `chain_<name>_lcel.py`.
-3. Wire startup in `apps.py` + `management/commands/startserver.py`.
-4. Extend `rag/factory.py`: import the chain, add the sync wrapper, map the status key, patch `invoke()` to inject the new payload field.
-5. Choose a payload field and update **all** main chains (basic / history-aware / unified).
-6. Seed an `Mcp` row **and** update the frontend MCP checkboxes (they are hardcoded, NOT dynamic — unlike Tool checkboxes).
-7. Verify persistence and reconnect behavior end-to-end.
-
-## Key warnings (from the gotchas log — re-read the full guide for the rest)
-
-- `factory.py` recognizes ONLY `System-Metrics` and `Files-Search` by `Mcp.description`. Adding an `Mcp` row without extending `factory.py` **does nothing**.
-- The MCP UI is hardcoded for two checkboxes; tool UI is dynamic. Don't expect symmetry.
-- `get_mcp_tools()` returns **LangChain tools, NOT MCP services** — the name is historical.
-- Tool status keys in `factory.py` are handwritten and can drift from seeded `Tool` descriptions — watch for typos.
-- `mcpContent` is stored as **string**, not boolean.
-- Files-Search main path uses `FileSearchRAGChain`; `mcp_files_search_client_uri` from config is unused by the main chain.
-- **Temp files → `<app>/Temp` only (2026-06-02 policy)**: a new `@tool` (or wrapped chat-agent) that writes scratch/intermediate files MUST resolve them through `agent/path_guard.py` (`get_app_temp_root()` / `resolve_temp_path(...)`) — never `tempfile.gettempdir()` / `C:\Temp` / `%TEMP%`. The Django process already pins `tempfile.tempdir` + `TEMP`/`TMP`/`TMPDIR`/`TLAMATINI_TEMP` to `<app>/Temp` (`manage.py` / `settings.py`), so a bare `tempfile.*` already lands correctly — but resolve explicitly for clarity and standalone correctness. (Template/firmware **project** dirs default to `<app>/Templates` instead — `get_app_templates_root`.) Contract: `prompt.pmt` Rule 15/16; `docs/claude/recent-fixes.md` (2026-06-02).
-- **v1.48.13 placement guard:** Mover/Deleter-backed scratch operations must test empty, relative, and legacy `C:/Temp/...` paths under `TLAMATINI_TEMP`, preserve explicit absolute user destinations, and never broaden deletion scope.
-- **Uniform frontend rule:** custom tool/MCP dialogs reuse `dialog_theme.css` and `dialog_policy.js`; every JavaScript/CSS/template edit requires a `STATIC_VERSION` bump.
-- **Universal External MCP rule (v1.48.14 foundation, carried by v1.48.17):** before implementing a native tool for an existing MCP server, prefer importing its standard JSON catalog entry. The current subsystem has four transports, ten supervisors, `runtime_provisioner.py` for no-admin npx/uvx readiness, and code-seeded inactive `memory` / `sequential-thinking` defaults. Never add a shipped default only to `external_mcps.json`: upgraded users preserve that file, so defaults must be declared in `external_mcp_defaults.py`, seeded by `load_catalog()`, tombstone-aware, public-build safe, and covered by `test_runtime_provisioner.py`. Public entry points must clear `TLAMATINI_BUNDLE_EXTERNAL_MCPS`; only the explicit private builder may supply a maintainer catalog, as pinned by `test_preserved_user_state.py`.
-
-## The other "MCP" — what is NOT this skill
-
-"MCP" inside the `Mcp` DB model checkboxes (System-Metrics / Files-Search) is unrelated to the **universal External-MCP client** and to the self-contained MCP clients some pool agents drive (STM32er → STM32 Template Project MCP; Kalier → MCP-Kali-Server; Unrealer → Unreal MCP plugin). For an ordinary third-party stdio/HTTP/SSE/WebSocket MCP, use the universal catalog path first. Use the inline pool-agent pattern only when the server is inseparable from that agent's own hardware/application lifecycle and must remain self-contained in source and frozen builds.
+Resolve application-owned scratch paths through `agent/path_guard.py`. Respect explicit destinations, the Mover/Deleter guards and application template roots. Use the shared dialog policy and update `STATIC_VERSION` for frontend edits.
 
 ## Output
 
-Return:
-
-```json
-{
-  "guide_path": "Tlamatini/.mcps/create_new_mcp.md"
-}
-```
-
-(That is the absolute pointer the caller should `Read` next.)
+Return the resolved `Tlamatini/.mcps/create_new_mcp.md` path in `guide_path` after reading it.
 
 ## Model configuration for tools and MCPs (2026-09-20)
 

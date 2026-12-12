@@ -14,7 +14,7 @@ computes IS the display name the sidebar renders verbatim — a migration's
    "Esp32Er", "Videoplayer", "Flowcreator", ... violating the naming convention.
 2. Six agents got SPACED names although ``acp-canvas-core.js`` lowercases the
    display name WITHOUT collapsing spaces and only ever tests the HYPHENATED
-   literal — so Kyber-KeyGen / Kyber-Cipher / Kyber-DeCipher / J-Decompiler /
+   literal — so Kyber-Cipher / Kyber-DeCipher / J-Decompiler /
    Video-Analyzer / De-Compresser canvas connections were silently never saved.
 
 The fix routes the boot repopulate through the single source of truth,
@@ -97,7 +97,8 @@ class AgentDisplayNameContractTests(SimpleTestCase):
         'netspeed_calculator': 'NetSpeed-Calculator',
         'de_compresser': 'De-Compresser',
         'j_decompiler': 'J-Decompiler',
-        'kyber_keygen': 'Kyber-KeyGen',
+        'legacybufferkeys': 'LegacyBufferKeys',
+        'kyberkeygen': 'KyberKeyGen',
         'kyber_cipher': 'Kyber-Cipher',
         'kyber_decipher': 'Kyber-DeCipher',
         # Fixed 2026-07-26 in BOTH agent_paths AND chat_agent_registry:
@@ -211,7 +212,7 @@ class AgentDisplayNameContractTests(SimpleTestCase):
                        'image_interpreter', 'monitor_log', 'video_analyzer',
                        'de_compresser', 'pdfer', 'latexer', 'stm32er', 'esp32er',
                        'esphomer', 'audioplayer', 'videoplayer',
-                       'netspeed_calculator'):
+                       'netspeed_calculator', 'legacybufferkeys', 'kyberkeygen'):
             if folder not in registry:
                 continue
             with self.subTest(folder=folder):
@@ -266,7 +267,7 @@ class AgentDisplayNameContractTests(SimpleTestCase):
     def test_every_wrapped_tool_is_gated_by_a_real_agent_row(self):
         """The Configure-Agents gate keys on the agent a tool LAUNCHES (2026-10-18).
 
-        'Send Email', 'Move File', 'Summarize Text' and the three Kyber labels
+        'Send Email', 'Move File', 'Summarize Text' and the two hyphenated Kyber labels
         keyed ``agent_<name>_status`` on names no Agent row has, so unticking
         Emailer / Mover / Summarizer / Kyber-* never hid those tools, and in
         Compact mode (a missing row reads OFF) they could never be bound.

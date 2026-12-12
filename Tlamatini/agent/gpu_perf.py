@@ -412,6 +412,9 @@ def apply_gpu_max_performance(config: dict | None = None) -> None:
 
 def start_in_background(config: dict | None = None) -> None:
     """Fire-and-forget apply on a daemon thread."""
+    if os.environ.get("TLAMATINI_SKIP_GPU_PERF") == "1":
+        print("--- [GPU-PERF] Skipping host tuning for this isolated process.")
+        return
     threading.Thread(
         target=apply_gpu_max_performance,
         args=(config,),

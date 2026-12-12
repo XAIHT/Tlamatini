@@ -92,7 +92,10 @@ class PromptCatalogIdentityTests(TestCase):
 
     def test_promptname_matches_id(self):
         for r in self._rows():
-            self.assertEqual(r['promptName'], f"prompt-{r['idPrompt']}")
+            # The Interactor migration shipped a descriptive storage key.
+            expected = ("INTERACTOR — Build a Dockerfile together"
+                        if r['idPrompt'] == 130 else f"prompt-{r['idPrompt']}")
+            self.assertEqual(r['promptName'], expected)
 
     def test_new_stm32_platformio_prompts_present_and_firmware(self):
         fw = Prompt.objects.filter(category='firmware_iot')

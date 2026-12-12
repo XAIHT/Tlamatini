@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Create an administrative Tlamatini account
 
-> Latest released version: **[v1.105.1](changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](changes/2026-12-12-v2.0.0.md)**.
 
 The integrated account wizard opens this instance's real Django account console.
 It returns control to the chat while you enter the account details. Passwords
@@ -10,8 +10,7 @@ was created.
 
 ## Use the catalog wizard
 
-1. Open **Catalog of prompts**, select the first account-creation card and fill
-   in the username. Keep Multi-Turn, Exec Report and Step-by-Step enabled.
+1. In the [Catalog of Prompts](prompt-catalog.md), choose card **1**. Enter only the username in the draft. Check **Multi-Turn**, **Exec Report** and **Step-by-Step** before sending.
 2. Send the card. With a username supplied, the integrated handler opens the
    console in the same turn. If the name is missing or invalid, it asks for the
    name and accepts your correction without sending that exchange to a model.

@@ -31,7 +31,7 @@ from ..interaction import show_rephrased_question, save_context_blob
 from ..retrieval import retrieve_documents
 from agent.rag_enhancements import expand_query_with_context, allocate_context_budget, add_cross_references
 from .base import Callbacks, summarize_or_none
-from .history_aware import _is_list_files_query, _CODE_BLOCK_RE
+from .history_aware import _CODE_BLOCK_RE, _scoped_rewrite, _should_include_file_manifest, explicit_context_request
 
 
 _FILE_LISTING_CONTEXT_RE = re.compile(
@@ -268,10 +268,6 @@ def _invoke_unified_agent_with_retry(unified_agent, payload, *, max_attempts: in
             )
             time.sleep(backoff)
     return None, last_exception
-
-
-def _should_include_file_manifest(question: str, q_rewritten: str) -> bool:
-    return _is_list_files_query(question) or _is_list_files_query(q_rewritten)
 
 
 def _has_explicit_file_listing_context(context_blob: str) -> bool:
@@ -838,7 +834,7 @@ class UnifiedAgentRAGChain:
                 "input": original_input, 
                 "chat_history": hist
             })
-            q_rewritten = _sanitize_rewritten_question(self._to_text(rewritten))
+            q_rewritten = _scoped_rewrite(question, _sanitize_rewritten_question(self._to_text(rewritten)))
             print("--- Conversation context available, proceeding with added history ---")
             show_rephrased_question(q_rewritten, payload.get("conversation_user_id"))
         else:
@@ -848,7 +844,7 @@ class UnifiedAgentRAGChain:
         # NEW: Expand query with technical context if enabled
         if self.retrieval_cfg.get("enable_query_expansion", False):
             try:
-                q_rewritten = expand_query_with_context(q_rewritten, hist)
+                q_rewritten = _scoped_rewrite(question, expand_query_with_context(q_rewritten, hist))
                 print(f"--- Expanded query: {q_rewritten}")
             except Exception as e:
                 print(f"Warning: Query expansion failed: {e}")
@@ -857,18 +853,18 @@ class UnifiedAgentRAGChain:
         files_ctx = payload.get("files_context", "")
         multi_turn_enabled = bool(payload.get("multi_turn_enabled", False))
         
-        # Check if user explicitly asks for "provided context" - if so, prioritize knowledge base
-        explicit_kb_request = "provided context" in question.lower() or "provided context" in q_rewritten.lower()
+        # The original scope takes precedence over a history rewrite.
+        explicit_kb_request = explicit_context_request(question)
         
         if explicit_kb_request:
-            print("--- User explicitly requested 'provided context', ignoring FileSearchRAGChain results ---")
+            print("--- User explicitly requested loaded context, ignoring FileSearchRAGChain results ---")
             files_ctx = "" # Clear it so we proceed to knowledge base check
         
         # In Multi-Turn mode, NEVER short-circuit with a file listing.
         # Multi-Turn is LLM-free thinking: the user's request (e.g. "Make a .js
         # file…") must always reach the LLM / agent pipeline, even if the
         # regex accidentally matches an extension pattern in the prompt.
-        if not multi_turn_enabled and (_is_list_files_query(question) or _is_list_files_query(q_rewritten)) and not files_ctx:
+        if not multi_turn_enabled and _should_include_file_manifest(question, q_rewritten) and not files_ctx:
             self.retrieval_cfg["k_fused"] = max(30, int(self.retrieval_cfg.get("k_fused", 10)))
             files = _unique_filenames_from_split(self.split_docs)
             if not files:
@@ -898,7 +894,7 @@ class UnifiedAgentRAGChain:
             # No extension filter - return all files
             listing = f"Available files in knowledge base ({len(files)} total):\n" + "\n".join(f"• {f}" for f in files)
             return {"answer": listing}
-        elif multi_turn_enabled and (_is_list_files_query(question) or _is_list_files_query(q_rewritten)):
+        elif multi_turn_enabled and _should_include_file_manifest(question, q_rewritten):
             print("--- Multi-Turn mode: file-listing detection triggered but BYPASSED → request goes to LLM ---")
 
         # 3) Retrieve
@@ -955,14 +951,7 @@ class UnifiedAgentRAGChain:
                 merged = merged[: max_ctx_chars] + "…"
             context_blob = merged
 
-        if multi_turn_enabled:
-            should_include_manifest = _should_include_file_manifest(question, q_rewritten)
-        else:
-            should_include_manifest = (
-                _is_list_files_query(question)
-                or _is_list_files_query(q_rewritten)
-                or bool(payload.get("files_context", ""))
-            )
+        should_include_manifest = _should_include_file_manifest(question, q_rewritten)
 
         # Only include the global file manifest for explicit file-listing requests in multi-turn mode.
         if should_include_manifest:
@@ -978,7 +967,6 @@ class UnifiedAgentRAGChain:
         
         # 6) Build enhanced input with all context for unified agent
         sys_ctx = payload.get("system_context", "")
-        files_ctx = payload.get("files_context", "")
 
         # Deterministic loaded-context scope header (mirrors prompt.pmt's
         # loaded-context-priority rule and the history-aware RAG chain): the

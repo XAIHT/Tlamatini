@@ -379,7 +379,10 @@ _AGENT_RUNTIME_IMPORTS = (
     "psutil",                               # process/PID liveness in the SHARED pool-agent boilerplate (every pool agent) + OOB kill-tree
     "pyautogui", "playwright", "telethon",  # desktop / browser / telegram agents
     "pymongo", "pyodbc", "win32gui", "win32con",  # db / windows agents (pywin32)
-    "win32cred", "win32crypt",  # Torrenter account-scoped credentials in the carried agent
+    "win32cred", "win32crypt",  # Torrenter credentials and PQC private-key DPAPI protection
+    "cryptography.hazmat.primitives.asymmetric.mlkem",  # native ML-KEM-1024
+    "cryptography.hazmat.primitives.asymmetric.mldsa",  # native ML-DSA-87
+    "cryptography.x509", "asn1crypto.cms",  # PQ certificates and standard CMS containers
     "sounddevice",                          # microphone capture (Recorder) — native PortAudio
     "soundfile",                            # audio playback (AudioPlayer) — native libsndfile
     "ffpyplayer",                           # video+audio playback (VideoPlayer) — bundled ffmpeg+SDL
@@ -532,6 +535,20 @@ _FROZEN_ACCOUNT_WIZARD_MODULES = (
     "agent.migrations.0223_create_superuser_console_handoff",
 )
 
+# Django discovers the catalog migration at runtime, including on first launch
+# against an existing database. Carry its predecessor and both registry modules.
+_FROZEN_PQC_MODULES = (
+    "agent.migrations.0226_hide_voice_commands_section",
+    "agent.migrations.0227_post_quantum_agents",
+    "agent.migrations.0228_legacy_buffer_keys",
+    "agent.prompt_catalog_v1",
+    "agent.migrations.0229_compact_prompt_catalog",
+    "agent.prompt_catalog_v2",
+    "agent.migrations.0230_catalog_guard_corrections",
+    "agent.chat_agent_registry",
+    "agent.services.agent_contracts",
+)
+
 # PyInstaller ships these Windows extensions as loose .pyd files outside the PYZ.
 _FROZEN_PYWIN32_EXTENSIONS = ("win32cred", "win32crypt") if os.name == "nt" else ()
 
@@ -582,6 +599,7 @@ _FROZEN_REQUIRED_AGENT_MODULES = (
     *_FROZEN_TORRENTER_MODULES,
     *_FROZEN_REMOTE_CONTROLLER_MODULES,
     *_FROZEN_ACCOUNT_WIZARD_MODULES,
+    *_FROZEN_PQC_MODULES,
 )
 
 
@@ -1646,6 +1664,7 @@ def main():
         *(f'--hidden-import={module}' for module in _FROZEN_TORRENTER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_REMOTE_CONTROLLER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_ACCOUNT_WIZARD_MODULES),
+        *(f'--hidden-import={module}' for module in _FROZEN_PQC_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_PYWIN32_EXTENSIONS),
         # ── The agent.* modules NOTHING ELSE NAMES (Angela review, 2026-08-16) ──
         # Every one of these is reached only through a FAIL-OPEN import:

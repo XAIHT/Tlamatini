@@ -1,8 +1,10 @@
 # Tlamatini Author Banner — Angela López Mendoza
 """Physical packaging regressions; run in a verified visible foreground console."""
 
+import ast
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -15,11 +17,87 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 try:
     import build_runtime_assets as assets
+    import copy_source_assets as snapshot
 finally:
     sys.path.remove(str(ROOT))
 
 
 class ActualCheckoutPreflightTests(unittest.TestCase):
+    def test_pqc_snapshot_and_frozen_app_use_this_editions_migration_chain(self):
+        migrations = ROOT / "Tlamatini/agent/migrations"
+        pqc, = migrations.glob("*_post_quantum_agents.py")
+        legacy, = migrations.glob("*_legacy_buffer_keys.py")
+        previous, = migrations.glob("*_hide_voice_commands_section.py")
+        source = (ROOT / "build.py").read_text(encoding="utf-8-sig")
+        assignments = {
+            target.id: node.value
+            for node in ast.parse(source).body if isinstance(node, ast.Assign)
+            for target in node.targets if isinstance(target, ast.Name)
+        }
+        modules = set(ast.literal_eval(assignments["_FROZEN_PQC_MODULES"]))
+        self.assertIn("for module in _FROZEN_PQC_MODULES", source)
+        self.assertTrue(any(isinstance(node, ast.Starred) and isinstance(node.value, ast.Name)
+                            and node.value.id == "_FROZEN_PQC_MODULES"
+                            for node in assignments["_FROZEN_REQUIRED_AGENT_MODULES"].elts))
+        for path in (previous, pqc, legacy, migrations.parent / "chat_agent_registry.py",
+                     migrations.parent / "services/agent_contracts.py"):
+            with self.subTest(source=path.name):
+                self.assertIn(path.relative_to(ROOT).as_posix(), snapshot.REQUIRED_SNAPSHOT_FILES)
+                module = path.relative_to(ROOT / "Tlamatini").with_suffix("")
+                self.assertIn(".".join(module.parts), modules)
+
+    def test_pqc_templates_and_guide_are_mandatory_update_assets(self):
+        templates = ROOT / "Tlamatini/agent/agents"
+        installed = {p.parent.name for p in templates.glob("*/pqc_backend.py")}
+        self.assertEqual(set(assets.PQC_TEMPLATES), installed)
+        self.assertTrue(installed)
+        for agent in installed:
+            for name in (agent + ".py", "config.yaml", "pqc_backend.py"):
+                target = f"agents/{agent}/{name}"
+                self.assertEqual(assets.ROOT_SOURCES["Tlamatini/agent/" + target], target)
+        for guide in ("docs/post-quantum-agents.md", "docs/verification/2026-12-11-post-quantum-agents.md"):
+            self.assertEqual(assets.ROOT_SOURCES[guide], guide)
+            self.assertIn(guide, snapshot.REQUIRED_SNAPSHOT_FILES)
+
+    def test_buffer_generator_replaces_the_retired_template(self):
+        names = ["kyber_keygen", "kyberkeygen", "legacybufferkeys"]
+        self.assertEqual(assets.ignore_runtime_state("agents", names), ["kyber_keygen"])
+        self.assertEqual(assets.ignore_runtime_state("agents/pools", names), [])
+        for name in ("legacybufferkeys.py", "config.yaml"):
+            target = "agents/legacybufferkeys/" + name
+            source = "Tlamatini/agent/" + target
+            self.assertEqual(assets.ROOT_SOURCES[source], target)
+            self.assertIn(source, snapshot.REQUIRED_SNAPSHOT_FILES)
+        self.assertTrue(snapshot._is_dropped_by_path("Tlamatini/agent/agents/kyber_keygen/config.yaml"))
+        self.assertFalse(snapshot._is_dropped_by_path("Tlamatini/agent/migrations/0052_add_kyber_keygen.py"))
+
+    def test_private_keys_are_never_source_or_runtime_inputs(self):
+        keys = ["demo.private.p8.dpapi", "demo.P8", "renamed.DPAPI"]
+        self.assertEqual(assets.ignore_runtime_state("", [*keys, "pqc_backend.py"]), keys)
+        for name in keys:
+            with self.subTest(name=name):
+                self.assertTrue(snapshot._is_secret_file(name))
+                self.assertTrue(snapshot._skip_file(name, "Tlamatini/agent/images/" + name))
+
+    def test_tracked_rename_accepts_only_the_two_replaced_files(self):
+        if not (ROOT / ".git").exists():
+            self.skipTest("Source snapshots have no Git index")
+        old = "Tlamatini/agent/agents/kyber_keygen/"
+        files = [old + "config.yaml", old + "kyber_keygen.py"]
+        self.assertCountEqual(assets.RENAMED_TEMPLATES, files)
+        for replacement in assets.RENAMED_TEMPLATES.values():
+            self.assertIn(replacement, assets.ROOT_SOURCES)
+            self.assertIn(replacement, snapshot.REQUIRED_SNAPSHOT_FILES)
+        with patch.object(assets.subprocess, "run") as run:
+            run.return_value.stdout = "\0".join(files).encode()
+            fixture_env = {**os.environ, "GIT_CONFIG_VALUE_0": ""}
+            with patch.object(assets.os, "environ", fixture_env):
+                assets.validate_source_assets(ROOT)
+                self.assertEqual(run.call_args.kwargs["env"]["GIT_CONFIG_VALUE_0"], "")
+            run.return_value.stdout += b"\0Tlamatini/agent/agents/kyber_keygen/unexpected.py\0"
+            with self.assertRaisesRegex(RuntimeError, "unexpected.py"):
+                assets.validate_source_assets(ROOT)
+
     def test_current_checkout_passes_the_real_build_input_gate(self):
         # Exercise the actual checkout/index, not a normalized file census.
         assets.validate_source_assets(ROOT)
@@ -159,6 +237,26 @@ class ReleaseIntegrityTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "omits mandatory files"):
                     assets.validate_runtime_document(incomplete)
 
+    def test_rejects_retired_template_in_update_receipt(self):
+        for prefix in ("", "TlamatiniSourceCode/Tlamatini/agent/"):
+            receipt = self.stage / assets.MANIFEST_NAME
+            document = json.loads(receipt.read_text(encoding="utf-8"))
+            document["files"][prefix + "agents/kyber_keygen/config.yaml"] = {}
+            with self.assertRaisesRegex(RuntimeError, "retired agent"):
+                assets.validate_runtime_document(document)
+
+    def test_rejects_private_key_even_when_added_to_the_receipt(self):
+        key = self.stage / "agents/kyberkeygen/demo.private.p8.dpapi"
+        key.write_bytes(b"fixture only")
+        receipt = self.stage / assets.MANIFEST_NAME
+        document = json.loads(receipt.read_text(encoding="utf-8"))
+        document["files"][key.relative_to(self.stage).as_posix()] = assets.file_record(key)
+        receipt.write_text(json.dumps(document), encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "private key"):
+            assets.verify_package(self.package())
+        with self.assertRaisesRegex(RuntimeError, "private key"):
+            assets.verify_staged_payload(self.stage)
+
     def test_update_rejects_voice_omission_even_when_removed_from_receipt(self):
         (self.stage / "chat_voice_settings.py").unlink()
         receipt = self.stage / assets.MANIFEST_NAME
@@ -216,6 +314,8 @@ class InclusionSweepTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("root_asset_sweep", ROOT / ".claude/skills/tlamatini-self-update-inclusion/scripts/sweep_self_update.py")
         sweep = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(sweep)
+        self.assertIn("docs", sweep.APP_CODE_TOPLEVEL)
+        self.assertNotIn("docs", sweep._DEV_ONLY_TOPLEVEL)
         source = (ROOT / "build.py").read_text(encoding="utf-8")
         self.assertEqual(sweep.required_file_sources(source, assets.ROOT_SOURCES), set(assets.ROOT_SOURCES))
         self.assertEqual(sweep.required_file_sources("pass", assets.ROOT_SOURCES), set())

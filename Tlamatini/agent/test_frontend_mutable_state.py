@@ -244,9 +244,9 @@ class PromptCatalogEndpointTests(TestCase):
             all_ids, [i for i in range(1, max(all_ids) + 1) if i not in {90, 91, 92, 93}],
             "Only retired catalog slots may be absent; surviving IDs stay stable",
         )
-        # No hidden rows remain (the dups were physically deleted, not hidden).
-        self.assertEqual(Prompt.objects.filter(hidden=True).count(), 0,
-                         "no hidden rows should remain")
+        # The two voice cards remain stored but must not appear in the catalog.
+        self.assertSetEqual(set(Prompt.objects.filter(hidden=True).values_list("pk", flat=True)),
+                            {121, 122})
         # Deduped: no two prompts share identical content.
         contents = list(Prompt.objects.values_list("promptContent", flat=True))
         self.assertEqual(len(contents), len(set(contents)),

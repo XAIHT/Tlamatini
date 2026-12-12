@@ -8,7 +8,7 @@
 -->
 # ACPX & Skills in Tlamatini — A complete guide for dummies
 
-> Latest released version: **[v1.105.1](docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](docs/changes/2026-12-12-v2.0.0.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 
@@ -89,7 +89,7 @@ Contracts and evidence: [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), [Canvas e
 >
 > **Compact mode (2026-10-01, shipped in v1.74.0; the switch 2026-10-02, shipped in v1.75.0):** when the configured model's real window cannot hold Tlamatini's complete request, that request runs in Compact mode. As tagged in v1.74.0, ACPX was switched off for it and the ACPX checkbox was locked, so the 12 ACPX/Skill tools were not bound at all. **Since 2026-10-02 (shipped in v1.75.0, tag at `f7eb53ff`) that ACPX lock is GONE:** Compact mode is a real toolbar switch that unticks the Configure rows (all but System-Metrics, Files-Search and Current-Time) and binds exactly what the user ticks back, so an ACPX/Skill tool rides along only when its row is ticked **and** the toolbar's ACPX box is on. A small model locks the Compact mode box ON; while the box is OFF, a model that holds everything activated gets the complete request byte for byte. See `docs/claude/architecture.md` → *Compact mode* and `docs/claude/multi-turn.md` → *Multi-Turn on a small model — Compact mode*.
 
-> **Latest released version: Tlamatini 1.105.1.** The release makes Voice Mode wait until you finish a long request (after 5 seconds of speech only the sound gate ends your turn, for up to three minutes and 12,000 characters) and includes Voice Mode and the avatar taking turns (Talk silences the avatar, and both voices say every checkbox in the same words), the setup windows that install to exactly the folder you type, with an Abort that undoes everything, the Steer button beside Cancel for steering from the message box, spoken commands, Multi-Turn and Ask Execs by voice, her voice files and listening on the graphics card, talking over her in Voice Mode, the speech model from disk, steering, Voice Mode answers sentence by sentence, hands-free Voice Mode, Torrenter, 250 WPM configuration, verified uninstaller delivery and isolated build environments. ACPX retains its 12 ACPX/Skill tools and permission model.
+> **Latest released version: Tlamatini 2.0.0.** The catalog includes 11 ACPX cards. The 12 ACPX and skill tools retain their permission model. See the [Kyber tool migration](docs/changes/2026-12-12-v2.0.0.md).
 
 ---
 
@@ -116,7 +116,7 @@ If you have ten minutes, read sections 1, 2, and 7. They give you the mental mod
 
 ## 1. Why this exists (one paragraph)
 
-Tlamatini already has 57 typed visual agents and a Multi-Turn unified-agent loop. Two gaps were called out in `TlamatiniVsOpenClaw.md`: there is no story for **delegating a sub-task to an external coding agent** (Claude Code, Cursor, Qwen, …) the way OpenClaw's ACPX does, and there is no story for **adding capabilities through a markdown file rather than a Python agent**. ACPX closes the first gap. The Skill catalog closes the second.
+At the original design review, Tlamatini had 57 typed visual agents and a Multi-Turn unified-agent loop. Two gaps were called out in `TlamatiniVsOpenClaw.md`: there is no story for **delegating a sub-task to an external coding agent** (Claude Code, Cursor, Qwen, …) the way OpenClaw's ACPX does, and there is no story for **adding capabilities through a markdown file rather than a Python agent**. ACPX closes the first gap. The Skill catalog closes the second.
 
 The intent is composability: when the LLM decides "this is a refactor that Cursor should handle", it can `acp_spawn(agent_id='cursor', task=...)` and pull the result back into the same chat. When the LLM decides "this looks like a Notion page-create", it can `invoke_skill('notion', ...)` and run a 600-byte playbook in a controlled harness with declared permissions.
 
@@ -474,7 +474,7 @@ Two new node types on the ACP canvas:
 | **Skill** | `.canvas-item.skill-agent` | purple → indigo → cyan → teal | `invoke_skill(name, args)` |
 | **ACPx** | `.canvas-item.acpx-agent` | fire-orange → coral → violet → black | `acp_spawn(agent_id, task, …)` |
 
-Both are registered in the `AGENT_TYPE_CLASS_MAP` of `agent/static/agent/js/acp-canvas-core.js` (the canonical classMap location) so the existing icon-style cache, sidebar tooltip, and applyAgentTypeClass paths pick them up automatically. Their gradients live in `agent/static/agent/css/agentic_control_panel.css` next to the existing 57-agent gradient block; the **ACPx gradient is intentionally loud** (deep red → coral → violet → black) because spawning an external CLI is a security-relevant action and the visual identity should make that obvious.
+Both are registered in the `AGENT_TYPE_CLASS_MAP` of `agent/static/agent/js/acp-canvas-core.js` (the canonical classMap location) so the existing icon-style cache, sidebar tooltip, and applyAgentTypeClass paths pick them up automatically. Their gradients live in `agent/static/agent/css/agentic_control_panel.css` next to the other agent gradients; the **ACPx gradient is intentionally loud** (deep red → coral → violet → black) because spawning an external CLI is a security-relevant action and the visual identity should make that obvious.
 
 The full visual integration (right-click menu wiring, configuration dialog populated from `list_acp_agents` / `list_skills`, .flw load/save round-trip, undo/redo coverage) is the visible-canvas Phase 5 of the rollout — not in this commit. The classMap + gradient ground laid here is what Phase 5 builds on.
 
@@ -751,7 +751,7 @@ In `config.json`:
 
 ### 10.5 "I want to add a skill that needs a tool that doesn't exist yet"
 
-The Tlamatini contract is: skills can only `requires_tools` a tool registered in the live `get_mcp_tools()` surface. The current built-in set is 21 core tools + 68 wrapped chat-agents + 12 ACPX/Skill tools + 10 External-MCP supervisors; dynamic `ext__*` tools exist only while their server is active and healthy, so a portable skill should depend on the stable supervisor/dispatcher rather than a transient wrapper. If a skill needs a new native tool, add the `@tool` first through `Tlamatini/.mcps/create_new_mcp.md`, then write the skill.
+The Tlamatini contract is: skills can only `requires_tools` a tool registered in the live `get_mcp_tools()` surface. The current built-in set is 21 core tools + 74 wrapped chat-agents + 12 ACPX/Skill tools + 10 External-MCP supervisors; dynamic `ext__*` tools exist only while their server is active and healthy, so a portable skill should depend on the stable supervisor/dispatcher rather than a transient wrapper. If a skill needs a new native tool, add the `@tool` first through `Tlamatini/.mcps/create_new_mcp.md`, then write the skill.
 
 ---
 
@@ -882,8 +882,8 @@ A: ACPX adds a permission gate that `execute_command` lacks. With `permissionMod
 **Q: Is OpenClaw required to use Tlamatini ACPX?**
 A: No. ACPX is a Python implementation living in `agent/acpx/`; it talks to ACP-compatible CLIs directly. OpenClaw is one such consumer/producer of the same protocol but Tlamatini does not import it.
 
-**Q: How does this interact with the existing 57 visual agents?**
-A: It doesn't — they're orthogonal. Skills are a *new* node type, not a replacement. Existing flows are unchanged. The Phase-5 visual integration will add Skill / ACPx as 58th and 59th typed nodes; until then they exist on the runtime side only.
+**Q: How does this interact with the visual workflow agents?**
+A: The workflow designer includes Skill and ACPXer nodes. The six [post-quantum agents](docs/post-quantum-agents.md) are independent workflow templates with corresponding chat tools. They require no external coding CLI.
 
 **Q: Will this slow down Django startup?**
 A: No. The boot is on a daemon thread, the probe is bounded to 5 seconds, and skill registry reload is a directory scan over ~20 files. On a cold start the visible cost is below 200 ms; on hot starts it's negligible.

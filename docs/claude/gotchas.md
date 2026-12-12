@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Gotchas, Build/Lint, Roadmap, Work Style
 
-> Latest released version: **[v1.105.1](../changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../changes/2026-12-12-v2.0.0.md)**.
 
 ## Voice Mode: failures to avoid (the sound gate, v1.105.1)
 
@@ -257,6 +257,10 @@ restore editing without calling the form or avatar processing acknowledgment.
 Use whole shared border tokens and explicit secondary backgrounds for all Mic
 buttons; unset backgrounds produced white buttons with white text. Outside
 clicks must not discard settings. Source/static collection must stay in sync.
+
+## Local cryptographic operations
+
+ML-KEM-1024 establishes a shared secret. ML-DSA-87 signs files and certificates. A raw verification result can be valid while certificate trust fails. Read the [decision table](../post-quantum-agents.md) before driving a workflow from the result. When changing `kyberkeygen/pqc_backend.py`, check the six copies with `scripts/sync_pqc_backend.py --check` and run `scripts/run_pqc_regressions.py` in a verified foreground console.
 
 ## Models and frozen runtime preparation (2026-09-20)
 

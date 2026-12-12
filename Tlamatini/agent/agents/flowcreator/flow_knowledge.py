@@ -55,10 +55,18 @@ def guide_sections(guide, catalog):
     for chunk in chunks[1:]:
         title = chunk.splitlines()[0].strip().strip("*")
         key = re.sub(r"[^a-z0-9]", "", title.lower())
+        exact, normalized = [], []
         for name, spec in catalog.items():
             aliases = [name, spec["display_name"], *spec["aliases"]]
+            if any(title.lower() == alias.strip().lower() for alias in aliases):
+                exact.append(name)
             if any(key == re.sub(r"[^a-z0-9]", "", alias.lower()) for alias in aliases):
-                result[name] = "### " + chunk.strip()
+                normalized.append(name)
+        matches = exact or normalized
+        # Preserve the published spelling before falling back to normalized aliases.
+        # An ambiguous fallback must not silently lend one agent another guide.
+        if len(matches) == 1:
+            result[matches[0]] = "### " + chunk.strip()
     return result
 
 

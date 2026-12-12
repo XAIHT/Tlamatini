@@ -1,6 +1,6 @@
 # Architecture atlas — how to rebuild `Tlamatini-Architecture.pdf`
 
-> Latest released version: **[v1.105.1](../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 `Tlamatini-Architecture.pdf` (repository root) is a multi-sheet A3 architecture
 atlas of Tlamatini. **Every application file in its declared inventory** appears twice: as a clickable
@@ -19,12 +19,13 @@ python scripts/architecture_atlas/build_architecture_pdf.py
 ```
 
 The inventory contains every path returned by `git ls-files`, including migration
-history. During documentation work, it also includes these exact Canvas source
-paths when they exist as unignored additions:
+history. The generator and verifier also include new files explicitly listed in
+[source_inventory.py](source_inventory.py). They cover Canvas, the six post-quantum
+templates, their migrations, documentation and tests. The catalog distinguishes
+`LegacyBufferKeys` from `KyberKeyGen`. The atlas follows the renamed files in
+the working tree. The dossier appendix retains the exact Git index.
 
-- `Tlamatini/agent/canvas_documents_context.py`
-- `Tlamatini/agent/static/agent/css/canvas_tabs.css`
-- `Tlamatini/agent/static/agent/js/agent_page_canvas_tabs.js`
+The [Catalog of Prompts](../../docs/prompt-catalog.md) entries cover the two text snapshots, migrations 0229 and 0230, routing and component tests, and the Python launchers for Django and Chrome. Refresh the atlas after a catalog change.
 
 The cover and generation report state the added-file count. Once tracked, these
 paths appear only once. Other untracked files, caches and private data are not
@@ -78,7 +79,7 @@ It rewrites the existing `tlamatini_app_summary.pdf` and
 `Tlamatini_eXtended_Artificial_Intelligence_Humanly_Tempered.pptx`. Shared chapter
 content keeps their 1.97.0 Canvas behavior aligned. The dossier inventories tracked
 files plus all unignored working additions, a broader scope than this atlas's
-explicit three-file allowance. Reports, inventories and page renders remain in
+explicit list of additions. Reports, inventories and page renders remain in
 `build/documentation_refresh`; atlas intermediate files stay in `Temp/architecture`.
 
 Inspect every page/slide after generation. The dossier checks PDF page bounds and

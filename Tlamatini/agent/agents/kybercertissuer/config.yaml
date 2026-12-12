@@ -1,0 +1,16 @@
+# KyberCertIssuer Agent Configuration
+# Paths must be explicit and absolute. Existing outputs are never overwritten.
+# Private-key fields are protected file references, never secret key contents.
+action: "issue"
+subject_public_key_path: ""
+issuer_private_key_ref: ""
+issuer_certificate_path: ""
+common_name: ""
+organization: ""
+country: ""
+validity_days: 365
+dns_names: []
+email_addresses: []
+output_path: ""
+source_agents: []
+target_agents: []

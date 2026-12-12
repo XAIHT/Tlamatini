@@ -64,8 +64,15 @@ def iter_complete_agents(agents_root: str) -> Iterator[Tuple[str, str, str]]:
         entries = sorted(os.listdir(agents_root))
     except OSError:
         return
+    # Overlay upgrades can leave the old directory beside its replacement.
+    # Ignore it only once the replacement is complete. Existing saved flows
+    # resolve that name to LegacyBufferKeys in services.agent_paths.
+    legacy_ready = all(
+        os.path.isfile(os.path.join(agents_root, "legacybufferkeys", filename))
+        for filename in ("legacybufferkeys.py", "config.yaml")
+    )
     for name in entries:
-        if name in _NON_AGENT_DIRS:
+        if name.lower() in _NON_AGENT_DIRS or (legacy_ready and name.lower() == "kyber_keygen"):
             continue
         sub = os.path.join(agents_root, name)
         if not os.path.isdir(sub):

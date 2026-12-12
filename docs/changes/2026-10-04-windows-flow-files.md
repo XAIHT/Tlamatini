@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Windows flow files — 2026-10-04 source implementation
 
-> Latest released version: **[v1.105.1](2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](2026-12-12-v2.0.0.md)**.
 
 
 The existing format is .flw (agent flows), not .fmt. Prompting flows use .fpmt.

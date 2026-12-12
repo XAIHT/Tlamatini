@@ -12,7 +12,7 @@ originSessionId: a7ef3d92-e7e0-467f-b90e-d5d919750e38
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v1.105.1](../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 The chat toolbar now exposes three checkboxes side-by-side: **Multi-Turn**, **Exec Report**, **ACPX**. The third sends `acpx_enabled` on every WebSocket frame.

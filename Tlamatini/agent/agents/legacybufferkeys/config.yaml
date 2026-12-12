@@ -1,4 +1,4 @@
-# Kyber-KeyGen Agent Configuration
+# LegacyBufferKeys Agent Configuration
 
 # Kyber variant: kyber-512, kyber-768, or kyber-1024
 kyber_variant: "kyber-768"

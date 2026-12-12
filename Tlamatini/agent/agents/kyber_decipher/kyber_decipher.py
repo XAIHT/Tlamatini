@@ -257,7 +257,7 @@ def start_agent(agent_name):
         return False
 
 
-# --- CRYSTALS-Kyber Decapsulation + AES-256-CTR Decryption ---
+# --- CRYSTALS-Kyber Decapsulation + legacy SHAKE-256 XOR Decryption ---
 
 KYBER_PARAMS = {
     'kyber-512': {'k': 2, 'n': 256, 'q': 3329, 'eta1': 3, 'eta2': 2, 'du': 10, 'dv': 4},
@@ -385,8 +385,8 @@ def kyber_decapsulate(encapsulation_b64, private_key_b64, variant='kyber-768'):
     return base64.b64encode(shared_secret).decode('ascii')
 
 
-def aes256_ctr_decrypt(key_bytes, iv, ciphertext_bytes):
-    """AES-256-CTR decryption using a derived shared secret as key."""
+def _legacy_buffer_decrypt(key_bytes, iv, ciphertext_bytes):
+    """legacy SHAKE-256 XOR decryption using a derived shared secret as key."""
     plaintext = bytearray()
     block_count = (len(ciphertext_bytes) + 15) // 16
 
@@ -475,13 +475,13 @@ def main():
             logging.error(f"Kyber decapsulation failed: {e}")
             sys.exit(1)
 
-        # Decrypt cipher text using AES-256-CTR with the shared secret
+        # Decrypt cipher text using legacy SHAKE-256 XOR with the shared secret
         try:
             shared_secret_bytes = base64.b64decode(shared_secret_b64)
             iv_bytes = base64.b64decode(initialization_vector)
             ct_bytes = base64.b64decode(cipher_text)
 
-            plaintext_bytes = aes256_ctr_decrypt(shared_secret_bytes, iv_bytes, ct_bytes)
+            plaintext_bytes = _legacy_buffer_decrypt(shared_secret_bytes, iv_bytes, ct_bytes)
             plaintext = plaintext_bytes.decode('utf-8')
 
             logging.info("Decryption completed successfully")

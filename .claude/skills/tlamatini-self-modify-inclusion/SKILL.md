@@ -13,7 +13,7 @@ description: Sweep the whole codebase and keep the SELF-MODIFY source snapshot c
 
 # Tlamatini — Self-Modify Inclusion Sweep
 
-> Latest released version: **[v1.105.1](../../../docs/changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](../../../docs/changes/2026-12-12-v2.0.0.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. VISIBLE FOREGROUND EXECUTION ONLY.** Every command, automated test, diagnostic, script, build, agent and browser must run in a visible foreground window on Angela's real desktop. Use forked CMD/PowerShell windows, `execute_forked_window: true`, and `headless: false`. Monitor live; if visibility cannot be confirmed, do not run. Read the [mandatory execution policy](../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).
@@ -35,6 +35,30 @@ the *same* `build.py` — so **every input `build.py` consumes must survive the 
 > **only** the snapshot plus the documented restore steps? If yes, the snapshot is complete.
 
 ---
+
+## Post-quantum source checks
+
+Keep **KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign
+and KyberCertIssuer** separate from the legacy buffer workflow. Use the
+[configuration guide](../../../docs/post-quantum-agents.md) and sections 8.2
+and 9 of [Tlamatini.md](../../../Tlamatini/agent/Tlamatini.md) to verify the
+mapping between templates and `chat_agent_*` tools.
+
+- Keep `LegacyBufferKeys` (`chat_agent_legacybufferkeys`) and its own template
+  in `agents/legacybufferkeys/`. Check migration `0228_legacy_buffer_keys`
+  and `test_legacy_buffer_keys_migration.py`. The old flow aliases
+  `Kyber-KeyGen` and `kyber_keygen` must never select the new `KyberKeyGen`.
+- Require every lowercase entry point, `config.yaml` and adjacent `pqc_backend.py`
+  in `copy_source_assets.REQUIRED_SNAPSHOT_FILES`. The source of the shared
+  engine is `agents/kyberkeygen/pqc_backend.py` under `Tlamatini/agent/`.
+  Check all copies with `python scripts/sync_pqc_backend.py --check`.
+- Require the chat registry, connection contracts, migration
+  `0227_post_quantum_agents` and its predecessor, both guides and the
+  persistent regression files. Check the generated snapshot and its manifest.
+  Never include private key files (`.p8`, `.dpapi`) even under a kept path.
+- Run `python scripts/run_pqc_regressions.py` from a verified visible
+  foreground console. It exercises the real self-knowledge switch and both
+  inclusion sweeps. Report source checks separately from a rebuild or install.
 
 ## Shared build inputs (2026-09-27)
 
@@ -342,8 +366,8 @@ values and explicit agent overrides during updates. Absent new keys use registry
 fallbacks/defaults; existing choices must not be silently replaced. Document model
 key changes, empty-value semantics, next-load/reconnect behavior and helper carriage
 in README, BookOfTlamatini, self-knowledge, prompts and agent/MCP creation guides.
-UTF-8/BOM loader checks must include Windows default-codepage execution. The current
-gate checks 89 templates and 21 model loaders; derive future counts from source.
+Run UTF-8 and BOM loader checks under the default Windows code page.
+Derive the template and model-loader totals from the current checkout.
 
 ### Prompt Flow Run output carriage (2026-10-04, shipped in `v1.76.0`)
 

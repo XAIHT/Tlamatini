@@ -10,7 +10,7 @@
  *   Tlamatini Author Banner — do not remove (releases scrub the name automatically)
  */
 // Shared classic-script bindings, consumed by sibling page scripts.
-/* exported findDownstreamEnders, updateRaiserConnection, updateEmailerConnection, updateMonitorLogConnection, updateStarterConnection, updateEnderConnection, updateCleanerConnection, updateOrAgentConnection, updateAndAgentConnection, updateCronerConnection, updateMoverConnection, updateSleeperConnection, updateShoterConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateCamcorderConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateTalkerConnection, updateVideoPlayerConnection, updateDeleterConnection, updateExecuterConnection, updateScperConnection, updateSsherConnection, updateNotifierConnection, updateStopperConnection, updateWhatsapperConnection, updatePythonxerConnection, updateAskerConnection, updateForkerConnection, updateCounterConnection, updateTeletlamatiniConnection, updateAcpxerConnection, updateTelegrammerConnection, updateRecmailerConnection, updateSqlerConnection, updatePrompterConnection, updateGitterConnection, updateKuberneterConnection, updateApirerConnection, updateUnrealerConnection, updateBlendererConnection, updatePlaywrighterConnection, updateReviewerConnection, updateAnalyzerConnection, updateJenkinserConnection, updateCrawlerConnection, updateSummarizerConnection, updateMouserConnection, updateWindowerConnection, updateDiscovererConnection, updateNmapperConnection, updatePptxerConnection, updatePdferConnection, updateTorrenterConnection, updateTerminaterConnection, updateLatexerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateFileInterpreterConnection, updateKeyboarderConnection, updateGooglerConnection */
+/* exported updateLegacyBufferKeysConnection, updateKyberKeyGenConnection, updateKyberEncryptorConnection, updateKyberDecryptorConnection, updateKyberSignerConnection, updateKyberVerifSignConnection, updateKyberCertIssuerConnection, findDownstreamEnders, updateRaiserConnection, updateEmailerConnection, updateMonitorLogConnection, updateStarterConnection, updateEnderConnection, updateCleanerConnection, updateOrAgentConnection, updateAndAgentConnection, updateCronerConnection, updateMoverConnection, updateSleeperConnection, updateShoterConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateCamcorderConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateTalkerConnection, updateVideoPlayerConnection, updateDeleterConnection, updateExecuterConnection, updateScperConnection, updateSsherConnection, updateNotifierConnection, updateStopperConnection, updateWhatsapperConnection, updatePythonxerConnection, updateAskerConnection, updateForkerConnection, updateCounterConnection, updateTeletlamatiniConnection, updateAcpxerConnection, updateTelegrammerConnection, updateRecmailerConnection, updateSqlerConnection, updatePrompterConnection, updateGitterConnection, updateKuberneterConnection, updateApirerConnection, updateUnrealerConnection, updateBlendererConnection, updatePlaywrighterConnection, updateReviewerConnection, updateAnalyzerConnection, updateJenkinserConnection, updateCrawlerConnection, updateSummarizerConnection, updateMouserConnection, updateWindowerConnection, updateDiscovererConnection, updateNmapperConnection, updatePptxerConnection, updatePdferConnection, updateTorrenterConnection, updateTerminaterConnection, updateLatexerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateFileInterpreterConnection, updateKeyboarderConnection, updateGooglerConnection */
 
 
 // Agentic Control Panel - Agent Connection Updaters
@@ -1542,22 +1542,19 @@ async function updateFileExtractorConnection(agentId, targetAgentId, action, typ
 }
 
 
-async function updateKyberKeygenConnection(agentId, targetAgentId, action, type = 'target') { // eslint-disable-line no-unused-vars
+async function updateLegacyBufferKeysConnection(agentId, targetAgentId, action, type = 'target') {
     try {
-        const response = await fetch(`/agent/update_kyber_keygen_connection/${agentId}/`, {
+        const response = await fetch(`/agent/update_legacybufferkeys_connection/${agentId}/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...getHeaders() },
             credentials: 'same-origin',
-            body: JSON.stringify({ target_agent: targetAgentId, action: action, type: type })
+            body: JSON.stringify({ target_agent: targetAgentId, action, type })
         });
-        if (response.ok) {
-            const result = await response.json();
-            console.log(`--- Kyber-KeyGen ${agentId} config updated:`, result.message);
-        } else {
-            console.error(`--- Failed to update Kyber-KeyGen ${agentId}:`, response.statusText);
+        if (!response.ok) {
+            console.error('Failed to update LegacyBufferKeys connection:', response.statusText);
         }
     } catch (error) {
-        console.error(`--- Error updating Kyber-KeyGen ${agentId}:`, error);
+        console.error('Error updating LegacyBufferKeys connection:', error);
     }
 }
 
@@ -1729,5 +1726,101 @@ async function updateGooglerConnection(agentId, targetAgentId, action, type = 't
         }
     } catch (error) {
         console.error(`--- Error updating Googler ${agentId}:`, error);
+    }
+}
+
+async function updateKyberKeyGenConnection(agentId, targetAgentId, action, type = 'target') {
+    try {
+        const response = await fetch(`/agent/update_kyberkeygen_connection/${agentId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+            credentials: 'same-origin',
+            body: JSON.stringify({ target_agent: targetAgentId, action, type })
+        });
+        if (!response.ok) {
+            console.error('Failed to update KyberKeyGen connection:', response.statusText);
+        }
+    } catch (error) {
+        console.error('Error updating KyberKeyGen connection:', error);
+    }
+}
+
+async function updateKyberEncryptorConnection(agentId, targetAgentId, action, type = 'target') {
+    try {
+        const response = await fetch(`/agent/update_kyberencryptor_connection/${agentId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+            credentials: 'same-origin',
+            body: JSON.stringify({ target_agent: targetAgentId, action, type })
+        });
+        if (!response.ok) {
+            console.error('Failed to update KyberEncryptor connection:', response.statusText);
+        }
+    } catch (error) {
+        console.error('Error updating KyberEncryptor connection:', error);
+    }
+}
+
+async function updateKyberDecryptorConnection(agentId, targetAgentId, action, type = 'target') {
+    try {
+        const response = await fetch(`/agent/update_kyberdecryptor_connection/${agentId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+            credentials: 'same-origin',
+            body: JSON.stringify({ target_agent: targetAgentId, action, type })
+        });
+        if (!response.ok) {
+            console.error('Failed to update KyberDecryptor connection:', response.statusText);
+        }
+    } catch (error) {
+        console.error('Error updating KyberDecryptor connection:', error);
+    }
+}
+
+async function updateKyberSignerConnection(agentId, targetAgentId, action, type = 'target') {
+    try {
+        const response = await fetch(`/agent/update_kybersigner_connection/${agentId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+            credentials: 'same-origin',
+            body: JSON.stringify({ target_agent: targetAgentId, action, type })
+        });
+        if (!response.ok) {
+            console.error('Failed to update KyberSigner connection:', response.statusText);
+        }
+    } catch (error) {
+        console.error('Error updating KyberSigner connection:', error);
+    }
+}
+
+async function updateKyberVerifSignConnection(agentId, targetAgentId, action, type = 'target') {
+    try {
+        const response = await fetch(`/agent/update_kyberverifsign_connection/${agentId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+            credentials: 'same-origin',
+            body: JSON.stringify({ target_agent: targetAgentId, action, type })
+        });
+        if (!response.ok) {
+            console.error('Failed to update KyberVerifSign connection:', response.statusText);
+        }
+    } catch (error) {
+        console.error('Error updating KyberVerifSign connection:', error);
+    }
+}
+
+async function updateKyberCertIssuerConnection(agentId, targetAgentId, action, type = 'target') {
+    try {
+        const response = await fetch(`/agent/update_kybercertissuer_connection/${agentId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+            credentials: 'same-origin',
+            body: JSON.stringify({ target_agent: targetAgentId, action, type })
+        });
+        if (!response.ok) {
+            console.error('Failed to update KyberCertIssuer connection:', response.statusText);
+        }
+    } catch (error) {
+        console.error('Error updating KyberCertIssuer connection:', error);
     }
 }

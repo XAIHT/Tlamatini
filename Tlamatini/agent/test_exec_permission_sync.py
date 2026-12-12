@@ -66,8 +66,10 @@ class ExecPermissionSyncTests(unittest.TestCase):
                 if broker.resolve(detail['request_id'], decision):
                     winners.append(decision)
             threads = [threading.Thread(target=respond, args=(d,)) for d in ['proceed', 'deny']]
-            for thread in threads: thread.start()
-            for thread in threads: thread.join(timeout=2)
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=2)
             self.assertTrue(all(not t.is_alive() for t in threads))
         broker = permissions.ExecPermissionBroker(emit, on_resolved=events.append)
         result = broker.request_permission({})
@@ -133,7 +135,8 @@ class ApprovalTransportTests(unittest.IsolatedAsyncioTestCase):
                 try:
                     waiting = asyncio.create_task(asyncio.to_thread(broker.request_permission, {'tool_name': 'read-only fixture'}))
                     for _ in range(100):
-                        if progress: break
+                        if progress:
+                            break
                         await asyncio.sleep(.01)
                     self.assertTrue(progress)
                     request_id = progress[0]['request_id']
@@ -166,7 +169,8 @@ class ApprovalTransportTests(unittest.IsolatedAsyncioTestCase):
             try:
                 waiting = asyncio.create_task(asyncio.to_thread(broker.request_permission, {'tool_name': 'read-only fixture'}))
                 for _ in range(200):
-                    if frames: break
+                    if frames:
+                        break
                     await asyncio.sleep(.01)
                 self.assertEqual([f['type'] for f in frames], ['exec-permission-request'])
                 self.assertFalse(waiting.done(), 'A late prompt must still wait for the answer')

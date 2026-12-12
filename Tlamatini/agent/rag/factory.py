@@ -25,7 +25,7 @@ from . import binary_guard
 from .splitters import get_text_splitter
 from .prompts import get_contextualize_q_prompt
 from .chains.basic import BasicPromptOnlyChain
-from .chains.history_aware import HistoryAwareNoDocsChain, OptimizedHistoryAwareRAGChain
+from .chains.history_aware import HistoryAwareNoDocsChain, OptimizedHistoryAwareRAGChain, explicit_context_request
 from .chains.unified import UnifiedAgentChain, UnifiedAgentRAGChain
 from ..capability_registry import select_context_capabilities_for_request
 from ..global_execution_planner import (
@@ -342,6 +342,8 @@ def _apply_phase2_context_prefetch(payload: dict) -> dict:
 def _apply_context_prefetch(payload: dict, warning_suffix: str) -> dict:
     if bool(payload.get("multi_turn_enabled", False)):
         return _apply_phase2_context_prefetch(payload)
+    if explicit_context_request(payload.get("input", "")):
+        return payload
     return _apply_legacy_context_prefetch(payload, warning_suffix)
 
 

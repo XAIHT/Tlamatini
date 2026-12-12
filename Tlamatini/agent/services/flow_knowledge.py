@@ -52,19 +52,24 @@ def build_catalog():
             for line in path.read_text(encoding="utf-8").splitlines():
                 match = re.match(r"\| \*\*(.*?)\*\* \| (.*?) \|", line)
                 if match:
+                    descriptions["exact:" + match[1].strip().lower()] = match[2]
                     descriptions[re.sub(r"[^a-z0-9]", "", match[1].lower())] = match[2]
             break
     agents = {}
     contracts = get_agent_contracts()
     for folder in sorted(root.iterdir()):
         name = folder.name
+        if name == "kyber_keygen":
+            # A previous installation may have left the retired template behind.
+            continue
         if not (folder / f"{name}.py").is_file() or not (folder / "config.yaml").is_file():
             continue
         contract = contracts[name]
         config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8")) or {}
         if not isinstance(config, dict):
             raise ValueError(f"{name}: config.yaml must be a mapping")
-        purpose = descriptions.get(re.sub(r"[^a-z0-9]", "", contract.display_name.lower()))
+        purpose = descriptions.get("exact:" + contract.display_name.strip().lower())
+        purpose = purpose or descriptions.get(re.sub(r"[^a-z0-9]", "", contract.display_name.lower()))
         purpose = purpose or fallback["agents"].get(name, {}).get("purpose", contract.display_name)
         schema = config_schema(config)
         # Canvas-managed connections may be absent from a minimal template.
@@ -121,6 +126,9 @@ def write_runtime_knowledge(destination, agent_type):
     helpers = {"mouser": ("mouser_coordinates.py",), "keyboarder": ("keyboarder_input.py",),
                "flowcreator": ("result_to_flw.py",),
                "video_analyzer": ("video_content.py", "video_fetch.py")}
+    if agent_type in {"kyberkeygen", "kyberencryptor", "kyberdecryptor",
+                      "kybersigner", "kyberverifsign", "kybercertissuer"}:
+        helpers[agent_type] = ("pqc_backend.py",)
     for filename in helpers.get(agent_type, ()):
         source = get_agents_root() / agent_type / filename
         target = destination / filename

@@ -1,6 +1,10 @@
 # Self-modify and self-update carriage review
 
-> Latest released version: **[v1.105.1](changes/2026-12-09-v1.105.1.md)**.
+> Latest released version: **[v2.0.0](changes/2026-12-12-v2.0.0.md)**.
+
+## Catalog of Prompts
+
+Keep `agent/migrations/0229_compact_prompt_catalog.py` and its frozen `agent/prompt_catalog_v1.py` together in both the source and update payloads. The data migration checks previous text before replacing a shipped card. Validate fresh installation and upgrade paths, including a locally edited row, hidden rows and rank order. The [catalog guide](prompt-catalog.md) describes the Django and Playwright tests. The Playwright test checks the draft and toolbar switches in Chrome without sending the prompt. Verify the wrapper separately. Migration `0230_catalog_guard_corrections` corrects tool names and mode instructions only on exact stock matches. Keep `agent/prompt_catalog_v2.py` alongside the first snapshot and both migrations. Run `python/python.exe -u scripts/prompt_catalog_routes.py` in a foreground console to check routing.
 
 ## Multi-document Canvas carriage
 
