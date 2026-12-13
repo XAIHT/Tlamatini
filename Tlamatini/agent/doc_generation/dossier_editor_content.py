@@ -282,6 +282,20 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release210", f"RELEASED · v{facts['version']}", "Voice or text?",
+                "Send the same question twice, first with Mic and then by typing.",
+                body=[
+                    "Ask “How did I send this message?” with Mic. You can edit the transcription before "
+                    "sending it. Tlamatini still receives it as voice. Clear the draft and type the same "
+                    "question to send it as text.",
+                    "Talk (Ctrl+Alt+V) also requests a spoken reply. Each correction carries its own source. "
+                    "The source stays out of saved messages and searches. Windows dictation (Win+H) arrives as text.",
+                ], deck_points=[
+                    ("Mic", "Review a transcript and send it as voice."),
+                    ("Talk", "Use Ctrl+Alt+V for a spoken conversation."),
+                    ("Text", "Clear the draft and type a new message."),
+                    ("History", "Only your words are saved and searched."),
+                ]),
         section("release200", f"RELEASED · v{facts['version']}", "Protect your files and drafts",
                 "Choose cards 132 through 137 for file protection and signatures.",
                 body=[

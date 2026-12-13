@@ -13,6 +13,7 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import SystemMessage
 from ...chat_history_loader import DBChatHistoryLoader
 from ...global_state import global_state
+from ...input_origin import answer_history
 from ..utils import _approx_tokens, _sanitize_rewritten_question, _sanitize_and_redact, _normalize_text, prepend_loaded_context_scope
 from ..interaction import show_rephrased_question
 from .base import Callbacks, summarize_or_none
@@ -128,6 +129,7 @@ class BasicPromptOnlyChain:
         print("--- BasicPromptOnlyChain: Processing request without document context ---")
         print("--- Analyzing conversation history for possible question rephrasing ---")
         history_owner = payload.get("conversation_user_id")
+        input_origins = payload.get("input_origins")
         payload = {
             "input": payload.get("input", ""),
             "chat_history": payload.get("chat_history", []),
@@ -173,7 +175,7 @@ class BasicPromptOnlyChain:
         answer_payload = {
             #"input": original_input,
             "input": rewritten_text,
-            "chat_history": hist
+            "chat_history": answer_history(hist, input_origins)
         }
         # Ensure all placeholders exist
         answer_payload["system_context"] = payload.get("system_context", "")

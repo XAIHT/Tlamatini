@@ -10,7 +10,7 @@
 
 [Migrating direct tool calls in 2.0.0](docs/changes/2026-12-12-v2.0.0.md).
 
-> Latest released version: **[v2.0.0](docs/changes/2026-12-12-v2.0.0.md)**.
+> Latest released version: **[v2.1.0](docs/changes/2026-12-12-v2.1.0.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 

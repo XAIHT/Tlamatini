@@ -443,10 +443,8 @@ def release_facts(published: dict, head_short: str) -> dict:
 def release_statements(rel: dict, version: str) -> tuple[list[str], list[list[str]], list[tuple[str, str]]]:
     statements = [
         f"**The latest released version is {version}.** Both editions have 93 workflow agents and 131 prompt cards.",
-        f"This guide is based on commit `{rel['head_short']}`. The six Kyber agents use separate keys for encryption "
-        "and signatures. Existing workflows retain LegacyBufferKeys. Review direct calls to the former generator.",
-        "Canvas protects drafts when another application edits the file. "
-        "You can list allowed folders while the model loads.",
+        f"This guide is based on commit `{rel['head_short']}`. Each message tells the model whether it came from voice or text.",
+        "Corrections carry their own source. History and searches use the original words.",
     ]
     points = [("Latest released version", version),
               ("Inspected base commit", rel["head_short"]),

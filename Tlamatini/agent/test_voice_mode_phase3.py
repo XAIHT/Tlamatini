@@ -164,6 +164,7 @@ class MouthRuntimeVoiceTests(unittest.TestCase):
         mouth = runtime.MouthRuntime()
         restarts = []
         with patch.dict(os.environ, {"TLAMATINI_NO_AUDIO": "0"}), \
+                patch.object(runtime.voice_packs, "package_dirs", return_value=[]), \
                 patch.object(mouth, "ensure_ready", lambda: None), \
                 patch.object(mouth, "_keep_warm", lambda: None), \
                 patch.object(mouth, "_restart", lambda: restarts.append(mouth.engine)):

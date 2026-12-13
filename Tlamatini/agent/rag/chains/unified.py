@@ -24,6 +24,7 @@ from ...context_governor import (
     CONTEXT_RETRIEVED_OPEN,
 )
 from ...global_state import global_state
+from ...input_origin import model_note
 from ...mcp_agent import create_unified_agent
 from ..config import apply_conditional_rule_blocks, apply_self_modify_switch, self_modify_on
 from ..utils import _approx_tokens, _sanitize_rewritten_question, _sanitize_and_redact, _normalize_text, _unique_filenames_from_split, _pack_context, prepend_loaded_context_scope
@@ -50,7 +51,7 @@ def _non_tool_system_prompt(prompt_template_string: str) -> str:
         prompt_template_string, include_acpx=False, include_templates=False), self_modify_on())
 
 
-def _fit_tool_less(prompt_template_string: str, llm, answer_payload: dict):
+def _fit_tool_less(prompt_template_string: str, llm, answer_payload: dict, input_origins=()):
     """The TOOL-LESS answer path, fitted to the model's REAL window (2026-10-01).
 
     Every fallback / basic answer used to send the complete prompt.pmt (~87 KB)
@@ -63,6 +64,7 @@ def _fit_tool_less(prompt_template_string: str, llm, answer_payload: dict):
     complete prompt and the untouched payload come back.
     """
     base = _non_tool_system_prompt(prompt_template_string)
+    note = model_note(input_origins)
     try:
         from ...config_loader import load_config
         from ...context_fitter import (
@@ -75,13 +77,13 @@ def _fit_tool_less(prompt_template_string: str, llm, answer_payload: dict):
         base_url = str(getattr(target, "base_url", "") or "")
         window = resolve_window(cfg, model, base_url)
         setting = compact_mode_setting(cfg)
-        usable = window.usable_chars
+        usable = window.usable_chars - len(note)
         hist = list(answer_payload.get("chat_history") or [])
         dyn = sum(len(str(answer_payload.get(k) or ""))
                   for k in ("input", "system_context", "files_context", "context"))
         total = len(base) + dyn + message_chars(hist)
         if setting == "never" or (setting == "auto" and total <= usable):
-            return base, answer_payload
+            return base + note, answer_payload
         prompt, info = compact_prompt(
             base, int(min(max(usable * 0.40, 1500), 30000)), keep_placeholders=True,
             context_loaded=bool(answer_payload.get("context")),
@@ -106,10 +108,10 @@ def _fit_tool_less(prompt_template_string: str, llm, answer_payload: dict):
               f"({info.get('prompt_profile')}), context {len(ctx):,} -> "
               f"{len(str(fitted.get('context') or '')):,} chars, history "
               f"{len(fitted['chat_history'])}/{len(hist)}")
-        return prompt, fitted
+        return prompt + note, fitted
     except Exception as fit_err:  # noqa: BLE001 — the fitter must never break an answer
         print(f"--- [CONTEXT-FIT] tool-less fit failed open ({fit_err}) - complete prompt sent")
-        return base, answer_payload
+        return base + note, answer_payload
 
 
 # Transient-error fingerprints that warrant retrying the unified-agent call
@@ -439,6 +441,7 @@ class UnifiedAgentChain:
         
         payload = {
             "input": payload.get("input", ""),
+            "input_origins": payload.get("input_origins"),
             "chat_history": payload.get("chat_history", []),
             "external_context": payload.get("external_context", ""),
             "external_sources": payload.get("external_sources", []),
@@ -521,6 +524,7 @@ User Question: {enhanced_input}"""
                 self.unified_agent,
                 {
                     "input": enhanced_input,
+                    "input_origins": payload.get("input_origins"),
                     "multi_turn_enabled": payload.get("multi_turn_enabled", False),
                     "exec_report_enabled": exec_report_enabled,
                     "acpx_enabled": bool(payload.get("acpx_enabled", False)),
@@ -580,7 +584,7 @@ User Question: {enhanced_input}"""
                     "files_context": payload.get("files_context", ""),
                     "context": loaded_context,
                 }
-                _fit_prompt, answer_payload = _fit_tool_less(self.prompt_template_string, self.llm, answer_payload)
+                _fit_prompt, answer_payload = _fit_tool_less(self.prompt_template_string, self.llm, answer_payload, payload.get("input_origins"))
                 qa_prompt = ChatPromptTemplate.from_messages([
                     ("system", _fit_prompt),
                     MessagesPlaceholder("chat_history"),
@@ -599,7 +603,7 @@ User Question: {enhanced_input}"""
                 "files_context": payload.get("files_context", ""),
                 "context": loaded_context,
             }
-            _fit_prompt, answer_payload = _fit_tool_less(self.prompt_template_string, self.llm, answer_payload)
+            _fit_prompt, answer_payload = _fit_tool_less(self.prompt_template_string, self.llm, answer_payload, payload.get("input_origins"))
             qa_prompt = ChatPromptTemplate.from_messages([
                 ("system", _fit_prompt),
                 MessagesPlaceholder("chat_history"),
@@ -1013,6 +1017,7 @@ User Question: {enhanced_input}"""
                 self.unified_agent,
                 {
                     "input": enhanced_input,
+                    "input_origins": payload.get("input_origins"),
                     "multi_turn_enabled": bool(payload.get("multi_turn_enabled", False)),
                     "exec_report_enabled": exec_report_enabled,
                     "acpx_enabled": bool(payload.get("acpx_enabled", False)),
@@ -1062,7 +1067,7 @@ User Question: {enhanced_input}"""
                     "files_context": files_ctx or "",
                     "context": scoped_context_blob,
                 }
-                _fit_prompt, answer_payload = _fit_tool_less(self.prompt_template_string, self.llm, answer_payload)
+                _fit_prompt, answer_payload = _fit_tool_less(self.prompt_template_string, self.llm, answer_payload, payload.get("input_origins"))
                 qa_prompt = ChatPromptTemplate.from_messages([
                     ("system", _fit_prompt),
                     MessagesPlaceholder("chat_history"),
@@ -1081,7 +1086,7 @@ User Question: {enhanced_input}"""
                 "files_context": files_ctx or "",
                 "context": scoped_context_blob,
             }
-            _fit_prompt, answer_payload = _fit_tool_less(self.prompt_template_string, self.llm, answer_payload)
+            _fit_prompt, answer_payload = _fit_tool_less(self.prompt_template_string, self.llm, answer_payload, payload.get("input_origins"))
             qa_prompt = ChatPromptTemplate.from_messages([
                 ("system", _fit_prompt),
                 MessagesPlaceholder("chat_history"),

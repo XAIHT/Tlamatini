@@ -1,5 +1,9 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v2.0.0](../../docs/changes/2026-12-12-v2.0.0.md)**.
+> Latest released version: **[v2.1.0](../../docs/changes/2026-12-12-v2.1.0.md)**.
+
+## v2.1.0 — How Tlamatini distinguishes voice from text
+
+Tlamatini recognizes messages from **Mic** and **Talk** as voice input. Type the same question and she receives it as text. Each correction has its own source. Spoken replies are independent, and the source label stays out of history and searches. See the [Voice Mode guide](../../docs/voice-mode.md) and [release notes](../../docs/changes/2026-12-12-v2.1.0.md).
 
 ## v2.0.0 — Post-quantum files, 131 prompts and Canvas draft protection
 

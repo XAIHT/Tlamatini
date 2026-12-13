@@ -17,6 +17,7 @@ from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from ...chat_history_loader import DBChatHistoryLoader
 from ...global_state import global_state
+from ...input_origin import answer_history
 from ..utils import _approx_tokens, _sanitize_rewritten_question, _sanitize_and_redact, _normalize_text, _unique_filenames_from_split, _pack_context, prepend_loaded_context_scope
 from ..interaction import show_rephrased_question, save_context_blob
 from ..retrieval import retrieve_documents
@@ -172,6 +173,7 @@ class HistoryAwareNoDocsChain:
         print("--- HistoryAwareNoDocsChain: Processing contextual request without retrieval ---")
         print("--- Evaluating conversation history for intelligent rephrasing ---")
         history_owner = payload.get("conversation_user_id")
+        input_origins = payload.get("input_origins")
         payload = {
             "input": payload.get("input", ""),
             "chat_history": payload.get("chat_history", []),
@@ -216,7 +218,7 @@ class HistoryAwareNoDocsChain:
         answer_payload = {
             #"input": original_input,
             "input": rewritten_text,
-            "chat_history": hist,
+            "chat_history": answer_history(hist, input_origins),
         }
         # Provide all placeholders
         answer_payload["system_context"] = payload.get("system_context", "")
@@ -576,7 +578,7 @@ class OptimizedHistoryAwareRAGChain:
         format_kwargs = {
             #"input": original_input,
             "input": q_rewritten,
-            "chat_history": hist,
+            "chat_history": answer_history(hist, payload.get("input_origins")),
         }
 
         # Always provide all placeholders independently

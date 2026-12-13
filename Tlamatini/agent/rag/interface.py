@@ -943,21 +943,16 @@ def _ask_rag_impl(rag_chain, question, chat_history=None, inet_enabled=False):
                 else:
                     print("--- Web search component unavailable; proceeding without web context ---")
 
-            # Check for cancellation before LLM invoke
-            if is_generation_cancelled(_conversation_user_id, _run_epoch):
-                print("--- [CANCEL] Cancelled before LLM invoke ---")
-                global_state.set_state('rag_chain_ready', True)
-                return "Generation was cancelled."
+        # Check for cancellation before LLM invoke
+        if is_generation_cancelled(_conversation_user_id, _run_epoch):
+            print("--- [CANCEL] Cancelled before LLM invoke ---")
+            global_state.set_state('rag_chain_ready', True)
+            return "Generation was cancelled."
 
-            response = rag_chain.invoke(payload)
-        else:
-            # Check for cancellation before LLM invoke
-            if is_generation_cancelled(_conversation_user_id, _run_epoch):
-                print("--- [CANCEL] Cancelled before LLM invoke ---")
-                global_state.set_state('rag_chain_ready', True)
-                return "Generation was cancelled."
-
-            response = rag_chain.invoke(payload)
+        # Search sees the original words. Only the answer chain needs the source.
+        if isinstance(question, dict) and question.get("input_origins"):
+            payload = {**payload, "input_origins": question["input_origins"]}
+        response = rag_chain.invoke(payload)
             
     except GenerationCancelledException:
         print("--- [CANCEL] Generation cancelled during streaming ---")

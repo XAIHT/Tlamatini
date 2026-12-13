@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v2.0.0](../../docs/changes/2026-12-12-v2.0.0.md)**.
+> Latest released version: **[v2.1.0](../../docs/changes/2026-12-12-v2.1.0.md)**.
 
 
 2026-05-20: The Reviewer agent and `code-review` skill were falsely reporting "API keys and passwords are committed."

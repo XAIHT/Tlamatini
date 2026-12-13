@@ -8,7 +8,11 @@
 -->
 # Tlamatini
 
-> Latest released version: **[v2.0.0](docs/changes/2026-12-12-v2.0.0.md)**.
+> Latest released version: **[v2.1.0](docs/changes/2026-12-12-v2.1.0.md)**.
+
+## v2.1.0 — How Tlamatini distinguishes voice from text
+
+Tlamatini recognizes messages from **Mic** and **Talk** as voice input. Type the same question and she receives it as text. Each correction has its own source. Spoken replies are independent, and the source label stays out of history and searches. See the [Voice Mode guide](docs/voice-mode.md) and [release notes](docs/changes/2026-12-12-v2.1.0.md).
 
 ## v2.0.0 — Post-quantum files, 131 prompts and Canvas draft protection
 
@@ -1177,7 +1181,7 @@ When the migrations finish and you have a superuser, run the server (chapter 7).
 
 ### Path B — Pre-built one-click installer (end users)
 
-This book covers **v2.0.0**. This release adds six Kyber agents, simplifies 131 prompts and protects unsaved Canvas drafts. In Voice Mode she waits until you finish a long request: once you have talked for about 5 seconds, only the sound gate's silence ends your turn, for up to three minutes. Click **Talk** while her avatar is speaking and the avatar stops at once, and when you tick a toolbar checkbox her avatar and Voice Mode say the same words about it. The setup windows install to exactly the folder you type, and **Abort installation** undoes everything. While she works you can steer her with the **Steer** button beside **Cancel**, or with Enter. In Voice Mode you can give spoken commands, run Multi-Turn and answer Ask Execs by voice, and choose her voice in Config → Voice Mode, and she hears you on the graphics card when there is one. You can also talk over her, and her speech model loads from this computer. Steering lets you type while she works. Voice Mode adds a hands-free spoken conversation that she answers sentence by sentence. Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. Obtain the intended package from [Tlamatini Releases](https://github.com/XAIHT/Tlamatini/releases) and verify its version before installing.
+This book covers **v2.1.0**. Tlamatini distinguishes voice input from text on each turn. In Voice Mode she waits until you finish a long request: once you have talked for about 5 seconds, only the sound gate's silence ends your turn, for up to three minutes. Click **Talk** while her avatar is speaking and the avatar stops at once, and when you tick a toolbar checkbox her avatar and Voice Mode say the same words about it. The setup windows install to exactly the folder you type, and **Abort installation** undoes everything. While she works you can steer her with the **Steer** button beside **Cancel**, or with Enter. In Voice Mode you can give spoken commands, run Multi-Turn and answer Ask Execs by voice, and choose her voice in Config → Voice Mode, and she hears you on the graphics card when there is one. You can also talk over her, and her speech model loads from this computer. Steering lets you type while she works. Voice Mode adds a hands-free spoken conversation that she answers sentence by sentence. Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. Obtain the intended package from [Tlamatini Releases](https://github.com/XAIHT/Tlamatini/releases) and verify its version before installing.
 
 1. Open the unzipped folder.
 2. Double-click **`Installer.exe`**.
@@ -3037,7 +3041,7 @@ Requires `pkg.zip` and `Uninstaller.exe` from steps 1 and 2. Builds `install.py`
 
 ## 48. Versioning
 
-Tlamatini follows [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH`. The latest released version is **2.0.0**. Keep current documentation and manifests synchronized with that one version; the build resolves the same number from an explicit override or the Git tag and embeds it in all three artifacts described in `47.
+Tlamatini follows [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH`. The latest released version is **2.1.0**. Keep current documentation and manifests synchronized with that one version; the build resolves the same number from an explicit override or the Git tag and embeds it in all three artifacts described in `47.
 
 ### What the three numbers mean
 
@@ -3058,7 +3062,7 @@ python build_uninstaller.py
 python build_installer.py
 ```
 
-All three build scripts pick the tag up from `git describe --tags` automatically. The final artefact lands in `dist/Tlamatini_Release_v2.0.0/`, named for the version so the file you hand to a user is unambiguous before they even unzip it. The latest released version is `2.0.0`; pass `--version 2.0.0` to the complete wrappers to pin that number. Tlamatini deliberately never puts a `.devN`, `+gSHA` or `.dirty` suffix into its version string — it always reports the base tag, which is the designed behaviour described in `VERSIONING.md`. That is exactly why the five commands above start with `git status` on a clean tree: a release cut from a dirty tree would ship a version number that says nothing about what is actually inside it.
+All three build scripts pick the tag up from `git describe --tags` automatically. The final artefact lands in `dist/Tlamatini_Release_v2.1.0/`, named for the version so the file you hand to a user is unambiguous before they even unzip it. The latest released version is `2.1.0`; pass `--version 2.1.0` to the complete wrappers to pin that number. Tlamatini deliberately never puts a `.devN`, `+gSHA` or `.dirty` suffix into its version string — it always reports the base tag, which is the designed behaviour described in `VERSIONING.md`. That is exactly why the five commands above start with `git status` on a clean tree: a release cut from a dirty tree would ship a version number that says nothing about what is actually inside it.
 
 ### Where the version shows up in a running install
 
@@ -3066,8 +3070,8 @@ The build computes the version once and bakes it into four surfaces:
 
 - **`Tlamatini/agent/_version.py`** — generated at build time, gitignored, read at runtime by `agent.version.get_version()`. This is what every in-process surface reads.
 - **Win32 `VERSIONINFO`** — `Tlamatini.exe`, `Installer.exe`, and `Uninstaller.exe` all carry the version in their resource fork. Right-click the file → Properties → Details → ProductVersion.
-- **Release folder name** — `dist/Tlamatini_Release_v2.0.0/`.
-- **Runtime surfaces** — the About dialog renders `Tlamatini v{{ version }}` (Django context processor); after the release tag/build, the startup banner prints `--- [VERSION] Tlamatini 2.0.0` to both the console and `tlamatini.log`; `GET /agent/version/` returns `{"version":"2.0.0","commit":"abc1234","date":"…","source":"generated"}` as an **open** endpoint suitable for a health-check.
+- **Release folder name** — `dist/Tlamatini_Release_v2.1.0/`.
+- **Runtime surfaces** — the About dialog renders `Tlamatini v{{ version }}` (Django context processor); after the release tag/build, the startup banner prints `--- [VERSION] Tlamatini 2.1.0` to both the console and `tlamatini.log`; `GET /agent/version/` returns `{"version":"2.1.0","commit":"abc1234","date":"…","source":"generated"}` as an **open** endpoint suitable for a health-check.
 
 If the four surfaces ever disagree, your build was run with a stale `$env:TLAMATINI_VERSION` or against an out-of-date `_version.py` — clear them and re-run `build.py`.
 

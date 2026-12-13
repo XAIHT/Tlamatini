@@ -416,9 +416,26 @@ function ReloadSkillRegistry(e) { // eslint-disable-line no-unused-vars
 // Chat form submit handler
 // ----------------------------------------------------------------
 
-// An explicit, read-only canvas request. It neither consumes the chat draft
-// nor depends on the tool/tutoring permissions or any chat mode checkbox.
+// The origin belongs to the unsent draft, independent of spoken playback.
+// Edits keep the origin. Replacing the entire selection starts a new draft.
+let replacingDraft = false;
+chatInput.addEventListener('beforeinput', () => {
+    replacingDraft = chatInput.selectionStart === 0 && chatInput.selectionEnd === chatInput.value.length;
+});
+chatInput.addEventListener('input', () => {
+    if (replacingDraft || !chatInput.value.trim()) delete chatInput.dataset.voiceInput;
+    replacingDraft = false;
+});
+
 window.TlamatiniChat = {
+    get voiceInput() { return chatInput.dataset.voiceInput === 'true'; },
+    setDraft(text, fromVoice = false) {
+        replacingDraft = false;
+        chatInput.value = text;
+        if (fromVoice && text.trim()) chatInput.dataset.voiceInput = 'true';
+        else delete chatInput.dataset.voiceInput;
+    },
+    // A canvas request leaves the draft and its origin untouched.
     explainCanvas(selection) {
         if (inLongOperation || lapseLoadingContext) return false;
         const sent = sendChatSocketMessage(JSON.stringify({
@@ -532,7 +549,7 @@ document.getElementById('chat-form').onsubmit = function (e) {
             'acpx_enabled': isAcpxEnabled(),
             'ask_execs_enabled': isAskExecsEnabled(),
             'step_by_step_enabled': isStepByStepEnabled(),
-            // Voice Mode delivered these words: the answer is spoken as it is written.
+            'voice_input': window.TlamatiniChat.voiceInput,
             'voice_mode': this.dataset.voiceMode === 'true'
         }));
         if (!messageSent) {
@@ -552,7 +569,7 @@ document.getElementById('chat-form').onsubmit = function (e) {
         } catch (err) {
             console.error("Catched error in onsubmit(): " + err);
         }
-        chatInput.value = '';
+        window.TlamatiniChat.setDraft('');
         document.dispatchEvent(new CustomEvent('tlm-chat-submitted', {
             detail: { voice: document.getElementById('chat-form').dataset.voiceSubmitting === 'true' }
         }));

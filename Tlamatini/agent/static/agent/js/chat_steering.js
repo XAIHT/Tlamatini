@@ -185,20 +185,31 @@
     }
 
     // Put words that were not sent back into the message box, ahead of any draft.
-    function giveBack(texts) {
-        const words = texts.filter((t) => t && String(t).trim()).join('\n\n');
+    function giveBack(steers) {
+        const words = steers.map((steer) => steer.text).filter((t) => t && String(t).trim()).join('\n\n');
         if (!words) return;
         const draft = input.value;
-        input.value = draft.trim() ? words + '\n\n' + draft : words;
+        const fromVoice = window.TlamatiniChat.voiceInput || steers.some((steer) => steer.voice_input === true);
+        window.TlamatiniChat.setDraft(draft.trim() ? words + '\n\n' + draft : words, fromVoice);
         syncSteerButton();
     }
 
     // Enter while she works (agent_page_chat.js::handleHistoryKeydown).
     function sendFromInput() {
-        const text = input.value;
+        if (!sendSteer(input.value, window.TlamatiniChat.voiceInput)) return false;
+        window.TlamatiniChat.setDraft('');
+        syncSteerButton();
+        return true;
+    }
+
+    // Voice Mode steers directly, preserving any unsubmitted message in the composer.
+    function sendSpoken(text) {
+        return sendSteer(text, true);
+    }
+
+    function sendSteer(text, fromVoice) {
         if (!text.trim()) return false;
         if (isStopRequest(text)) {
-            input.value = '';
             const cancelRun = window.TlamatiniChat && window.TlamatiniChat.cancelRun;
             if (typeof cancelRun === 'function') cancelRun();
             return true;
@@ -207,6 +218,7 @@
         const sent = sendChatSocketMessage(JSON.stringify({
             type: 'steer',
             message: text,
+            voice_input: fromVoice,
             steer_id: steerId,
             // The getter only reads the id: steering must not stop the tutor.
             interactor_client_id: (window.TlamatiniInteractor && window.TlamatiniInteractor.clientId) || '',
@@ -218,9 +230,7 @@
         }));
         if (!sent) return false;
         rememberInHistory(text);
-        input.value = '';
         putChip(steerId, text, 'sending');
-        syncSteerButton();
         return true;
     }
 
@@ -253,7 +263,7 @@
         } else if (state === 'dropped' || state === 'returned' || state === 'refused') {
             const steers = detail.steers || [];
             steers.forEach((steer) => removeChip(steer.steer_id));
-            giveBack(steers.map((steer) => steer.text));
+            giveBack(steers);
             showNote(detail.reason || (state === 'dropped'
                 ? 'Not sent: the request was cancelled. Your words are back in the message box.'
                 : 'Not sent. Your words are back in the message box.'));
@@ -264,5 +274,5 @@
     input.addEventListener('paste', () => setTimeout(syncSteerButton, 0));
     if (steerButton) steerButton.addEventListener('click', steerFromButton);
 
-    window.TlamatiniSteering = { canSteer, sendFromInput, openComposer, closeComposer, onUpdate, isStopRequest, syncSteerButton };
+    window.TlamatiniSteering = { canSteer, sendFromInput, sendSpoken, openComposer, closeComposer, onUpdate, isStopRequest, syncSteerButton };
 })();

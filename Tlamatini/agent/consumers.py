@@ -37,6 +37,7 @@ from .services import (
     process_llm_response
 )
 from .chat_history_loader import DBChatHistoryLoader
+from .input_origin import voice_input as frame_voice_input
 from .global_state import global_state
 from .canvas_documents_context import cancel_canvas_context_tasks, serialize_context_mutations
 from .path_guard import get_runtime_agent_root, resolve_runtime_agent_path, safe_join_under
@@ -1022,7 +1023,8 @@ class AgentConsumer(AsyncWebsocketConsumer):
             print(f"--- [VOICE-MODE] no voice session for this answer ({exc})")
             return None
 
-    async def _voice_answer(self, message, conversation_user, chat_history, run_epoch, speaker=None):
+    async def _voice_answer(self, message, conversation_user, chat_history, run_epoch, speaker=None,
+                            input_origins=(True,)):
         """Voice Mode's conversation lane: stream the answer to the voice, return the text."""
         from . import voice_brain
         if speaker is None:
@@ -1030,7 +1032,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
         return await sync_to_async(voice_brain.answer, thread_sensitive=False)(
             message, user_id=conversation_user.id, name=constants.display_name(conversation_user),
             chat_history=chat_history, run_epoch=run_epoch,
-            speaker=speaker, rag_chain=self.rag_chain)
+            speaker=speaker, rag_chain=self.rag_chain, input_origins=input_origins)
 
     def _open_steer_box(self, conversation_user, options):
         """Open this request's steering box, or None (steering is off here)."""
@@ -1110,7 +1112,8 @@ class AgentConsumer(AsyncWebsocketConsumer):
             print(f"--- [STEER] {len(leftovers)} message(s) not sent - back to the message box")
             await self._send_steer_update({
                 'state': 'returned',
-                'steers': [{'steer_id': s.steer_id, 'text': s.text} for s in leftovers],
+                'steers': [{'steer_id': s.steer_id, 'text': s.text, 'voice_input': s.voice_input}
+                           for s in leftovers],
             })
 
     async def _drop_steers(self, user_id):
@@ -1127,7 +1130,8 @@ class AgentConsumer(AsyncWebsocketConsumer):
                   "back to the message box")
             await self._send_steer_update({
                 'state': 'dropped',
-                'steers': [{'steer_id': s.steer_id, 'text': s.text} for s in dropped],
+                'steers': [{'steer_id': s.steer_id, 'text': s.text, 'voice_input': s.voice_input}
+                           for s in dropped],
             })
 
     @staticmethod
@@ -1136,6 +1140,8 @@ class AgentConsumer(AsyncWebsocketConsumer):
         multi_turn = bool(payload.get('multi_turn_enabled', False))
         return {
             'multi_turn_enabled': multi_turn,
+            'voice_input': frame_voice_input(payload),
+            'voice_mode': payload.get('voice_mode') is True,
             'exec_report_enabled': bool(payload.get('exec_report_enabled', False)) and multi_turn,
             'acpx_enabled': bool(payload.get('acpx_enabled', False)),
             'ask_execs_enabled': bool(payload.get('ask_execs_enabled', False)) and multi_turn,
@@ -1163,7 +1169,8 @@ class AgentConsumer(AsyncWebsocketConsumer):
             # The queue is full: give the words back instead of losing them.
             await self.send(text_data=json.dumps({'type': 'steer-update', 'detail': {
                 'state': 'refused', 'reason': self._say(constants.MSG_STEER_QUEUE_FULL),
-                'steers': [{'steer_id': str(payload.get('steer_id') or ''), 'text': message}],
+                'steers': [{'steer_id': str(payload.get('steer_id') or ''), 'text': message,
+                            'voice_input': frame_voice_input(payload)}],
             }}))
             return 'queued'
         reads_at_steps = box.reads_at_steps
@@ -1182,7 +1189,13 @@ class AgentConsumer(AsyncWebsocketConsumer):
             'type': 'steer-update', 'detail': event.get('detail') or {},
         }))
 
-    async def _queue_llm_retrieval_owned(self, message, conversation_user, multi_turn_enabled=False, exec_report_enabled=False, acpx_enabled=False, ask_execs_enabled=False, step_by_step_enabled=False, interactor_client_id="", canvas_explanation=None, voice_mode=False):
+    async def _queue_llm_retrieval_owned(
+        self, message, conversation_user, multi_turn_enabled=False, exec_report_enabled=False,
+        acpx_enabled=False, ask_execs_enabled=False, step_by_step_enabled=False, interactor_client_id="",
+        canvas_explanation=None, voice_mode=False, voice_input=None, steer_origins=(),
+    ):
+        # Keep the input source separate from reply playback and the user's words.
+        input_origins = steer_origins or ((voice_input,) if voice_input is not None else ())
         if canvas_explanation is not None:
             multi_turn_enabled = exec_report_enabled = acpx_enabled = ask_execs_enabled = step_by_step_enabled = False
         broker = None
@@ -1383,7 +1396,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 chat_history = await self.load_recent_chat_history(conversation_user, limit=8)
                 voice_speaker = self._voice_speaker(conversation_user.id)
                 llm_response = await self._voice_answer(message, conversation_user, chat_history, run_epoch,
-                                                        speaker=voice_speaker)
+                                                        speaker=voice_speaker, input_origins=input_origins)
             else:
                 ask_rag_async = sync_to_async(ask_rag, thread_sensitive=False)
                 chat_history = await self.load_recent_chat_history(conversation_user, limit=8)
@@ -1391,6 +1404,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
                     self.rag_chain,
                     {
                         "input": message,
+                        "input_origins": input_origins,
                         "conversation_user_id": conversation_user.id,
                         # This run's cancellation epoch — see agent/cancellation.py.
                         "cancel_run_epoch": run_epoch,
@@ -2561,7 +2575,8 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 step_by_step_enabled=step_by_step_enabled,
                 interactor_client_id=text_data_json.get('interactor_client_id', ''),
                 canvas_explanation=canvas_explanation,
-                voice_mode=bool(text_data_json.get('voice_mode', False)) and canvas_explanation is None,
+                voice_mode=text_data_json.get('voice_mode') is True and canvas_explanation is None,
+                voice_input=frame_voice_input(text_data_json) if type is None and canvas_explanation is None else None,
             ))
         except Exception as e:
             print(f"!!! ERROR in receive method: {e}")

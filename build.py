@@ -566,6 +566,7 @@ _FROZEN_REQUIRED_AGENT_MODULES = (
     "agent.voice_mode_consumer",   # Voice Mode: the hands-free conversation socket
     "agent.voice_mode_runtime",    # Voice Mode: launches the resident Ear worker
     "agent.voice_mode_settings",   # Voice Mode: frames, settings and word rules
+    "agent.input_origin",          # Chat input source for the current answer only
     "agent.voice_brain",           # Voice Mode: the conversation lane, her streamed answer
     "agent.voice_speakable",       # Voice Mode: what she says out loud, sentence by sentence
     "agent.voice_packs",           # Voice Mode: her voice files, downloaded only when asked
@@ -1711,6 +1712,7 @@ def main():
         # Steering is imported lazily and fail-open, so name it (agent/steering.py).
         '--hidden-import=agent.steering',
         # Voice Mode's conversation lane is imported lazily by the chat and host_voice.
+        '--hidden-import=agent.input_origin',
         '--hidden-import=agent.voice_brain',
         '--hidden-import=agent.voice_speakable',
         # Her voice files: imported by the Voice Mode runtime, consumer and urls.

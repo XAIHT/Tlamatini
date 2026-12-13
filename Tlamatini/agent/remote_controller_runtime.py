@@ -207,7 +207,8 @@ def _consumer_type():
         async def queue_llm_retrieval(self, message, conversation_user, multi_turn_enabled=False,
                                       exec_report_enabled=False, acpx_enabled=False,
                                       ask_execs_enabled=False, step_by_step_enabled=False,
-                                      interactor_client_id="", canvas_explanation=None):
+                                      interactor_client_id="", canvas_explanation=None,
+                                      voice_mode=False, voice_input=False):
             self.rc_session._execution_task = asyncio.current_task()
             if self.rc_session._cancel_requested:
                 return
@@ -224,6 +225,7 @@ def _consumer_type():
                                           if "step_by_step_enabled" in self.rc_session.explicit_options
                                           else step_by_step_enabled),
                     interactor_client_id=interactor_client_id, canvas_explanation=canvas_explanation,
+                    voice_input=False,  # Remote-Controller delivers text, never local audio.
                 )
             finally:
                 self.rc_session._execution_finished.set()

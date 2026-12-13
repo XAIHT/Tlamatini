@@ -1,6 +1,6 @@
 # Steering — talk to Tlamatini while she works
 
-> Latest released version: **[v2.0.0](changes/2026-12-12-v2.0.0.md)**.
+> Latest released version: **[v2.1.0](changes/2026-12-12-v2.1.0.md)**.
 
 > **Added on 1 December 2026 and released in v1.100.0.** The unit tests pass and the visible
 > suite passed 22 of 22 in both editions. See the [change record](changes/2026-12-01-steering.md).
@@ -53,13 +53,13 @@ button.
 
 ```text
 browser: chat_steering.js — the open message box, chips, notes, words given back
-   │  {type: "steer", message, steer_id, toolbar flags} on the existing /ws/agent/ socket
+   │  {type: "steer", message, voice_input, steer_id, toolbar flags} on the existing /ws/agent/ socket
    ▼
 agent/consumers.py  AgentConsumer._route_steer() → steering.SteerBox, one per account,
    │                opened in queue_llm_retrieval() for as long as the account's request runs
    ├── Multi-Turn: mcp_agent.MultiTurnToolAgentExecutor._read_steers()
    │      at the start of every step, and once more before the final answer
-   │      → the model reads "[A MESSAGE FROM THE USER, typed while you were working ...]"
+   │      → the model receives each correction with its own source (voice or text)
    │      → the message is saved to the history; the page gets steer-update "read"
    └── one-shot: AgentConsumer._run_steer_followups()
           when the answer is out → the waiting messages run as ONE next request
@@ -68,7 +68,7 @@ agent/consumers.py  AgentConsumer._route_steer() → steering.SteerBox, one per 
 | File | Role |
 |---|---|
 | `agent/steering.py` | The per-account box: queue, atomic reads, stop words, the text the model reads (standard library only) |
-| `agent/consumers.py` | Opens and closes the box around a request, routes typed messages, runs the follow-up request, gives words back on Cancel |
+| `agent/consumers.py` | Opens and closes the box around a request, routes spoken and typed messages, runs the follow-up request, gives words back on Cancel |
 | `agent/mcp_agent.py` | `_read_steers()`: reads the box at every step and before the final answer |
 | `agent/remote_controller_runtime.py` | `STEERING = False` for phone requests |
 | `agent/constants.py` | `MSG_STEER_QUEUE_FULL` |

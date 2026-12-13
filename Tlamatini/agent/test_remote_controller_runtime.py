@@ -176,7 +176,9 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                         True, "owned-client", None,
                     ))
                 elif case.behavior != "silent":
-                    asyncio.create_task(self.queue_llm_retrieval(case.last_frame["message"], case.user))
+                    asyncio.create_task(self.queue_llm_retrieval(
+                        case.last_frame["message"], case.user, voice_mode=False, voice_input=False,
+                    ))
 
             async def queue_llm_retrieval(self, message, user, **flags):
                 if not guard.claim_chat(user.pk, self):
@@ -307,7 +309,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
     async def test_self_modify_uses_the_existing_application_setting(self):
         setting = types.SimpleNamespace(set_self_modify=lambda enabled, reason: {"ok": True})
         for enabled in (False, True):
-            with self.subTest(enabled=enabled), patch.dict(sys.modules, {"agent.compact_mode": setting}):
+            with self.subTest(enabled=enabled), patch("agent.compact_mode", setting, create=True):
                 with patch.object(setting, "set_self_modify", wraps=setting.set_self_modify) as update:
                     session = runtime.RuntimeSession(self.user, self.collect, {"self_modify_enabled": enabled})
                     answer = await session.run("Check self modification choice")
@@ -316,7 +318,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unavailable_self_modify_does_not_send_a_different_prompt(self):
         setting = types.SimpleNamespace(set_self_modify=lambda enabled, reason: {"ok": False, "refused": "too_small"})
-        with patch.dict(sys.modules, {"agent.compact_mode": setting}):
+        with patch("agent.compact_mode", setting, create=True):
             session = runtime.RuntimeSession(self.user, self.collect, {"self_modify_enabled": True})
             with self.assertRaisesRegex(runtime.RuntimeFault, "self_modify_too_small"):
                 await session.run("Must not run with different settings")
@@ -331,7 +333,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                                                "self_modify_locked": False},
                 set_self_modify=lambda value, reason, writes=writes: writes.append(value) or {"ok": True},
             )
-            with self.subTest(enabled=enabled), patch.dict(sys.modules, {"agent.compact_mode": setting}):
+            with self.subTest(enabled=enabled), patch("agent.compact_mode", setting, create=True):
                 session = runtime.RuntimeSession(self.user, self.collect, {"self_modify_enabled": enabled})
                 answer = await session.run("Keep the current self modification choice")
                 self.assertEqual(writes, [])
@@ -343,7 +345,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             state=lambda: {"self_modify": False, "self_modify_available": True, "self_modify_locked": False},
             set_self_modify=lambda value, reason: writes.append((value, reason)) or {"ok": True},
         )
-        with patch.dict(sys.modules, {"agent.compact_mode": setting}):
+        with patch("agent.compact_mode", setting, create=True):
             session = runtime.RuntimeSession(self.user, self.collect, {"self_modify_enabled": True})
             await session.run("Turn self modification on")
         self.assertEqual(writes, [(True, f"Remote-Controller user {self.user.pk}")])
@@ -369,6 +371,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.flags["acpx_enabled"])
         self.assertTrue(self.flags["step_by_step_enabled"])
         self.assertEqual(self.flags["interactor_client_id"], "owned-client")
+        self.assertIs(self.flags["voice_input"], False)
 
     async def test_rendered_assistant_answer_becomes_plain_text_in_progress_and_result(self):
         self.answer = '<p>Use &lt;tag&gt; &amp; &quot;quotes&quot;.</p><script>hidden</script>'

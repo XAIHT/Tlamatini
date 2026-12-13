@@ -1,6 +1,6 @@
 # Voice Mode — talk with Tlamatini hands-free
 
-> Latest released version: **[v2.0.0](changes/2026-12-12-v2.0.0.md)**.
+> Latest released version: **[v2.1.0](changes/2026-12-12-v2.1.0.md)**.
 
 > **The Ear on the graphics card (2026-12-05), in v1.102.0-beta.1.** With
 > an NVIDIA card and her voice files, the Ear writes your words down on the card: 78 ms
@@ -49,6 +49,19 @@ Words you say while she works are kept for up to three minutes too (they were dr
 | *"Goodbye, Tlamatini"* / *"Adiós, Tlamatini"* | Ends Voice Mode with a goodbye |
 
 It also ends by itself after **five quiet minutes** or **one hour**.
+
+## How Tlamatini knows you spoke
+
+**Mic** and **Talk** mark the message as voice input. Mic keeps that mark when
+you edit a transcript before sending it. Clearing or replacing the whole draft,
+recalling a message from history, or typing a new message starts a text prompt.
+Windows dictation (**Win+H**) arrives in the browser as ordinary text.
+
+Tlamatini receives the source with each prompt, including corrections you send
+while she works. Asking for a spoken reply is a separate choice. The source
+stays out of the saved conversation, document searches and web searches.
+
+Chat sends `voice_input` for the source and `voice_mode` for playback. `agent/input_origin.py` builds the note the model receives.
 
 ## Spoken answers, sentence by sentence (v1.100.0)
 
@@ -294,7 +307,7 @@ cut at 4,000, and at 400 while she works.
 
 ## Checks
 
-* Unit tests (visible console): `python Tlamatini/manage.py test agent.test_voice_mode agent.test_voice_mode_barge agent.test_speech_model_offline agent.test_voice_mode_phase3 agent.test_voice_packs`
+* Unit tests (visible console): `python Tlamatini/manage.py test agent.test_voice_mode agent.test_voice_mode_barge agent.test_speech_model_offline agent.test_voice_mode_phase3 agent.test_voice_packs agent.test_input_origin agent.test_steering`
 * Visible suite (headed Chrome, Shoter photos), checkpoints 1–4 and 9:
   `python .claude/skills/tlamatini-daily-chat-test/harness/voice_mode_visible.py` —
   28 of 28 passed on 29 November 2026.

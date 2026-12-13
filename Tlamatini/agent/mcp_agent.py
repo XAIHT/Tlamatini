@@ -15,6 +15,7 @@ import re
 
 # Local-model tool-call recovery. Stdlib-only and imports nothing from agent.*,
 # so it can never create an import cycle (see agent/local_toolcall_parser.py).
+from agent.input_origin import model_note
 from agent.local_toolcall_parser import (
     describe_toolcall_shape,
     extract_text_tool_calls,
@@ -1716,7 +1717,7 @@ class MultiTurnToolAgentExecutor:
         )
 
     def _read_steers(self, messages, step: int, *, final: bool = False) -> bool:
-        """Hand the model what the user typed while she worked (agent/steering.py).
+        """Hand the model what the user sent while she worked (agent/steering.py).
 
         Called at the start of every step, and once more when she is about to
         give her final answer, so a message that arrives during that last step
@@ -1736,7 +1737,7 @@ class MultiTurnToolAgentExecutor:
             print(f"--- [STEER] could not read the user's message(s) at step {step}: {exc}")
             return False
         print(
-            f"--- [STEER] read {len(steers)} message(s) the user typed while I worked "
+            f"--- [STEER] read {len(steers)} message(s) the user sent while I worked "
             f"(step {step}{', before my final answer' if final else ''})"
         )
         return True
@@ -2019,6 +2020,7 @@ class MultiTurnToolAgentExecutor:
         input_text: str,
         chat_history: Any,
         planner_summary: str = "",
+        input_origins=(),
     ) -> Tuple[list, int]:
         """The exact message list the FIRST model step of a request sends.
 
@@ -2029,7 +2031,7 @@ class MultiTurnToolAgentExecutor:
         code a real message uses - one definition, so the at-rest number and
         the live number cannot drift apart (2026-09-28).
         """
-        messages: list = [SystemMessage(content=self.system_prompt)]
+        messages: list = [SystemMessage(content=self.system_prompt + model_note(input_origins, initial=True))]
         planner_summary = str(planner_summary or "").strip()
         if planner_summary:
             messages.append(SystemMessage(
@@ -2189,7 +2191,7 @@ class MultiTurnToolAgentExecutor:
         chat_history = payload.get("chat_history", []) or []
         planner_summary = str(payload.get("planner_summary", "") or "").strip()
         messages, prefix_count = self.build_request_messages(
-            input_text, chat_history, planner_summary
+            input_text, chat_history, planner_summary, payload.get("input_origins")
         )
         # Everything before ``prefix_count`` is the STATIC PREFIX bucket: the
         # system prompt, plus the planner's system message when there is one.
@@ -2230,7 +2232,7 @@ class MultiTurnToolAgentExecutor:
             # Exec report + Create-Flow log survive. (Angela, 2026-07-14)
             if self._run_cancelled():
                 return self._cancelled_result(messages)
-            # ── Steering: what the user typed while I worked (2026-12-01) ──
+            # ── Steering: what the user sent while I worked (2026-12-01) ──
             # Read at the start of every step, so the model adjusts right away.
             self._read_steers(messages, iteration + 1)
             try:
@@ -3590,6 +3592,7 @@ class CapabilityAwareToolAgentExecutor:
         global_execution_plan: Any = None,
         user_id: Any = None,
         publish: bool = True,
+        input_origins=(),
     ) -> Dict[str, Any]:
         """FULL or COMPACT - and the request fitted to the model's REAL window.
 
@@ -3620,7 +3623,7 @@ class CapabilityAwareToolAgentExecutor:
             model, base_url = MultiTurnToolAgentExecutor._llm_identity(self.llm)
             window = resolve_window(config, model, base_url)
             setting = compact_mode_setting(config)
-            usable = window.usable_chars
+            usable = window.usable_chars - len(model_note(input_origins, initial=True))
             cpt = window.chars_per_token
 
             # 0. STRICT?  EVERYTHING activated (every built-in tool) must fit
@@ -3899,6 +3902,7 @@ class CapabilityAwareToolAgentExecutor:
                 global_execution_plan=global_execution_plan,
                 user_id=ask_execs_user_id,
                 publish=publish,
+                input_origins=payload.get("input_origins"),
             )
 
         # ── FIT FIRST (Angela, 2026-10-01; the Compact-mode switch 2026-10-02) ──
@@ -4008,6 +4012,7 @@ class CapabilityAwareToolAgentExecutor:
             # epoch and terminal tutorial state must never share an anonymous key.
             return executor.invoke({
                 "input": fitted_input, "chat_history": chat_history,
+                "input_origins": payload.get("input_origins"),
                 "ask_execs_user_id": ask_execs_user_id,
                 "cancel_run_epoch": payload.get("cancel_run_epoch"),
             })
@@ -4081,7 +4086,8 @@ class CapabilityAwareToolAgentExecutor:
                 f"tool-tokens, within budget; planner hinted {_planned_count}; "
                 f"acpx_enabled={acpx_enabled})"
             )
-        executor_payload = {"input": fitted_input, "chat_history": chat_history}
+        executor_payload = {"input": fitted_input, "chat_history": chat_history,
+                            "input_origins": payload.get("input_origins")}
         # Always forward the conversation user id so the executor's
         # self-healing invoker can push LIVE recovery status to THIS user's
         # chat (independent of Ask-Execs).

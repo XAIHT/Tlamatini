@@ -109,7 +109,8 @@
     runId = null;
     release();
     const original = input.value;
-    input.value = original + (original && !/\s$/.test(original) ? '\n' : '') + text;
+    const transcript = original + (original && !/\s$/.test(original) ? '\n' : '') + text;
+    window.TlamatiniChat.setDraft(transcript, true);
     input.dispatchEvent(new Event('input', {bubbles: true}));
     if (activePreferences.mode === 'draft') {
       paint('draft', 'Transcription ready — review your prompt');

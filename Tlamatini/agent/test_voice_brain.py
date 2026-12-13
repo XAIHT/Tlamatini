@@ -491,7 +491,7 @@ class WiringTests(unittest.TestCase):
     def test_the_chat_routes_spoken_turns_to_the_lane_only_without_multi_turn(self):
         source = (AGENT / "consumers.py").read_text(encoding="utf-8")
         self.assertIn("elif voice_mode and not multi_turn_enabled and self._voice_speaker(broker_key)", source)
-        self.assertIn("voice_mode=bool(text_data_json.get('voice_mode', False)) and canvas_explanation is None",
+        self.assertIn("voice_mode=text_data_json.get('voice_mode') is True and canvas_explanation is None",
                       source)
 
     def test_the_reapers_never_touch_the_voice_workers(self):

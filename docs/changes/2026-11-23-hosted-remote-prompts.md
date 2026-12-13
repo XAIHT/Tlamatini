@@ -1,7 +1,7 @@
 <!-- Tlamatini — Created by Angela López Mendoza · @angelahack1 -->
 # Website prompts: account access, approvals and verified behavior
 
-> Latest released version: **[v2.0.0](2026-12-12-v2.0.0.md)**.
+> Latest released version: **[v2.1.0](2026-12-12-v2.1.0.md)**.
 
 Documentation reviewed on **23 November 2026**, without changing release numbers.
 This is a behavior and evidence update, not a new release announcement.

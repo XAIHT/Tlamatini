@@ -2882,6 +2882,7 @@ chatSocket.onclose = function (_e) {
 };
 
 // --- Chat input history (arrow up/down) ---
+let tempInputFromVoice = false;
 const handleHistoryKeydown = (e) => {
     if (chatInput.disabled) {
         e.preventDefault();
@@ -2906,10 +2907,11 @@ const handleHistoryKeydown = (e) => {
         e.preventDefault();
         if (historyIndex === chatHistory.length) {
             tempInput = chatInput.value;
+            tempInputFromVoice = window.TlamatiniChat.voiceInput;
         }
         if (historyIndex > 0) {
             historyIndex -= 1;
-            chatInput.value = chatHistory[historyIndex] || '';
+            window.TlamatiniChat.setDraft(chatHistory[historyIndex] || '');
             const end = chatInput.value.length;
             chatInput.setSelectionRange(end, end);
         }
@@ -2918,9 +2920,9 @@ const handleHistoryKeydown = (e) => {
         if (historyIndex < chatHistory.length) {
             historyIndex += 1;
             if (historyIndex === chatHistory.length) {
-                chatInput.value = tempInput;
+                window.TlamatiniChat.setDraft(tempInput, tempInputFromVoice);
             } else {
-                chatInput.value = chatHistory[historyIndex] || '';
+                window.TlamatiniChat.setDraft(chatHistory[historyIndex] || '');
             }
             const end = chatInput.value.length;
             chatInput.setSelectionRange(end, end);

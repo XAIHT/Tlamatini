@@ -32,6 +32,9 @@ from agent.models import AgentMessage
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(os.path.dirname(_HERE))
 _JS = os.path.join(_HERE, 'static', 'agent', 'js')
+_TEXT_ORIGIN = '[Input origin: text]'
+_VOICE_ORIGIN = '[Input origin: voice (speech-to-text)]'
+_NOT_SHOWN = 'NOT been shown'
 
 
 def _read(path):
@@ -127,14 +130,31 @@ class StopWordTests(SimpleTestCase):
 class ModelTextTests(SimpleTestCase):
     def test_one_message(self):
         text = steering.text_for_model([steering.Steer('use Arial', 'a')])
-        self.assertIn('typed while you were working', text)
+        self.assertIn(_TEXT_ORIGIN, text)
         self.assertIn('use Arial', text)
-        self.assertNotIn('NOT been shown', text)
+        self.assertNotIn(_NOT_SHOWN, text)
 
     def test_several_messages_keep_their_order_and_the_final_note(self):
         text = steering.text_for_model([steering.Steer('one', 'a'), steering.Steer('two', 'b')], final=True)
-        self.assertLess(text.index('1. one'), text.index('2. two'))
-        self.assertIn('NOT been shown', text)
+        self.assertLess(text.index(f'1. {_TEXT_ORIGIN} one'), text.index(f'2. {_TEXT_ORIGIN} two'))
+        self.assertIn(_NOT_SHOWN, text)
+
+    def test_each_steer_keeps_its_origin_even_when_reply_mode_differs(self):
+        box = steering.SteerBox(1)
+        box.submit('same words', 'a', {'voice_input': True, 'voice_mode': False})
+        box.submit('same words', 'b', {'voice_input': False, 'voice_mode': True})
+        steers = box.take_for_step(2)
+        prompt = steering.text_for_model(steers)
+        self.assertIn(f'1. {_VOICE_ORIGIN} same words', prompt)
+        self.assertIn(f'2. {_TEXT_ORIGIN} same words', prompt)
+        self.assertEqual([item.text for item in steers], ['same words', 'same words'])
+
+    def test_single_dictated_followup_preserves_origin_without_requesting_speech(self):
+        box = steering.SteerBox(1)
+        box.submit('same words', flags={'voice_input': True, 'voice_mode': False})
+        text, flags = steering.merge_for_next_request(box.take_unread())
+        self.assertEqual(text, 'same words')
+        self.assertEqual(flags, {'voice_input': True, 'voice_mode': False})
 
     def test_unread_messages_become_one_request_with_the_last_settings(self):
         text, flags = steering.merge_for_next_request([
@@ -209,20 +229,23 @@ class ExecutorSteeringTests(TestCase):
         result = exe.invoke(self.payload('write a note'))
         self.assertEqual(ran, ['draft'])
         self.assertIn('make it formal', llm.seen[1][-1])
-        self.assertIn('typed while you were working', llm.seen[1][-1])
+        self.assertIn(_TEXT_ORIGIN, llm.seen[1][-1])
         self.assertEqual(reads, [2])
         self.assertIn('formal', result['output'])
 
     def test_a_message_that_arrives_during_the_final_step_gets_one_more_step(self):
         box = steering.open_box(self.USER)
         exe, llm, _ = self.executor([
-            {'content': 'Here is the plan in English.', 'during': lambda: box.submit('answer in Spanish')},
+            {'content': 'Here is the plan in English.',
+             'during': lambda: box.submit('answer in Spanish', flags={'voice_input': True})},
             {'content': 'Aquí está el plan en español.'},
         ])
-        result = exe.invoke(self.payload('give me a plan'))
+        result = exe.invoke({**self.payload('give me a plan'), 'input_origins': (False,)})
+        self.assertRegex(llm.seen[0][0], 'Initial request source: text|Origen de la solicitud inicial: texto')
+        self.assertEqual(llm.seen[0][0], llm.seen[1][0])
         self.assertEqual(len(llm.seen), 2, 'the late message did not get its extra step')
-        self.assertIn('answer in Spanish', llm.seen[1][-1])
-        self.assertIn('NOT been shown', llm.seen[1][-1])
+        self.assertIn(f'{_VOICE_ORIGIN} answer in Spanish', llm.seen[1][-1])
+        self.assertIn(_NOT_SHOWN, llm.seen[1][-1])
         self.assertIn('español', result['output'])
         self.assertFalse(box.pending())
 
@@ -363,6 +386,30 @@ class ConsumerSteeringTests(TestCase):
                  if event.get('type') == 'agent_message' and event.get('username') == 'alice']
         self.assertEqual(cards[0]['message'], 'one\n\ntwo')
         self.assertTrue(cards[0]['message_id'])
+
+    def test_mixed_followup_sends_origins_separately_from_stored_words(self):
+        consumer = _consumer_for(self.user)
+        box = steering.open_box(self.user.id, owner=consumer)
+        for number, spoken in enumerate((True, False), 1):
+            async_to_sync(consumer.receive)(json.dumps({
+                'type': 'steer', 'message': f'part {number}', 'steer_id': str(number),
+                'voice_input': spoken, 'voice_mode': False,
+            }))
+        calls = []
+
+        async def fake_owned(message, user, **flags):
+            calls.append((message, flags))
+
+        consumer._queue_llm_retrieval_owned = fake_owned
+        async_to_sync(consumer._run_steer_followups)(box, self.user)
+        self.assertEqual(len(calls), 1)
+        message, flags = calls[0]
+        self.assertEqual(message, 'part 1\n\npart 2')
+        self.assertEqual(flags['steer_origins'], (True, False))
+        card = next(event for _, event in consumer.channel_layer.sent
+                    if event.get('type') == 'agent_message' and event.get('username') == 'alice')
+        self.assertEqual(card['message'], message)
+        self.assertEqual(AgentMessage.objects.get(pk=card['message_id']).message, message)
 
     def test_a_request_opens_its_box_and_closes_it_at_the_end(self):
         consumer = _consumer_for(self.user)

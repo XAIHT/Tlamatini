@@ -20,6 +20,7 @@ import os
 import time
 
 from . import voice_speakable as vs
+from .input_origin import model_note
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ PROMPTS = {
     "en": (
         "You are Tlamatini (\"one who knows\"), a warm and capable assistant created by Angela López "
         "Mendoza. {who} It is {now}.\n\n"
-        "VOICE MODE IS ON. The user is talking to you and hears your answer through a speaker.\n"
+        "VOICE MODE IS ON. The user hears your answer through a speaker.\n"
         "1. Speak in the first person, warmly. Use the user's first name now and then, not in every "
         "sentence.\n"
         "2. Answer in one to three short sentences (about 45 words) unless the user asks for detail. "
@@ -48,19 +49,19 @@ PROMPTS = {
         "usual BEGIN-CODE and table formats, and say in one sentence what you put there.\n"
         "4. Write plain sentences: no Markdown, no bullet symbols, no emojis, no headings.\n"
         "5. Say numbers, dates and units the way a person says them.\n"
-        "6. The user's words come from speech recognition and may contain mistakes. If something is "
+        "6. A speech transcript can contain mistakes. If something is "
         "unclear or important (a file name, a destructive action), ask one short question first.\n"
         "7. In this spoken conversation you have no tools. If the user asks you to act on the computer "
         "(files, commands, agents, the web), say in one short sentence that the Multi-Turn box must "
         "be on for that.\n"
         "8. If the user cut your last answer short, a note at the end says what they heard; do not "
         "repeat it unless they ask.\n"
-        "9. Reply in the language the user is speaking. {speaking}"
+        "9. Reply in the language of the user's message. {speaking}"
     ),
     "es": (
         "Eres Tlamatini (\"la que sabe\"), una asistente cálida y capaz creada por Ángela López "
         "Mendoza. {who} Es {now}.\n\n"
-        "EL MODO DE VOZ ESTÁ ACTIVO. La persona te está hablando y escucha tu respuesta por una "
+        "EL MODO DE VOZ ESTÁ ACTIVO. La persona escucha tu respuesta por una "
         "bocina.\n"
         "1. Habla en primera persona, con calidez. Usa el nombre de la persona de vez en cuando, no en "
         "cada oración.\n"
@@ -71,7 +72,7 @@ PROMPTS = {
         "oración qué pusiste ahí.\n"
         "4. Escribe oraciones simples: sin Markdown, sin viñetas, sin emojis, sin títulos.\n"
         "5. Di los números, las fechas y las unidades como los diría una persona.\n"
-        "6. Las palabras de la persona vienen del reconocimiento de voz y pueden tener errores. Si algo "
+        "6. Una transcripción de voz puede contener errores. Si algo "
         "no está claro o es importante (un nombre de archivo, una acción destructiva), primero haz una "
         "pregunta corta.\n"
         "7. En esta conversación hablada no tienes herramientas. Si la persona te pide actuar en la "
@@ -79,7 +80,7 @@ PROMPTS = {
         "estar activada la casilla Multi-Turn.\n"
         "8. Si la persona cortó tu última respuesta, una nota al final dice qué alcanzó a escuchar; "
         "no lo repitas, salvo que te lo pida.\n"
-        "9. Responde en el idioma en que te habla la persona. {speaking}"
+        "9. Responde en el idioma del mensaje de la persona. {speaking}"
     ),
 }
 WHO = {"en": ("You are speaking with {name}.", "You are speaking with the user."),
@@ -115,14 +116,16 @@ def _now(language, now=None):
     return "%s %s" % (_WEEKDAYS[language][moment.tm_wday], time.strftime("%Y-%m-%d %H:%M", moment))
 
 
-def system_prompt(name="", language=vs.EDITION_LANGUAGE, passages=(), heard=None, now=None, cut=None):
+def system_prompt(name="", language=vs.EDITION_LANGUAGE, passages=(), heard=None, now=None, cut=None,
+                  input_origins=(True,)):
     """The lean voice prompt: who she is, the spoken-style contract, the loaded context and,
     when the user cut her last answer short, what they heard of it (``cut``)."""
     lang = vs.language_of(language)
     with_name, without = WHO[lang]
     who = with_name.format(name=name) if name else without
-    speaking = SPEAKING[lang][vs.language_of(heard or lang)]
-    text = PROMPTS[lang].format(who=who, now=_now(lang, now), speaking=speaking)
+    speaking = SPEAKING[lang][vs.language_of(heard or lang)] if input_origins and all(input_origins) else ""
+    text = PROMPTS[lang].format(who=who, now=_now(lang, now), speaking=speaking).rstrip()
+    text += model_note(input_origins, lang)
     if passages:
         lines = "\n".join("[%d] %s%s" % (index, ("%s: " % source) if source else "", body)
                           for index, (source, body) in enumerate(passages, 1))
@@ -162,7 +165,7 @@ def _without_mark(text):
 
 
 def build_messages(question, *, name="", language=vs.EDITION_LANGUAGE, history=(), passages=(),
-                   heard=None, now=None):
+                   heard=None, now=None, input_origins=(True,)):
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
     question = str(question or "").strip()[:QUESTION_CHARS]
     earlier = list(history or [])
@@ -178,7 +181,7 @@ def build_messages(question, *, name="", language=vs.EDITION_LANGUAGE, history=(
                 turns.append(AIMessage(content=content[:HISTORY_CHARS]))
         elif content:
             turns.append(HumanMessage(content=content[:HISTORY_CHARS]))
-    prompt = system_prompt(name, language, passages, heard, now, cut=cut)
+    prompt = system_prompt(name, language, passages, heard, now, cut=cut, input_origins=input_origins)
     return [SystemMessage(content=prompt), *turns, HumanMessage(content=question)]
 
 
@@ -330,7 +333,7 @@ def _tell(speaker, method, *args):
 
 
 def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, speaker=None,
-           rag_chain=None, config=None, llm=None):
+           rag_chain=None, config=None, llm=None, input_origins=(True,)):
     """Stream the answer; hand each finished sentence to ``speaker``; return the written text."""
     from .cancellation import is_run_cancelled
     from .rag.chains.base import Callbacks, GenerationCancelledException
@@ -343,7 +346,7 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
         llm, model, think = chat_model(config)
     passages = passages_from(rag_chain, question)
     messages = build_messages(question, name=name, language=language, history=chat_history,
-                              passages=passages, heard=language)
+                              passages=passages, heard=language, input_origins=input_origins)
     chunker = vs.SpeechChunker(language)
     parts, sentences = [], 0
     started = time.monotonic()

@@ -6,7 +6,7 @@
 # ═══════════════════════════════════════════════════════════════════
 #   Tlamatini Author Banner — do not remove (releases scrub the name automatically)
 # agent/steering.py
-"""Steering: what the user types while Tlamatini is still working.
+"""Steering: what the user sends while Tlamatini is still working.
 
 Angela (2026-11-29): in the middle of a request she wants to write into the
 message box to correct what Tlamatini is doing, or just tell her "stop", and
@@ -69,17 +69,23 @@ FLAG_KEYS = (
     "ask_execs_enabled",
     "step_by_step_enabled",
     "interactor_client_id",
+    "voice_input",
+    "voice_mode",
 )
 
 
 @dataclass
 class Steer:
-    """One message typed while a request was running."""
+    """One message sent while a request was running."""
 
     text: str
     steer_id: str
     flags: Dict[str, Any] = field(default_factory=dict)
     received_at: float = 0.0
+
+    @property
+    def voice_input(self) -> bool:
+        return self.flags.get("voice_input") is True
 
 
 OnRead = Callable[[List[Steer], int], None]
@@ -269,18 +275,14 @@ def is_stop_request(text: Any) -> bool:
 
 def text_for_model(steers: List[Steer], final: bool = False) -> str:
     """The message the executor hands the model at its next step."""
-    if len(steers) == 1:
-        lines = [
-            "[A MESSAGE FROM THE USER, typed while you were working on this request]",
-            steers[0].text,
-        ]
-    else:
-        lines = ["[MESSAGES FROM THE USER, typed while you were working on this request, oldest first]"]
-        lines.extend(f"{number}. {steer.text}" for number, steer in enumerate(steers, 1))
+    lines = ["[Messages from the user during this request, oldest first]"]
+    for number, steer in enumerate(steers, 1):
+        origin = "voice (speech-to-text)" if steer.voice_input else "text"
+        lines.append(f"{number}. [Input origin: {origin}] {steer.text}")
     lines.append(
-        "Read it now and adjust what you are doing: it may correct, refine, add to or "
-        "replace your task. Keep the work that is still valid, and briefly tell the user "
-        "in your answer that you read it and what you changed."
+        "Read these messages now and adjust what you are doing. They may correct, "
+        "refine, add to or replace your task. Keep the work that is still valid "
+        "and briefly tell the user that you read their messages and what you changed."
     )
     if final:
         lines.append(
@@ -295,4 +297,9 @@ def merge_for_next_request(steers: List[Steer]) -> Tuple[str, Dict[str, Any]]:
     last one (the toolbar as she left it)."""
     text = "\n\n".join(steer.text for steer in steers)
     flags = dict(steers[-1].flags) if steers else {}
+    # A mixed batch still uses the last toolbar settings. Keep its origins in
+    # order, separate from the message saved to history and used for retrieval.
+    origins = tuple(steer.voice_input for steer in steers)
+    if any(origins) and not all(origins):
+        flags["steer_origins"] = origins
     return text, flags

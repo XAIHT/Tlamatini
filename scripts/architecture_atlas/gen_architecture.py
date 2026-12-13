@@ -2335,6 +2335,33 @@ def sheet_release_11051():
     return sh
 
 
+def sheet_input_source():
+    sh = new_sheet('How a message reaches the model',
+                   f"Latest released version {TAG}", "integration")
+    cards = [
+        ['1. Capture the source', 'Lpresentation', [
+            'Mic and Talk send voice_input with the transcript.',
+            'New text starts a fresh draft. Win+H arrives as text.',
+        ]],
+        ['2. Route the reply', 'Ltransport', [
+            'voice_mode requests a spoken reply.',
+            'A typed prompt can have a spoken answer.',
+        ]],
+        ['3. Search and save', 'Lplatform', [
+            'Search the original words in documents and on the web.',
+            'Save the message without the source label.',
+        ]],
+        ['4. Answer the user', 'Lintelligence', [
+            'input_origin.py labels the request for the model.',
+            'Each later correction carries its own source.',
+        ]],
+    ]
+    for i, (title, color, lines) in enumerate(cards):
+        box(sh.body, 12 if i % 2 == 0 else 215, TOP - 82 * (i // 2),
+            193, color, title, lines, h=72, size=14, tsize=14)
+    return sh
+
+
 def sheet_current_release():
     sh = new_sheet('Post-quantum files and protected drafts',
                    f"Latest released version {TAG}", "integration")
@@ -2652,6 +2679,7 @@ sheet_canvas_documents()
 sheet_interaction_settings()
 sheet_torrenter()
 sheet_release_11051()
+sheet_input_source()
 sheet_current_release()
 sheet_release_11050()
 sheet_release_builds()

@@ -535,8 +535,7 @@ $(function () {
 
         $('.prompt-card').on('click', function () {
             const fullContent = this.dataset.fullContent || '';
-            const chatInput = document.getElementById('chat-message-input');
-            chatInput.value = fullContent;
+            window.TlamatiniChat.setDraft(fullContent);
             // Set the toolbar checkboxes to what this prompt needs so it runs in
             // the right mode without the user hunting for the right toggles.
             const modes = (this.dataset.modes || 'oneshot').split(',').filter(Boolean);

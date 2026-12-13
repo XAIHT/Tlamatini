@@ -607,10 +607,7 @@
     let sent = false;
     try {
       if (steering && steering.canSteer()) {
-        const draft = input.value;
-        input.value = text;
-        sent = !!steering.sendFromInput();
-        input.value = draft;           // your own unsent draft stays in the box
+        sent = steering.sendSpoken(text);
       }
     } catch (e) { sent = false; }
     if (sent) { stats.steers += 1; note(T.steered); } else note(T.steerFailed);
@@ -784,9 +781,10 @@
       return;
     }
     const draft = input.value;
+    const draftFromVoice = window.TlamatiniChat.voiceInput;
     awaiting = { text, multiTurn: multiTurnOn() };   // with or without Multi-Turn: which lane answers it
     badgeText = text;
-    input.value = text;
+    window.TlamatiniChat.setDraft(text, true);
     paint('thinking', T.thinking);
     form.dataset.voiceMode = 'true';
     try { form.requestSubmit(send); } catch (e) { /* Checked below: the words stay in the box. */ }
@@ -794,17 +792,18 @@
     if (input.value === text) {        // the chat did not take it
       awaiting = null;
       badgeText = '';
-      input.value = draft;
+      window.TlamatiniChat.setDraft(draft, draftFromVoice);
       keepAsDraft(text);
       stop(T.noChat);
       return;
     }
-    if (draft) input.value = draft;    // give the user's own unsent draft back
+    if (draft) window.TlamatiniChat.setDraft(draft, draftFromVoice);
     startThinking();                   // Multi-Turn: listen for "stop" and steering while she works
   }
   function keepAsDraft(text) {
     const current = input.value || '';
-    input.value = current ? current + (/\s$/.test(current) ? '' : ' ') + text : text;
+    const transcript = current ? current + (/\s$/.test(current) ? '' : ' ') + text : text;
+    window.TlamatiniChat.setDraft(transcript, true);
     note(T.keptDraft);
   }
   function plainText(html) {

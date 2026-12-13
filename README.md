@@ -23,7 +23,7 @@
 > **Setting up Tlamatini for the first time?** [▶ Watch the English setup walkthrough on YouTube](https://www.youtube.com/watch?v=8bQcWyqL9kg) and follow along on your Windows PC. Prefer to read? Jump to the [installation steps](#installation).
 
 <p align="center">
-  <a href="https://github.com/XAIHT/Tlamatini/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/RELEASE-v2.0.0-38BDF8?style=for-the-badge&labelColor=101827" alt="Tlamatini release v2.0.0" /></a>
+  <a href="https://github.com/XAIHT/Tlamatini/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/RELEASE-v2.1.0-38BDF8?style=for-the-badge&labelColor=101827" alt="Tlamatini release v2.1.0" /></a>
   <a href="#installation"><img src="https://img.shields.io/badge/WINDOWS-10%20%7C%2011-14B8A6?style=for-the-badge&labelColor=101827" alt="Windows 10 and 11" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/OPEN%20SOURCE-MIT-E9C46A?style=for-the-badge&labelColor=101827" alt="MIT open source" /></a>
   <a href="https://discord.gg/WFQsrskgc"><img src="https://img.shields.io/badge/DISCORD-JOIN%20US-818CF8?style=for-the-badge&labelColor=101827&logo=discord&logoColor=white" alt="Join the community on Discord" /></a>
@@ -34,7 +34,7 @@
   <a href="https://xaiht.org">Website</a> ·
   <a href="BookOfTlamatini.md">Full guide</a> ·
   <a href="Tlamatini-Architecture.pdf">Architecture atlas</a> ·
-  <a href="docs/changes/2026-12-12-v2.0.0.md">What's new</a>
+  <a href="docs/changes/2026-12-12-v2.1.0.md">What's new</a>
 </p>
 
 > [!IMPORTANT]
@@ -55,7 +55,11 @@
 </p>
 
 
-> Latest released version: **[v2.0.0](docs/changes/2026-12-12-v2.0.0.md)**.
+> Latest released version: **[v2.1.0](docs/changes/2026-12-12-v2.1.0.md)**.
+
+## v2.1.0 — How Tlamatini distinguishes voice from text
+
+Tlamatini recognizes messages from **Mic** and **Talk** as voice input. Type the same question and she receives it as text. Each correction has its own source. Spoken replies are independent, and the source label stays out of history and searches. See the [Voice Mode guide](docs/voice-mode.md) and [release notes](docs/changes/2026-12-12-v2.1.0.md).
 
 ## v2.0.0 — Post-quantum files, 131 prompts and Canvas draft protection
 
@@ -197,7 +201,7 @@ The combined builder predicts both editions’ actual emitted version before bui
 
 ## Edit, learn, run
 
-Release 2.0.0 keeps Tlamatini close to the work itself: **a Canvas with independent document tabs, a tutor that follows your live text, and real terminals you can watch.**
+Release 2.1.0 keeps Tlamatini close to the work itself: **a Canvas with independent document tabs, a tutor that follows your live text, and real terminals you can watch.**
 
 ### ✍️ Edit the file beside the conversation
 
@@ -242,13 +246,13 @@ teaching segment, choose what she says and when, and let speech finish before
 typing. **Standard** and **Guided learning** presets give you a starting point;
 Preview lets you try the draft before saving. [Explore the settings →](docs/interaction-settings.md)
 
-**Release [2.0.0](docs/changes/2026-12-12-v2.0.0.md).** Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint.
+**Release [2.1.0](docs/changes/2026-12-12-v2.1.0.md).** Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint.
 
 **Since [v1.91.0](docs/changes/2026-10-23-v1.91.0.md):** the shared configuration
 dialog controls the real editor and terminal behavior across chat and both control
-panels. These settings are included in release **2.0.0**.
+panels. These settings are included in release **2.1.0**.
 
-**Release trail:** canvas editing arrived with v1.89.0; live editor tutoring headlines [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), alongside the visible terminals introduced in [v1.88.0](docs/changes/2026-10-20-v1.88.0.md). The [1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) added the multi-document Canvas, the [1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md) added Voice Mode, the [1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md) added steering and spoken answers, the [1.101.0 release record](docs/changes/2026-12-03-v1.101.0.md) added talking over her, the [1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md) added voice commands and listening on the graphics card, the [1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md) added the Steer button, the [1.105.0 release record](docs/changes/2026-12-07-v1.105.0.md) added Voice Mode and her avatar taking turns and the setup windows that install exactly where you say, and the [1.105.1 release record](docs/changes/2026-12-09-v1.105.1.md) covers longer spoken requests. The [2.0.0 guide](docs/changes/2026-12-12-v2.0.0.md) explains the tool migration.
+**Release trail:** canvas editing arrived with v1.89.0; live editor tutoring headlines [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), alongside the visible terminals introduced in [v1.88.0](docs/changes/2026-10-20-v1.88.0.md). The [1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) added the multi-document Canvas, the [1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md) added Voice Mode, the [1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md) added steering and spoken answers, the [1.101.0 release record](docs/changes/2026-12-03-v1.101.0.md) added talking over her, the [1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md) added voice commands and listening on the graphics card, the [1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md) added the Steer button, the [1.105.0 release record](docs/changes/2026-12-07-v1.105.0.md) added Voice Mode and her avatar taking turns and the setup windows that install exactly where you say, and the [1.105.1 release record](docs/changes/2026-12-09-v1.105.1.md) covers longer spoken requests. The [2.0.0 guide](docs/changes/2026-12-12-v2.0.0.md) explains the tool migration. [Version 2.1.0](docs/changes/2026-12-12-v2.1.0.md) identifies voice and text messages.
 
 ## Speak and be heard
 
@@ -446,6 +450,7 @@ Pick a doorway and go as deep as your project needs.
 | :--- | :--- |
 | [Book of Tlamatini](BookOfTlamatini.md) | The full guide, architecture, workflows and development history. |
 | [Every agent](agents_descriptions.md) | The specialist catalog and each agent's role. |
+| [Release 2.1.0](docs/changes/2026-12-12-v2.1.0.md) | Voice and text identification for messages and corrections. |
 | [Release 2.0.0](docs/changes/2026-12-12-v2.0.0.md) | Six Kyber agents, tool migration, 131 prompts and Canvas draft protection. |
 | [v1.105.0 release record](docs/changes/2026-12-07-v1.105.0.md) | Voice Mode and her avatar take turns, both voices say every checkbox in the same words, and setup installs exactly where you say, with an Abort that undoes everything. |
 | [v1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md) | A Steer button beside Cancel to steer her from the message box while she works. |
