@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Exec Report (Per-Agent Execution Tables on the Final Answer)
 
-> Latest released version: **[v2.1.0](../changes/2026-12-12-v2.1.0.md)**.
+> Latest released version: **[v2.1.1](../changes/2026-12-13-v2.1.1.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 

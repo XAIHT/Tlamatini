@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Windows flow files
 
-> Latest released version: **[v2.1.0](changes/2026-12-12-v2.1.0.md)**.
+> Latest released version: **[v2.1.1](changes/2026-12-13-v2.1.1.md)**.
 
 
 Implemented 2026-10-04; shipped in `v1.76.0`. The established agent-flow extension is **.flw**;

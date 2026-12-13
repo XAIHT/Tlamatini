@@ -8,7 +8,11 @@
 -->
 # docs/claude/ — Tlamatini AI-Assistant Docs Index
 
-> Latest released version: **[v2.1.0](../changes/2026-12-12-v2.1.0.md)**.
+> Latest released version: **[v2.1.1](../changes/2026-12-13-v2.1.1.md)**.
+
+## v2.1.1 — Updated assistant guide
+
+The guide Tlamatini uses to describe her tools distinguishes **93 workflow agents** from **131 prompt cards**. It corrects menu and file paths, time limits and the explanation of Ask Execs approvals. [Release notes](../changes/2026-12-13-v2.1.1.md)
 
 ## v2.1.0 — How Tlamatini distinguishes voice from text
 

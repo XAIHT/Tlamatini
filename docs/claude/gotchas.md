@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Gotchas, Build/Lint, Roadmap, Work Style
 
-> Latest released version: **[v2.1.0](../changes/2026-12-12-v2.1.0.md)**.
+> Latest released version: **[v2.1.1](../changes/2026-12-13-v2.1.1.md)**.
 
 ## Voice Mode: failures to avoid (the sound gate, v1.105.1)
 

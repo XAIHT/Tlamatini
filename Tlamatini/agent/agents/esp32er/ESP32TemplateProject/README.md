@@ -9,7 +9,7 @@
 
 # ESP32TemplateProject
 
-> Latest released version: **[v2.1.0](../../../../../docs/changes/2026-12-12-v2.1.0.md)**.
+> Latest released version: **[v2.1.1](../../../../../docs/changes/2026-12-13-v2.1.1.md)**.
 
 
 A known-good **ESP32 firmware baseline**: it blinks the onboard LED and prints
