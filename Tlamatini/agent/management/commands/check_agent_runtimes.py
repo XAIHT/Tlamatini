@@ -71,7 +71,17 @@ class Command(BaseCommand):
                         raise CommandError(f'{name}: shared model helper differs')
                     # A reusable pool must replace a stale helper on its next run.
                     helper.write_text('# stale helper\n', encoding='utf-8')
+                hardware = name in {"esp32er", "stm32er", "arduiner", "esphomer"}
+                if hardware:
+                    for filename in ("tlamatini_hardware.py", "firmware_boards.json"):
+                        if (folder / filename).read_bytes() != (root / filename).read_bytes():
+                            raise CommandError(f"{name}: missing hardware helper {filename}")
+                        (folder / filename).write_bytes(b"stale")
                 write_runtime_knowledge(folder, name)
+                if hardware:
+                    for filename in ("tlamatini_hardware.py", "firmware_boards.json"):
+                        if (folder / filename).read_bytes() != (root / filename).read_bytes():
+                            raise CommandError(f"{name}: stale hardware helper {filename}")
                 if name in KNOWLEDGE_AGENTS:
                     catalog = json.loads((folder / 'flow_catalog.json').read_text(encoding='utf-8'))
                     if set(catalog['agents']) != {path.name for path in templates}:

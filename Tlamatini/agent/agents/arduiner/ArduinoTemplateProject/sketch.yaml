@@ -10,14 +10,4 @@
 default_fqbn: arduino:avr:uno
 # default_port: COM3        # uncomment / set the connected serial port
 
-# Optional reproducible-build profiles. A profile pins the platform + library
-# versions so a clone builds identically. Compile a profile with:
-#   arduino-cli compile --profile uno
-# (Left commented because exact platform versions are environment-specific; Arduiner's
-#  auto_core_install installs the core for default_fqbn automatically.)
-#
-# profiles:
-#   uno:
-#     fqbn: arduino:avr:uno
-#     platforms:
-#       - platform: arduino:avr (1.8.6)
+# Arduiner adds a tlamatini profile for the selected core when its version is known.

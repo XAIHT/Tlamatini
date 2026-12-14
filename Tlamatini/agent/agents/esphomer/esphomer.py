@@ -65,6 +65,9 @@ if (os.environ.get('TLAMATINI_TEMP') or '').strip():
 
 import re
 import glob
+import base64
+import secrets
+from pathlib import Path
 import json
 import time
 import yaml
@@ -72,6 +75,16 @@ import logging
 import shutil
 import threading
 import subprocess
+
+# Pool and isolated chat copies carry the helper locally. Templates share one copy.
+_hw_dir = os.path.dirname(os.path.abspath(__file__))
+if not os.path.isfile(os.path.join(_hw_dir, "tlamatini_hardware.py")):
+    _hw_dir = os.path.dirname(_hw_dir)
+sys.path.insert(0, _hw_dir)
+try:
+    import tlamatini_hardware as hw
+finally:
+    sys.path.pop(0)
 
 # -- conhost.exe orphan guard ------------------------------------------
 # When Tlamatini's runtime launches us with DETACHED_PROCESS we have no
@@ -137,8 +150,8 @@ def load_config(path: str = "config.yaml") -> dict:
     except FileNotFoundError:
         logging.error(f"❌ Error: {path} not found.")
         sys.exit(1)
-    except Exception as e:
-        logging.error(f"❌ Error parsing {path}: {e}")
+    except Exception:
+        logging.error("Invalid configuration in %s", path)
         sys.exit(1)
 
 
@@ -501,7 +514,7 @@ def _env_with_esphome_lib(env: dict) -> dict:
     """Return a copy of *env* with the ESPHome lib dir PREPENDED to PYTHONPATH so
     `<python> -m esphome` (and the PlatformIO it shells out to) resolves the
     --target-installed ESPHome + deps ahead of the carried site-packages."""
-    e = dict(env)
+    e = {k: v for k, v in env.items() if k.upper() != "CMAKE_TOOLCHAIN_FILE"}
     lib = _esphome_lib_dir()
     existing = e.get("PYTHONPATH", "")
     e["PYTHONPATH"] = lib + (os.pathsep + existing if existing else "")
@@ -522,7 +535,8 @@ def _resolve_esphome_cmd(config: dict, env: dict, python_cmd: list) -> list:
     candidates.append(list(python_cmd) + ["-m", "esphome"])
     for cand in candidates:
         ok, _ver = _esphome_version(cand, env)
-        if ok:
+        if ok and (cand == [explicit] or re.search(r"\b2026\.11\.3\b", _ver)):
+            config["_toolchain"] = _ver.strip()
             return cand
     return []
 
@@ -554,7 +568,7 @@ def _bootstrap_esphome(config: dict, env: dict, python_cmd: list) -> tuple:
             pip_cmd = list(python_cmd) + ["-m", "pip", "install",
                                           "--disable-pip-version-check",
                                           "--target", lib_dir]
-            pip_cmd += (["--upgrade", "esphome"] if do_update else ["esphome"])
+            pip_cmd += ["--upgrade", "esphome==2026.11.3"]
             logging.info(f"📦 Installing ESPHome via pip into {lib_dir}: {pip_cmd}")
             rc, out, err = _run_cmd(pip_cmd, env=env, timeout=1800)
             report["steps"].append(("pip-install",
@@ -667,6 +681,13 @@ def _probe_serial(config: dict) -> dict:
         result["detail"] = f"OTA target '{port}' (over-the-air upload — no USB serial needed)."
         return result
     ports = _enumerate_serial_ports()
+    if ports:
+        try:
+            from serial.tools import list_ports
+            result["identities"] = {p.device: p.serial_number for p in list_ports.comports()
+                                    if p.device in ports and p.serial_number}
+        except (ImportError, OSError):
+            pass
     result["ports"] = ports
     result["present"] = bool(ports)
     result["detail"] = f"{len(ports)} port(s): {', '.join(ports)}" if ports else "no serial ports enumerated"
@@ -738,6 +759,8 @@ def _preflight(action: str, config: dict, esphome_cmd: list) -> dict:
                 "(check the cable / driver) or pass port='<device-ip>' for an OTA upload. "
                 "(Compile-only actions like 'compile' do NOT need a board.)")
 
+    if needs_hardware:
+        hw.check_serial(report, config)
     report["ok"] = not fatals
     return report
 
@@ -782,10 +805,13 @@ logger:
 
 # Native API — lets a smart-home hub (e.g. Home Assistant) discover and control this device.
 api:
+  encryption:
+    key: {api_key}
 
 # Over-the-air updates — push new firmware over WiFi after the first USB flash.
 ota:
   - platform: esphome
+    encryption:
 
 {wifi_block}
 
@@ -802,7 +828,7 @@ light:
 """
 
 _PLATFORM_BLOCKS = {
-    "esp32": "esp32:\n  board: {board}\n  framework:\n    type: arduino",
+    "esp32": "esp32:\n  board: {board}\n  framework:\n    type: {framework}",
     "esp8266": "esp8266:\n  board: {board}",
     "rp2040": "rp2040:\n  board: {board}",
     "bk72xx": "bk72xx:\n  board: {board}",
@@ -860,71 +886,109 @@ def _new_config(config: dict) -> dict:
                 f"Use one of: {', '.join(sorted(_PLATFORM_BLOCKS))}."}
     board = str(_cfg(config, "board")).strip() or _PLATFORM_DEFAULT_BOARDS[platform]
     led_pin = str(_cfg(config, "led_pin")).strip() or _PLATFORM_DEFAULT_LED[platform]
-    wifi_ssid = str(_cfg(config, "wifi_ssid")).strip() or "YOUR_WIFI_SSID"
-    wifi_password = str(_cfg(config, "wifi_password")).strip() or "YOUR_WIFI_PASSWORD"
-    friendly = name.replace("-", " ").title()
-
-    # use_secrets: emit ESPHome's `!secret` references and keep the real
-    # credentials in a sibling secrets.yaml, which is ESPHome's own documented
-    # convention and the reason `secrets.yaml` is in every ESPHome .gitignore.
-    # It defaults to FALSE deliberately: `!secret` is a CUSTOM YAML TAG, so a
-    # config that uses it can no longer be read by a plain `yaml.safe_load` —
-    # anything downstream that parses the generated file (including this repo's
-    # own tests) would break. Opt in when the device is headed for a git repo.
-    use_secrets = _as_bool(_cfg(config, "use_secrets", False), False)
-    if use_secrets:
-        wifi_block = ("wifi:\n"
-                      "  ssid: !secret wifi_ssid\n"
-                      "  password: !secret wifi_password")
-    else:
-        wifi_block = (f'wifi:\n'
-                      f'  ssid: "{wifi_ssid}"\n'
-                      f'  password: "{wifi_password}"')
-
-    platform_block = _PLATFORM_BLOCKS[platform].format(board=board)
-    body = _DEVICE_YAML_TEMPLATE.format(
-        name=name, platform_block=platform_block, wifi_block=wifi_block,
-        led_pin=led_pin, friendly=friendly,
-    )
-
+    if not re.fullmatch(r"[\w.-]+", board) or not re.fullmatch(r"[\w.-]+", led_pin):
+        return {"ok": False, "error": "Invalid board or GPIO"}
+    framework = hw.value(config, "framework") or "esp-idf"
+    if platform == "esp32":
+        row = hw.catalog()["espressif32"]["boards"].get(board)
+        variant = row[0] if row else board.replace("-", "").lower()
+        idf_only = variant.startswith(("esp32c2", "esp32c5", "esp32c6", "esp32h2", "esp32p4"))
+        if framework not in ("esp-idf", "arduino") or (idf_only and framework != "esp-idf"):
+            return {"ok": False, "error": f"Use framework esp-idf for {board}"}
     if not config_path:
-        # No explicit path: scaffold under <app>/Templates/<node>/ (the deliverable
-        # location) rather than os.getcwd() — the pool dir, which sits inside the
-        # possibly read-only install tree in a frozen build. See _templates_root().
         config_path = os.path.join(_templates_root(), name, f"{name}.yaml")
+    wifi_ssid = str(_cfg(config, "wifi_ssid")) or "YOUR_WIFI_SSID"
+    wifi_password = str(_cfg(config, "wifi_password")) or "YOUR_WIFI_PASSWORD"
+    use_secrets = _as_bool(_cfg(config, "use_secrets", True), True)
+    key_name = name.replace("-", "_") + "_api_key"
+    key = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+    if use_secrets:
+        wifi_block = "wifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password"
+        api_key = "!secret " + key_name
+    else:
+        wifi_block = yaml.safe_dump({"wifi": {"ssid": wifi_ssid, "password": wifi_password}},
+                                    allow_unicode=True, sort_keys=False).strip()
+        api_key = json.dumps(key)
+    platform_block = _PLATFORM_BLOCKS[platform].format(board=board, framework=framework)
+    body = _DEVICE_YAML_TEMPLATE.format(
+        name=name, platform_block=platform_block, wifi_block=wifi_block, api_key=api_key,
+        led_pin=led_pin, friendly=name.replace("-", " ").title(),
+    )
     try:
-        os.makedirs(os.path.dirname(os.path.abspath(config_path)), exist_ok=True)
-        with open(config_path, "w", encoding="utf-8") as f:
-            f.write(body)
-        note = f"Generated ESPHome device YAML ({platform}/{board}) at {config_path}"
+        path = Path(config_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            raise ValueError("Configuration already exists. Use write_config for explicit edits.")
         if use_secrets:
-            note += "\n" + _write_secrets_file(config_path, wifi_ssid, wifi_password)
+            _write_secrets_file(path, wifi_ssid, wifi_password, key_name, key)
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(body)
         return {"ok": True, "returncode": 0, "config_path": config_path, "name": name,
-                "stdout": f"{note}\n\n{body}"}
-    except Exception as e:
-        return {"ok": False, "error": str(e), "config_path": config_path}
+                "stdout": f"Generated {platform}/{board} at {config_path}. Run config to validate."}
+    except (ValueError, OSError) as exc:
+        return {"ok": False, "error": str(exc)}
 
 
-def _write_secrets_file(config_path: str, wifi_ssid: str, wifi_password: str) -> str:
-    """Write a sibling secrets.yaml holding the real credentials.
+def _write_secrets_file(path, ssid, password, key_name, key):
+    dest = path.with_name("secrets.yaml")
+    if dest.exists():
+        try:
+            values = yaml.safe_load(dest.read_text(encoding="utf-8"))
+        except yaml.YAMLError:
+            raise ValueError("Invalid secrets.yaml. The file was left untouched.") from None
+        required = ("wifi_ssid", "wifi_password", key_name)
+        missing = [k for k in required if not isinstance(values, dict) or not values.get(k)]
+        if missing:
+            raise ValueError("Existing secrets.yaml unchanged. Add " + ", ".join(missing) +
+                             " or choose a new project directory.")
+        return
+    ignore = path.with_name(".gitignore")
+    if not ignore.exists() or "secrets.yaml" not in ignore.read_text(encoding="utf-8").splitlines():
+        with ignore.open("a", encoding="utf-8") as stream:
+            stream.write("\nsecrets.yaml\n")
+    with dest.open("x", encoding="utf-8") as stream:
+        yaml.safe_dump({"wifi_ssid": ssid, "wifi_password": password, key_name: key},
+                       stream, allow_unicode=True, sort_keys=False)
 
-    NEVER clobbers an existing secrets.yaml — that file is the user's real
-    network password and a second device scaffolded into the same folder must
-    not overwrite the first one's credentials. Best-effort: a failure here is
-    reported in the note but never fails the device generation.
-    """
-    secrets_path = os.path.join(os.path.dirname(os.path.abspath(config_path)), "secrets.yaml")
-    if os.path.exists(secrets_path):
-        return f"secrets.yaml already present at {secrets_path} — left untouched."
-    try:
-        with open(secrets_path, "w", encoding="utf-8") as f:
-            f.write("# ESPHome secrets — referenced from device YAML as `!secret <key>`.\n"
-                    "# KEEP THIS OUT OF GIT: add `secrets.yaml` to your .gitignore.\n"
-                    f'wifi_ssid: "{wifi_ssid}"\n'
-                    f'wifi_password: "{wifi_password}"\n')
-        return f"Wrote credentials to {secrets_path} (keep it out of git)."
-    except Exception as e:
-        return f"⚠️ could not write secrets.yaml: {e}"
+
+def _redact(text, config):
+    """Suppress credential values even when validation echoes a YAML excerpt."""
+    values = [config.get("wifi_password"), config.get("wifi_ssid")]
+    file = hw.value(config, "config_path")
+    if file:
+        try:
+            device = Path(file)
+            secrets_path = device.with_name("secrets.yaml")
+            if secrets_path.is_file():
+                saved = yaml.safe_load(secrets_path.read_text(encoding="utf-8"))
+                if not isinstance(saved, dict):
+                    raise ValueError("Invalid secrets")
+                values.extend(str(v) for v in saved.values())
+            if device.is_file():
+                # Walk YAML nodes without constructing !include, !secret or other tags.
+                pending = [yaml.compose(device.read_text(encoding="utf-8"), Loader=yaml.SafeLoader)]
+                seen = set()
+                while pending:
+                    node = pending.pop()
+                    if id(node) in seen:
+                        continue
+                    seen.add(id(node))
+                    if isinstance(node, yaml.MappingNode):
+                        for key, child in node.value:
+                            if re.search(r"(?i)(password|ssid|token|key|secret)$", str(key.value)):
+                                if isinstance(child, yaml.ScalarNode) and child.tag != "!secret":
+                                    values.append(child.value)
+                            pending.append(child)
+                    elif isinstance(node, yaml.SequenceNode):
+                        pending.extend(node.value)
+        except (OSError, ValueError, yaml.YAMLError, RecursionError):
+            return "Check the device configuration locally. Output suppressed."
+    for value in values:
+        if isinstance(value, str) and value:
+            for item in [value, json.dumps(value)[1:-1], *value.splitlines()]:
+                if item:
+                    text = text.replace(item, "[redacted]")
+    return re.sub(r"(?im)^.*(?:password|api_key|encryption_key|^\s*key)\s*:.*$", "[redacted]", text)
 
 
 _TEMPLATE_DIR_NAME = "ESPHomeTemplateProject"
@@ -958,6 +1022,8 @@ def _scaffold_template(config: dict) -> dict:
     if not os.path.isdir(template):
         return {"ok": False, "error": f"bundled {_TEMPLATE_DIR_NAME} not found at {template}."}
     try:
+        if any((Path(dest) / p.relative_to(template)).exists() for p in Path(template).rglob("*") if p.is_file()):
+            return {"ok": False, "error": "Existing project files would be overwritten"}
         shutil.copytree(template, dest, dirs_exist_ok=True)
         copied = []
         for dirpath, _dirs, files in os.walk(dest):
@@ -992,9 +1058,11 @@ def _read_config(config: dict) -> dict:
     config_path = str(_cfg(config, "config_path")).strip()
     if not config_path:
         return {"ok": False, "error": "read_config needs config_path."}
+    if Path(config_path).name.lower() in ("secrets.yaml", "secrets.yml"):
+        return {"ok": False, "error": "Review device secrets locally"}
     try:
         with open(config_path, "r", encoding="utf-8", errors="replace") as f:
-            return {"ok": True, "returncode": 0, "config_path": config_path, "stdout": f.read()}
+            return {"ok": True, "returncode": 0, "config_path": config_path, "stdout": _redact(f.read(), config)}
     except Exception as e:
         return {"ok": False, "error": str(e), "config_path": config_path}
 
@@ -1058,16 +1126,14 @@ def _bounded_logs(esphome_cmd: list, config: dict, env: dict) -> dict:
 
     reader = threading.Thread(target=_drain, daemon=True, name="esphome-logs")
     reader.start()
-    time.sleep(seconds)
-    _terminate_proc(proc)
+    # Record early command failures before stopping an intentionally bounded monitor.
+    try:
+        rc = proc.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        rc = None
+        _terminate_proc(proc)
     reader.join(timeout=2)
-
-    text = "\n".join(collected)
-    port = str(_cfg(config, "port")).strip()
-    return {
-        "ok": True, "returncode": 0, "port": port or "(auto)", "monitor_seconds": seconds,
-        "stdout": text or "(no log output captured during the window)",
-    }
+    return hw.monitor_result(rc, "\n".join(collected), config, seconds)
 
 
 def _terminate_proc(proc) -> None:
@@ -1155,29 +1221,34 @@ def _scaffold_compile_upload(config: dict, esphome_cmd: list, env: dict, timeout
 
     # 4. Upload only when a board / OTA target is present (fail-safe partial success).
     serial = _probe_serial(config)
-    if not serial.get("present"):
-        stage_logs.append(
-            "===== upload =====\nSKIPPED — no serial port detected and no OTA host given. The "
-            "config compiled successfully; connect the board over USB and run action='upload', or "
-            "pass port='<device-ip>' for an OTA upload.")
-        return _envelope("scaffold_compile_upload (upload skipped: no board)", True, "upload_skipped", 0)
-
+    verify = _as_int(_cfg(config, "monitor_seconds", 0), 0) > 0 or bool(hw.value(config, "expected_output"))
+    try:
+        hw.bind(config, serial)
+    except ValueError as exc:
+        stage_logs.append(str(exc))
+        return hw.outcome(_envelope("upload", False, "upload_skipped", 1),
+                          "succeeded", "skipped", "skipped" if verify else "unrequested")
     up = _esphome(["upload", config_path] + _device_args(config), esphome_cmd, env, timeout,
                   cwd=_config_dir(config_path))
     _section("upload", up)
-    port = serial.get("ports", [""])[0] if serial.get("ports") else str(_cfg(config, "port"))
-    if not _ok(up):
-        return _envelope("scaffold_compile_upload", False, "upload", up.get("returncode", 1), {"port": port})
-
-    # 5. Optional bounded logs to prove it runs (HIL) when monitor_seconds > 0.
-    if _as_int(_cfg(config, "monitor_seconds", 0), 0) > 0:
-        lg = _bounded_logs(esphome_cmd, config, env)
-        _section("logs", lg)
-
-    return _envelope("scaffold->config->compile->upload", True, "upload", up.get("returncode", 0), {"port": port})
+    result = _envelope("upload", _ok(up), "upload", up.get("returncode", 1), {"build_status": "succeeded"})
+    return hw.finish_upload(result, config, probe=lambda: _probe_serial(config),
+                            monitor=(lambda: _bounded_logs(esphome_cmd, config, env)) if verify else None)
 
 
 def _run_action(action: str, config: dict, esphome_cmd: list, env: dict, timeout: float) -> dict:
+    path = hw.value(config, "config_path")
+    if path and Path(path).name.lower() in ("secrets.yaml", "secrets.yml"):
+        return hw.refused("Use a device YAML file. Review device secrets locally")
+    response = _execute(action, config, esphome_cmd, env, timeout)
+    result = response["result"]
+    for key in ("stdout", "stderr", "error"):
+        if result.get(key):
+            result[key] = _redact(str(result[key]), config)
+    return response
+
+
+def _execute(action: str, config: dict, esphome_cmd: list, env: dict, timeout: float) -> dict:
     """Execute one action. Returns a normalized envelope {ok, tool, result}."""
     config_path = str(_cfg(config, "config_path")).strip()
     cwd = _config_dir(config_path) or None
@@ -1199,6 +1270,11 @@ def _run_action(action: str, config: dict, esphome_cmd: list, env: dict, timeout
         return _wrap("list_artifacts", _list_artifacts(config))
 
     # ── bounded logs (interactive command made one-shot) ──
+    if action in ("upload", "logs"):
+        try:
+            hw.bind(config, _probe_serial(config))
+        except ValueError as exc:
+            return hw.refused(exc)
     if action == "logs":
         return _wrap("logs", _bounded_logs(esphome_cmd, config, env))
 
@@ -1212,17 +1288,13 @@ def _run_action(action: str, config: dict, esphome_cmd: list, env: dict, timeout
     if action == "clean":
         return _wrap("clean", _esphome(["clean", config_path], esphome_cmd, env, timeout, cwd=cwd))
     if action == "upload":
-        return _wrap("upload", _esphome(["upload", config_path] + _device_args(config),
-                                        esphome_cmd, env, timeout, cwd=cwd))
+        upload = _esphome(["upload", config_path] + _device_args(config), esphome_cmd, env, timeout, cwd=cwd)
+        upload["build_status"] = "unrequested"
+        verify = bool(hw.value(config, "expected_output"))
+        return hw.finish_upload(_wrap("upload", upload), config, probe=lambda: _probe_serial(config),
+                                monitor=(lambda: _bounded_logs(esphome_cmd, config, env)) if verify else None)
     if action == "run":
-        # `esphome run` compiles + uploads; it then tails logs interactively, so bound
-        # the tail when monitor_seconds > 0 by doing upload first then a bounded logs read.
-        up = _esphome(["upload", config_path] + _device_args(config), esphome_cmd, env, timeout, cwd=cwd)
-        if not _ok(up) or _as_int(_cfg(config, "monitor_seconds", 0), 0) <= 0:
-            return _wrap("run (upload)", up)
-        lg = _bounded_logs(esphome_cmd, config, env)
-        lg["upload_returncode"] = up.get("returncode")
-        return _wrap("run (upload+logs)", lg)
+        return _scaffold_compile_upload(config, esphome_cmd, env, timeout)
 
     valid = ", ".join(sorted(_ALL_ACTIONS))
     return _wrap(action, {"ok": False, "error": f"Unknown action {action!r}. Valid actions: {valid}."})
@@ -1375,12 +1447,15 @@ def main():
             "port": port,
             "stage": result.get("stage", ""),
         }
-        _emit_section(outcome, body or "(no output)")
+        if config.get("_toolchain"):
+            body = "ESPHome " + config["_toolchain"] + "\n" + body
+        outcome.update(hw.statuses(action, envelope))
+        _emit_section(outcome, _redact(body or "(no output)", config))
 
         if envelope.get("ok"):
             logging.info(f"🏁 ESPHomer {action} complete: success=true")
         else:
-            logging.warning(f"⚠️ ESPHomer {action} did not succeed. {result.get('error', '')}")
+            logging.warning("ESPHomer %s failed", action)
 
         # Always trigger downstream agents regardless of success or failure, so a
         # downstream Forker / Raiser can branch on {success} / {returncode}.

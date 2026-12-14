@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # 2026-10-03 — Prompt Flow commentary/input separation
 
-> Latest released version: **[v2.1.1](2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](2026-12-14-v2.2.0.md)**.
 
 
 Source changes, uncommitted. No release executable, installer or database mechanics were rebuilt or changed. The checkout was clean before this request. The adjacent `2026-10-03-prompt-commentary-input.patch` captures the complete changed blocks and the new visible browser harness for a precise manual rollback. Do not reset the working tree or reverse unrelated later edits.

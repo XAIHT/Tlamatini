@@ -14,7 +14,7 @@
 #
 # ZERO-CONFIG: leave arduino_cli_executable blank with auto_bootstrap: true and Arduiner
 # DOWNLOADS the arduino-cli binary itself (the platform release archive from
-# downloads.arduino.cc), unzips it into a per-user dir, runs `config init` + `core
+# the pinned Arduino CLI 1.6.0 release), verifies its SHA-256, then runs `config init` + `core
 # update-index`, and is ready — the end user installs only the board USB driver + Tlamatini.
 # (arduino-cli is a Go binary; there is no pip package, so the bootstrap is a binary
 # download, NOT a pip install like ESP32er.)
@@ -87,6 +87,7 @@ preflight: true
 #   esp32:esp32:esp32  esp32:esp32:esp32:FlashSize=4M  rp2040:rp2040:rpipico
 #   Use action='device_list' (connected board) or action='boards' to discover it.
 fqbn: "arduino:avr:uno"
+core_version: ""       # Core pin. AVR defaults to 1.8.8.
 # sketch_path — the sketch folder (holds <folder>.ino). Set by create_project.
 sketch_path: ""
 # auto_core_install — when true (default), if the FQBN's platform/core is not installed,
@@ -119,6 +120,7 @@ port: ""               # upload/monitor: serial port (e.g. "COM3"); '' = arduino
 programmer: ""         # upload: -P programmer (only for raw-ISP/JTAG paths, e.g. "atmel_ice")
 baud: 115200           # monitor: serial baud rate (passed as --config baudrate=)
 monitor_seconds: 10    # monitor / monitor_session: how long to drain serial before stopping
+expected_output: ""    # Exact device text required for firmware verification
 
 # ── Connection fields ────────────────────────────────────────────────────
 source_agents: []      # upstream agents (canvas connection tracking)

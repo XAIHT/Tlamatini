@@ -8,7 +8,11 @@
 -->
 # Tlamatini
 
-> Latest released version: **[v2.1.1](docs/changes/2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](docs/changes/2026-12-14-v2.2.0.md)**.
+
+## v2.2.0 — Board selection and firmware verification
+
+Choose the board and framework before building. The four hardware agents report compilation, upload and device output separately. ESPHomer keeps credentials in a local secrets file by default. [Hardware guide](docs/firmware-development.md) · [Release notes](docs/changes/2026-12-14-v2.2.0.md)
 
 ## v2.1.1 — Updated assistant guide
 
@@ -1185,7 +1189,7 @@ When the migrations finish and you have a superuser, run the server (chapter 7).
 
 ### Path B — Pre-built one-click installer (end users)
 
-This book covers **v2.1.1**. Tlamatini distinguishes voice input from text on each turn. In Voice Mode she waits until you finish a long request: once you have talked for about 5 seconds, only the sound gate's silence ends your turn, for up to three minutes. Click **Talk** while her avatar is speaking and the avatar stops at once, and when you tick a toolbar checkbox her avatar and Voice Mode say the same words about it. The setup windows install to exactly the folder you type, and **Abort installation** undoes everything. While she works you can steer her with the **Steer** button beside **Cancel**, or with Enter. In Voice Mode you can give spoken commands, run Multi-Turn and answer Ask Execs by voice, and choose her voice in Config → Voice Mode, and she hears you on the graphics card when there is one. You can also talk over her, and her speech model loads from this computer. Steering lets you type while she works. Voice Mode adds a hands-free spoken conversation that she answers sentence by sentence. Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. Obtain the intended package from [Tlamatini Releases](https://github.com/XAIHT/Tlamatini/releases) and verify its version before installing.
+This book covers **v2.2.0**. Tlamatini distinguishes voice input from text on each turn. In Voice Mode she waits until you finish a long request: once you have talked for about 5 seconds, only the sound gate's silence ends your turn, for up to three minutes. Click **Talk** while her avatar is speaking and the avatar stops at once, and when you tick a toolbar checkbox her avatar and Voice Mode say the same words about it. The setup windows install to exactly the folder you type, and **Abort installation** undoes everything. While she works you can steer her with the **Steer** button beside **Cancel**, or with Enter. In Voice Mode you can give spoken commands, run Multi-Turn and answer Ask Execs by voice, and choose her voice in Config → Voice Mode, and she hears you on the graphics card when there is one. You can also talk over her, and her speech model loads from this computer. Steering lets you type while she works. Voice Mode adds a hands-free spoken conversation that she answers sentence by sentence. Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. Obtain the intended package from [Tlamatini Releases](https://github.com/XAIHT/Tlamatini/releases) and verify its version before installing.
 
 1. Open the unzipped folder.
 2. Double-click **`Installer.exe`**.
@@ -2160,10 +2164,10 @@ This reference covers all 93 workflow agents. See `25 for Parametrizer, `57 for 
 | **Blenderer** | Drives a running Blender through the OFFICIAL Blender MCP add-on's TCP socket (`localhost:9876`). Unlike Unreal's verb-dispatch protocol the Blender wire format is a **code-execution** protocol — each run sends `{"type":"execute","code":<python>}` (NUL-framed) and Blender runs that Python — so instead of forcing you to hand-write `bpy`, Blenderer exposes a rich `command` catalog: passthrough `execute_code`; read-only `ping` / `scene_info` / `get_objects` / `get_object_detail` / `blendfile_summary`; and mutating/output `create_object` (cube/sphere/cylinder/cone/plane/monkey/torus) / `delete_object` / `set_material` / `screenshot` / `render` (file outputs default under `<app>/Temp`). Self-contained: Tlamatini speaks the add-on socket DIRECTLY with a stdlib NUL-byte socket, skipping blender.org's `blmcp` bridge and its bare chat client, so the whole canvas / Multi-Turn / Exec-Report / Parametrizer stack sits on top. Requires Blender running with the add-on enabled, "Online access" on and the server started — the agent does not launch Blender. Captures the reply into an `INI_SECTION_BLENDERER<<<` block and always triggers `target_agents` on success or failure. Canvas counterpart of the `chat_agent_blenderer` Multi-Turn tool. |
 | **Reviewer** | LLM-powered code reviewer. Resolves a `git diff` for `repo_path` (`diff_ref` like `HEAD~1` / `origin/main`, or empty = uncommitted working-tree + staged changes), sends it to an Ollama model with a senior-engineer prompt, and emits an `INI_SECTION_REVIEWER<<<` block whose first field is a `verdict` (`APPROVE` / `REQUEST_CHANGES` / `COMMENT`). Always triggers `target_agents`, so a downstream Forker can branch on `{verdict}`. Canvas counterpart of the `code-review` skill. |
 | **Analyzer** | Deterministic static-analysis / security scanner (no LLM). Runs whichever of `bandit` / `semgrep` / `ruff` / `eslint` / `gitleaks` / `pip-audit` are on PATH over `target_path`, aggregates findings, and emits an `INI_SECTION_ANALYZER<<<` block whose `status` is `clean` / `findings` / `error` and whose `total_findings` is routable. Always triggers `target_agents`, so a downstream Forker can gate on `{status}` / `{total_findings}`. Canvas counterpart of the `security-audit` skill. |
-| **STM32er** | STM32 firmware bridge to the **STM32 Template Project MCP** (`https://github.com/XAIHT/STM32TemplateProjectMCP`), driven through a self-contained inline MCP stdio JSON-RPC client (no `mcp` dependency in the pool). It scaffolds, builds, flashes, and observes STM32F407VG firmware. `action` ∈ the **23 MCP tools** + 2 composites (`serial_session`, `live_monitor`) + 2 meta (`bootstrap`, `validate`). **Zero-config auto-bootstrap**: with no on-disk `server_script` (the default is now empty), STM32er DOWNLOADS the MCP itself — a shallow `git clone`, falling back to the GitHub zip when git is absent — into `%LOCALAPPDATA%/Tlamatini/STM32TemplateProjectMCP`, pip-installs `mcp` + `pyserial` if missing, and validates the install, so the user only ever installs **STM32CubeIDE + Tlamatini** (`action: bootstrap`; config keys `auto_bootstrap` / `mcp_repo_url` / `mcp_ref` / `mcp_install_dir` / `auto_update` / `pip_install`). **Safety preflight** (critical-mission fail-safe): it validates the compiler / CubeIDE / make / programmer / ST-LINK driver + probe / device family before any compile or flash and REFUSES rather than mis-build or mis-flash — a compile needs no board, while flash / erase / reset / serial / SWD / `live_*` require a connected ST-LINK, and a cross-STM32F-family device is refused (`action: validate`; config keys `preflight`, `device`). The MCP template is still STM32F407VG-specific, so STM32er safely refuses other families (a multi-family fork is future work). Emits an `INI_SECTION_STM32ER<<<` block and always triggers `target_agents`. Canvas counterpart of the `chat_agent_stm32er` Multi-Turn tool. The first of the microcontroller-firmware trio (STM32er drives an MCP **server**; ESP32er and Arduiner drive a CLI **directly**). **Serial caveat:** on the STM32F4-Discovery family (incl. the STM32F407G-DISC1) the on-board ST-LINK does **not** bridge its USB Virtual COM Port to the MCU's USART pins (unlike *Nucleo* boards), so a `serial_session` read of the VCP returns nothing even while the firmware runs — to capture USART2 output (PA2 = TX / PA3 = RX) you must wire an external USB-TTL adapter; the SWD `live_monitor` proof needs no wiring. (See the demo nuance in the changelog.) |
-| **ESP32er** | ESP32 firmware bridge built on **PlatformIO Core** (`https://platformio.org`). Unlike STM32er — which drives a separate MCP server because STM32CubeIDE has no unified CLI — PlatformIO already ships a complete `pio` CLI, so ESP32er invokes `pio` subcommands **directly** (the Kalier / Executer pattern; **no MCP server**) over a stdlib-only agent (`subprocess` + `urllib`, no `pio` dependency in the pool). `action` selects ONE capability per run across environment/meta (`bootstrap`, `validate`, `system_info`, `boards`), project lifecycle (`create_project`, `write_source`, `read_source`, `list_sources`, `clean`), build & flash (`build`, `upload`, `build_and_upload`, `list_artifacts`, and the one-call composite **`scaffold_build_upload`** = create→write→build→upload→optional-monitor in a single run — fail-safe: it skips only the upload leg with a "built OK" result when no board is connected), serial HIL (`device_list`, `monitor`, `monitor_session` = upload→monitor), and packages/QA (`pkg_install`, `pkg_list`, `pkg_update`, `check`, `test`). **Zero-config auto-bootstrap**: with no on-disk `pio_executable` and `auto_bootstrap: true`, ESP32er downloads PlatformIO Core itself (the official `get-platformio.py` installer, with a `pip install platformio` fallback) into `%LOCALAPPDATA%/Tlamatini/platformio`, so the user installs **only the board USB driver + Tlamatini**. **Safety preflight** (fail-safe): before any build/upload it validates `pio` is resolvable + a `platformio.ini` exists, and for an upload/monitor that a serial port is connected (`pio device list`; ESP32 flashes over its onboard USB-serial bootloader so no external JTAG probe is needed for upload) — and REFUSES rather than run a build/upload that cannot succeed; a non-espressif32 platform is a warning, not a refusal. Emits an `INI_SECTION_ESP32ER<<<` block (`action`, `tool`, `ok`, `returncode`, `success`, `project_dir`, `port`, `environment`, `stage`, `response_body`) and always triggers `target_agents` so a Forker can branch on `{success}` / `{returncode}`. Note: the FIRST build downloads the espressif32 platform + toolchain (hundreds of MB). Canvas counterpart of the `chat_agent_esp32er` Multi-Turn tool. (See the ESP32 Template Project in bonus chapter `58.) |
-| **Arduiner** | Arduino firmware bridge built on the **Arduino CLI** (`https://arduino.github.io/arduino-cli/`). The third microcontroller agent and the direct-CLI sibling of ESP32er: like PlatformIO's `pio`, `arduino-cli` is itself a complete CLI, so Arduiner invokes `arduino-cli` subcommands **directly** (**no MCP server**) over a stdlib-only agent (`subprocess` + `urllib` + `zipfile`/`tarfile`). **The microcontroller is selected by `fqbn`** (Fully Qualified Board Name, e.g. `arduino:avr:uno`, `arduino:avr:mega2560`, `esp32:esp32:esp32`); `port` + `baud` set the upload/monitor link. `action` selects ONE capability per run across environment/meta (`bootstrap`, `validate`, `system_info`, `boards`, `device_list`), cores & libraries (`core_update_index`, `core_search`, `core_list`, `core_install`, `core_uninstall`, `lib_update_index`, `lib_search`, `lib_list`, `lib_install`), project lifecycle (`create_project`, `write_source`, `read_source`, `list_sources`), build & flash (`build`, `upload`, `build_and_upload`, `clean`, `list_artifacts`), and serial HIL (`monitor`, `monitor_session` = upload→monitor). **Zero-config auto-bootstrap**: with no on-disk `arduino_cli_executable` and `auto_bootstrap: true`, Arduiner downloads the arduino-cli binary itself (the platform release archive from `downloads.arduino.cc`, unzipped into `%LOCALAPPDATA%/Tlamatini/arduino-cli`) then runs `config init` + `core update-index` — a binary download, not a pip install — so the user installs **only the board USB driver + Tlamatini**. **Auto-core-install**: arduino-cli does NOT auto-install platforms on compile, so before a build/upload Arduiner derives the FQBN's platform and, when missing and `auto_core_install: true`, runs `core update-index` + `core install` (honoring `additional_urls` for third-party ESP32/STM32/RP2040 cores); when off it REFUSES with the exact `core install` to run. **Safety preflight** (fail-safe): validates `arduino-cli` is resolvable + a sketch (`.ino`) + an FQBN exist, and for an upload/monitor that a serial port is connected (`arduino-cli board list`); a malformed FQBN is a warning, not a refusal. **Uniform template project**: `create_project` scaffolds from the bundled `ArduinoTemplateProject/` (the Arduino analog of the STM32 / ESP32 templates), renames the `.ino`, and stamps the FQBN/port into the template's `sketch.yaml` profile. Emits an `INI_SECTION_ARDUINER<<<` block (`action`, `tool`, `ok`, `returncode`, `success`, `fqbn`, `port`, `sketch_path`, `stage`, `response_body`) and always triggers `target_agents`. Note: the FIRST core install + compile downloads the board toolchain so it is slow. Canvas counterpart of the `chat_agent_arduiner` Multi-Turn tool. |
-| **ESPHomer** | ESPHome smart-home device-firmware bridge for ESP32 / ESP8266 / RP2040 / BK72xx, built on the **`esphome` CLI** (`https://esphome.io`) — the fourth microcontroller-firmware agent and the odd one out: where STM32er / ESP32er / Arduiner author source code, ESPHomer authors **configuration** (a device is a `*.yaml` file, **NO C++**). Like ESP32er and Arduiner it drives the CLI **directly** (**no MCP server**) over a stdlib-only agent (`subprocess` + `glob`). `action` selects ONE capability per run across environment/meta (`bootstrap`, `validate`, `version`), device-YAML lifecycle (**`new_config`** — a built-in headless generator that writes a minimal valid device YAML from `name` / `platform` / `board` / `wifi_ssid` / `wifi_password` / `led_pin`, the unattended replacement for `esphome wizard` — `write_config`, `read_config`, `config`, `clean`), build & flash (`compile`, `upload`, `run`, `list_artifacts`, and the one-call composite **`scaffold_compile_upload`** = author→config→compile→upload→optional-logs in a single run — fail-safe: it skips only the upload leg with a "compiled OK" result when no board is connected), and serial/OTA HIL (`logs`). **Zero-config auto-bootstrap**: with no on-disk `esphome_executable` and `auto_bootstrap: true`, ESPHomer `pip install esphome` into Tlamatini's own carried Python — no IDE, no Go binary, no installer script — so the user installs **only the board USB driver + Tlamatini**. **Safety preflight** (fail-safe): before any compile/upload it validates `esphome` is resolvable + a device YAML exists, and for an upload/logs/run that a serial port is connected OR an OTA host is supplied in `port` (ESPHome's first flash is USB-serial; after that, every generated device's `ota:` block lets you re-flash over WiFi by passing the device IP as `port`) — and REFUSES rather than run a build that cannot succeed. Emits an `INI_SECTION_ESPHOMER<<<` block (`action`, `tool`, `ok`, `returncode`, `success`, `config_path`, `name`, `port`, `stage`, `response_body`) and always triggers `target_agents`. Note: the FIRST compile downloads the platform + toolchain (via PlatformIO under the hood) so it is slow. Canvas counterpart of the `chat_agent_esphomer` Multi-Turn tool. (See bonus chapter `60.) |
+| **STM32er** | STM32er checks the exact board and framework before building with PlatformIO. Use board=nucleo_f411re or bluepill_f103c8 only for that board. An MCU name alone cannot identify a board. Use stm32_backend=platformio for board projects. Only the matching STM32F407VG template belongs to template_mcp. C031C6 supports Arduino and STM32Cube. H563ZI supports Arduino but has no STM32Cube profile. Check the programmer before a flash. |
+| **ESP32er** | ESP32er creates Arduino or native ESP-IDF projects with PlatformIO. Set project_dir, board, framework and platform_profile. For ESP32-S3 or ESP32-C6, choose the exact board ID. The D1 mini uses espressif8266. Use create_project and build before upload. Use scaffold_build_upload for a combined operation. Select the port explicitly if more than one is present. |
+| **Arduiner** | Arduiner uses Arduino CLI 1.6.0 for managed installations. Set sketch_path, the full fqbn, core_version and the port. Classic Uno uses arduino:avr:uno with AVR 1.8.8. Run device_list, create_project and build before upload. monitor_session uses the same selected port and programmer. |
+| **ESPHomer** | ESPHomer builds ESPHome projects. Use new_config with config_path and board, then config and compile. Select esp-idf for C6. Generated devices use encrypted API and OTA. Keep Wi-Fi credentials and each encryption key in secrets.yaml. Never include real passwords or keys in a prompt. Use scaffold_compile_upload only with a confirmed target. |
 | **Torrenter** | Manages account-owned downloads through Jobs. See the [Torrenter guide](docs/torrenter.md). |
 
 ## Cryptography (post-quantum)
@@ -2301,7 +2305,7 @@ Each wrapped tool launches an isolated, sequenced runtime copy of a workflow age
 | **Archives & decompilation** | `chat_agent_j_decompiler`, `chat_agent_de_compresser` |
 | **Game engines** | `chat_agent_unrealer` (drives an Unreal Engine 5 editor via the Unreal MCP plugin's TCP socket; canvas counterpart is the Unrealer workflow agent — see `57) |
 | **3D / DCC** | `chat_agent_blenderer` (drives Blender via the official Blender MCP add-on's TCP socket — a code-execution protocol with a rich action catalog; canvas counterpart is the Blenderer workflow agent — see `59) |
-| **Embedded / firmware** | `chat_agent_stm32er` (scaffolds / builds / flashes / observes STM32F407VG firmware through the STM32 Template Project MCP — 23 MCP tools + `serial_session` / `live_monitor` composites + `bootstrap` / `validate` meta-actions; zero-config auto-bootstrap downloads the MCP itself, and a safety preflight refuses to compile or flash on a bad toolchain / missing ST-LINK / wrong device family; canvas counterpart is the STM32er workflow agent), `chat_agent_esp32er` (ESP32 firmware via PlatformIO `pio` CLI directly — **no MCP server**; `scaffold_build_upload` collapses create→write→build→upload into one run; zero-config `get-platformio.py` bootstrap + serial-port preflight; canvas counterpart is the ESP32er workflow agent), `chat_agent_arduiner` (Arduino firmware via `arduino-cli` directly — **no MCP server**; MCU chosen by `fqbn`; zero-config arduino-cli binary bootstrap + auto-core-install; ships an ArduinoTemplateProject scaffold; canvas counterpart is the Arduiner workflow agent) |
+| **Embedded development** | `chat_agent_esp32er`, `chat_agent_arduiner`, `chat_agent_stm32er`, `chat_agent_esphomer`. Start with validate and choose an explicit target before a write. Preserve existing projects. Inspect build_status, upload_status and verification_status separately. A skipped upload leaves the device unverified. For a monitor use expected_output to check a literal build marker. Never reflash solely because monitoring failed. |
 | **Web & browser** | `chat_agent_playwrighter` (drives a real browser through a scripted step list — login, forms, clicks, waits, extraction, screenshots, asserts, downloads; canvas counterpart is the Playwrighter workflow agent) |
 | **Web, monitoring, APIs and prompts** | `chat_agent_crawler`, `chat_agent_monitor_log`, `chat_agent_monitor_netstat`, `chat_agent_apirer`, `chat_agent_prompter` |
 | **Documents and editing** | `chat_agent_editor`, `chat_agent_pdfer`, `chat_agent_pptxer`, `chat_agent_latexer` |
@@ -3045,7 +3049,7 @@ Requires `pkg.zip` and `Uninstaller.exe` from steps 1 and 2. Builds `install.py`
 
 ## 48. Versioning
 
-Tlamatini follows [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH`. The latest released version is **2.1.1**. Keep current documentation and manifests synchronized with that one version; the build resolves the same number from an explicit override or the Git tag and embeds it in all three artifacts described in `47.
+Tlamatini follows [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH`. The latest released version is **2.2.0**. Keep current documentation and manifests synchronized with that one version; the build resolves the same number from an explicit override or the Git tag and embeds it in all three artifacts described in `47.
 
 ### What the three numbers mean
 
@@ -3066,7 +3070,7 @@ python build_uninstaller.py
 python build_installer.py
 ```
 
-All three build scripts pick the tag up from `git describe --tags` automatically. The final artefact lands in `dist/Tlamatini_Release_v2.1.1/`, named for the version so the file you hand to a user is unambiguous before they even unzip it. The latest released version is `2.1.1`; pass `--version 2.1.1` to the complete wrappers to pin that number. Tlamatini deliberately never puts a `.devN`, `+gSHA` or `.dirty` suffix into its version string — it always reports the base tag, which is the designed behaviour described in `VERSIONING.md`. That is exactly why the five commands above start with `git status` on a clean tree: a release cut from a dirty tree would ship a version number that says nothing about what is actually inside it.
+All three build scripts pick the tag up from `git describe --tags` automatically. The final artefact lands in `dist/Tlamatini_Release_v2.2.0/`, named for the version so the file you hand to a user is unambiguous before they even unzip it. The latest released version is `2.2.0`; pass `--version 2.2.0` to the complete wrappers to pin that number. Tlamatini deliberately never puts a `.devN`, `+gSHA` or `.dirty` suffix into its version string — it always reports the base tag, which is the designed behaviour described in `VERSIONING.md`. That is exactly why the five commands above start with `git status` on a clean tree: a release cut from a dirty tree would ship a version number that says nothing about what is actually inside it.
 
 ### Where the version shows up in a running install
 
@@ -3074,8 +3078,8 @@ The build computes the version once and bakes it into four surfaces:
 
 - **`Tlamatini/agent/_version.py`** — generated at build time, gitignored, read at runtime by `agent.version.get_version()`. This is what every in-process surface reads.
 - **Win32 `VERSIONINFO`** — `Tlamatini.exe`, `Installer.exe`, and `Uninstaller.exe` all carry the version in their resource fork. Right-click the file → Properties → Details → ProductVersion.
-- **Release folder name** — `dist/Tlamatini_Release_v2.1.1/`.
-- **Runtime surfaces** — the About dialog renders `Tlamatini v{{ version }}` (Django context processor); after the release tag/build, the startup banner prints `--- [VERSION] Tlamatini 2.1.1` to both the console and `tlamatini.log`; `GET /agent/version/` returns `{"version":"2.1.1","commit":"abc1234","date":"…","source":"generated"}` as an **open** endpoint suitable for a health-check.
+- **Release folder name** — `dist/Tlamatini_Release_v2.2.0/`.
+- **Runtime surfaces** — the About dialog renders `Tlamatini v{{ version }}` (Django context processor); after the release tag/build, the startup banner prints `--- [VERSION] Tlamatini 2.2.0` to both the console and `tlamatini.log`; `GET /agent/version/` returns `{"version":"2.2.0","commit":"abc1234","date":"…","source":"generated"}` as an **open** endpoint suitable for a health-check.
 
 If the four surfaces ever disagree, your build was run with a stale `$env:TLAMATINI_VERSION` or against an out-of-date `_version.py` — clear them and re-run `build.py`.
 
@@ -3646,37 +3650,13 @@ The **Keyboarder** agent sends Windows input to a bound window. Use `input_mode:
 
 ---
 
-# Bonus Chapter — ` 58. The ESP32 Template Project — a known-good ESP32 firmware baseline for ESP32er
+# 58. ESP32 projects with PlatformIO
 
-This bonus chapter documents the **ESP32 Template Project** — a small, standalone
-PlatformIO project that blinks an ESP32's onboard LED and prints the LED state
-over the serial port. It is the ESP32 counterpart of the **STM32 Template Project
-MCP** (the project STM32er drives): a clean, version-controlled,
-*guaranteed-to-compile* starting point that Tlamatini's **ESP32er** agent can
-build, flash and monitor, and that you can equally use on its own from the
-command line or the VS Code PlatformIO IDE.
+## 58.1. Choose the board and framework
 
-> **Read this if** you want to prove an ESP32 board + toolchain are healthy before
-> writing real firmware, or you want a baseline ESP32er can drive end-to-end
-> (build → upload → monitor), or you want to publish your own ESP32 firmware
-> starter to GitHub.
+ESP32er creates Arduino or native ESP-IDF projects with PlatformIO. Set project_dir, board, framework and platform_profile. For ESP32-S3 or ESP32-C6, choose the exact board ID. The D1 mini uses espressif8266. Use create_project and build before upload. Use scaffold_build_upload for a combined operation. Select the port explicitly if more than one is present.
 
-## 58.1. Why a separate template project at all?
-
-ESP32er and STM32er solve the same problem — "let Tlamatini scaffold, build,
-flash and observe embedded firmware" — but through deliberately different plumbing:
-
-| | **STM32er** | **ESP32er** |
-|---|---|---|
-| Toolchain driver | A separate **MCP server** (the STM32 Template Project MCP), because STM32CubeIDE has no single unified CLI. | The **`pio` CLI directly** — PlatformIO already ships a complete command line, so there is **no MCP server**. |
-| What gets downloaded | The MCP repo (`git clone`/zip) + its Python deps. | PlatformIO Core itself (the official `get-platformio.py` installer), once. |
-| The "template project" | Lives *inside* the MCP repo and is F407VG-specific. | Is a self-contained project (`ESP32TemplateProject`) **bundled with ESP32er and copied by `create_project`**, and also kept standalone for publication as its own repository; board-and-framework agnostic by editing one file. |
-
-So the ESP32 Template Project is intentionally a **plain PlatformIO project**, not
-a server. ESP32er does not embed it — ESP32er can either point at a checkout of it
-(set `project_dir`) or scaffold an equivalent one from scratch with
-`action: create_project`. This repository is the **reference shape** that scaffold
-produces, kept as a maintained, CI-tested baseline.
+The independent ESP32TemplateProject example uses esp32dev, Arduino and GPIO 2. ESP32er generates source for the selected framework when creating another project. Native ESP-IDF uses app_main and CMake.
 
 ## 58.2. Where it lives and what's in it
 
@@ -3749,33 +3729,13 @@ To target a different ESP32 variant, run `pio boards espressif32`, change
 `board =` in `platformio.ini` (e.g. `esp32-s3-devkitc-1`, `esp32-c3-devkitm-1`),
 and — if the LED is on another pin — change `-DBLINK_LED_PIN=`.
 
-## 58.4. Driving it from ESP32er (the Tlamatini way)
+## 58.4. Build before connecting the board
 
-ESP32er auto-bootstraps PlatformIO Core if it is missing, so the only thing you
-install is the board's USB driver + Tlamatini. Point ESP32er at the project by
-setting its `project_dir` to the folder that holds `platformio.ini`, then run one
-`action` per invocation:
+`board=esp32-s3-devkitc-1 · framework=espidf · create_project → build → list_artifacts`
 
-| ESP32er `action` | Effect on this project |
-|---|---|
-| `validate` | Preflight — confirms `pio` resolves, `platformio.ini` exists, and (for hardware actions) a serial port is connected. Refuses fail-safe rather than mis-run. |
-| `build` | `pio run` — compiles `src/main.cpp`. Needs no board. |
-| `upload` / `build_and_upload` | `pio run -t upload` — flashes over USB. Requires a connected serial port. |
-| `monitor` | A bounded `pio device monitor` window (`monitor_seconds`, default 10 s). |
-| `monitor_session` | Composite: upload, then monitor — the end-to-end "flash and watch it blink" proof in one run. |
-| `write_source` / `read_source` / `list_sources` | Author / inspect files under `project_dir` — e.g. edit `src/main.cpp` to change the blink rate. |
+Start with validate and choose an explicit target before a write. Preserve existing projects. Inspect build_status, upload_status and verification_status separately. A skipped upload leaves the device unverified. For a monitor use expected_output to check a literal build marker. Never reflash solely because monitoring failed.
 
-A natural Multi-Turn chat prompt:
-
-> *Using ESP32er, build and upload the ESP32TemplateProject at
-> `C:\Development\ESP32TemplateProject` to my board on COM5, then monitor the
-> serial port for 8 seconds and show me the LED log.*
-
-ESP32er emits an `INI_SECTION_ESP32ER` block for every run (fields `action`,
-`tool`, `ok`, `returncode`, `success`, `project_dir`, `port`, `environment`,
-`stage`) and **always** triggers its `target_agents`, so a downstream Forker can
-branch on `{success}` / `{returncode}` — making this template the first node of a
-larger firmware CI flow on the canvas.
+The [firmware guide](docs/firmware-development.md) covers port selection, legacy projects and verification after upload.
 
 ## 58.5. Publishing it to GitHub
 
@@ -3804,7 +3764,9 @@ compiles the firmware on every push so the template never silently rots. The
 template has been verified to build clean with **PlatformIO Core 6.1.19** (it
 produces `firmware.bin` + `firmware.elf`).
 
-## 58.6. Why `create_project` copies this template (2026-09-15)
+## 58.6. Template history (2026-09-15)
+
+> This section records earlier behavior. See 58.1 and 58.4 for version 2.2.0.
 
 For a while this chapter described a template that ESP32er did not actually use.
 `action: create_project` ran a bare `pio project init -d <dir> -b <board>`, and it
@@ -4040,21 +4002,13 @@ Hold one picture in your head and the rest follows: **a device is a `*.yaml` fil
 
 That is the whole lifecycle. The granular actions walk it one step at a time; the composite `scaffold_compile_upload` walks the whole thing in a single call. There is no "project directory full of source" to reason about, no linker script, no `fqbn` — just a path to one YAML file (`config_path`) that every step shares.
 
-## 60.4. Zero-config: you install only the USB driver
+## 60.4. Managed setup
 
-The operator promise that runs through every firmware agent in this book holds here too, and is if anything simpler. With `esphome_executable` left blank (the default), ESPHomer **installs ESPHome itself** — `pip install esphome` — the first time it needs it. There is no separate IDE to download as with STM32CubeIDE, no Go binary to fetch as with arduino-cli, no installer script as with PlatformIO; ESPHome is *just a Python package*, and Tlamatini already carries a Python. You run `action='bootstrap'` to do it explicitly, or trust `auto_bootstrap` (default `true`) to do it lazily on first use.
+ESPHomer builds ESPHome projects. Use new_config with config_path and board, then config and compile. Select esp-idf for C6. Generated devices use encrypted API and OTA. Keep Wi-Fi credentials and each encryption key in secrets.yaml. Never include real passwords or keys in a prompt. Use scaffold_compile_upload only with a confirmed target.
 
-The only thing the *human* installs is the board's USB-serial driver (so the first flash can find the board) and Tlamatini. The first `compile` afterwards is slow — once — because ESPHome, through PlatformIO underneath, downloads the platform and toolchain. Every compile after that is quick. The FlowHypervisor knows this and will not flag a long *first* compile as stuck while download progress keeps printing (see its **ESPHOMER SPECIAL NOTES**).
+## 60.5. Device selection
 
-## 60.5. The fail-safe preflight
-
-Before ESPHomer compiles or uploads anything, it runs the same kind of safety gate its siblings run — refusing, rather than producing a doomed build. `action='validate'` reports the whole environment without building; every build/upload action runs the gate implicitly. The rules:
-
-- `esphome` must be resolvable (or bootstrappable).
-- For anything that touches the YAML — `config`, `compile`, `upload`, `logs`, `clean`, `list_artifacts` — the device YAML must exist. (Don't have one? `new_config` or `write_config` first.)
-- For anything that touches **hardware** — `upload`, `run`, `logs` — a serial port must be physically connected **or** an OTA host must be supplied in `port`. ESPHome's first flash is always over USB-serial; *after* that, because every generated device carries an `ota:` block, you can update it over WiFi by passing the device's IP as `port`. ESPHomer treats a `port` that looks like a hostname or IP as an OTA target and waives the serial requirement.
-
-A refusal is **not a crash**. A `stage: preflight` section that says "No serial port detected and no OTA host given" is the gate working exactly as designed — routable evidence a downstream Forker can branch on, never an error to flag.
+Start with validate and choose an explicit target before a write. Preserve existing projects. Inspect build_status, upload_status and verification_status separately. A skipped upload leaves the device unverified. For a monitor use expected_output to check a literal build marker. Never reflash solely because monitoring failed.
 
 ## 60.6. The action catalog, organised the way a builder thinks
 
@@ -4069,81 +4023,15 @@ A refusal is **not a crash**. A `stage: preflight` section that says "No serial 
 
 Because the interactive `esphome wizard` cannot run unattended, ESPHomer ships its own **`new_config`** generator — the headless replacement. Give it a `name`, a `platform` (`esp32` / `esp8266` / `rp2040` / `bk72xx`), optionally a `board`, `led_pin`, and WiFi credentials, and it writes a minimal, *valid* device YAML to `config_path`. One call, and a flashable device exists.
 
-## 60.7. The smallest possible device — "hello, light"
+## 60.7. First device with encryption
 
-Here is the canonical first device, the one this book opened its ESPHomer story with: an on/off light on the board's onboard LED, exposed over the native API so a hub — and therefore your phone — can toggle it. Ask Tlamatini, with only the **Multi-Turn** toggle ticked:
+`board=esp32-c6-devkitc-1 · framework=esp-idf · use_secrets=true · new_config → config → compile`
 
-> *"Make me a phone-controlled light on an ESP32 at `<my Templates dir>/light/tlamatini-light.yaml`, compile it, and flash it to the board."*
+Use a separate folder for each device. Edit Wi-Fi entries privately in secrets.yaml. Check the GPIO and run config before compiling. The API key also protects OTA. Keep a private backup of the keys.
 
-ESPHomer calls `new_config`, and the file it writes is this:
+## 60.8. Compile and upload
 
-```yaml
-esphome:
-  name: tlamatini-light
-esp32:
-  board: esp32dev
-  framework:
-    type: arduino
-logger:
-api:                    # the hub discovers and controls the device over this
-ota:
-  - platform: esphome   # push new firmware over WiFi after the first USB flash
-wifi:
-  ssid: "YOUR_WIFI_SSID"
-  password: "YOUR_WIFI_PASSWORD"
-output:
-  - platform: gpio
-    pin: GPIO2          # onboard LED on most ESP32 DevKitC boards
-    id: light_output
-light:
-  - platform: binary
-    name: "Tlamatini Light"   # the entity your phone toggles
-    output: light_output
-```
-
-Edit the two WiFi lines, and the rest of the lifecycle — `config`, `compile`, `upload` — needs nothing but that one `config_path`. Adopt the device into Home Assistant, open the app, and the toggle labelled **Tlamatini Light** is the GPIO2 LED. You have built a smart-home device, and you never opened a C++ file. (This exact file ships in the repository at `agent/agents/esphomer/ESPHomeTemplateProject/tlamatini-light.yaml` as a known-good baseline.)
-
-Want a sensor instead of a light? ESPHome's modularity means you just *list* the component — for instance a DHT temperature/humidity sensor becomes:
-
-```yaml
-sensor:
-  - platform: dht
-    pin: GPIO4
-    temperature:
-      name: "Tlamatini Temperature"
-    humidity:
-      name: "Tlamatini Humidity"
-    update_interval: 60s
-```
-
-Hand that to `write_config`, then `compile` and `upload`, and the readings appear on your dashboard. The shape of the work never changes: describe, validate, compile, flash, observe.
-
-## 60.8. The one-call fast path
-
-Most of the time you do not want five round-trips; you want the device built. `scaffold_compile_upload` collapses the whole lifecycle into a single agent run — author (via `new_config`, or `write_config` when you pass `content`), then `config`, then `compile`, then `upload`, then `logs` if you set `monitor_seconds`. It is **fail-safe**: with no board connected it still authors, validates and compiles, and reports *"compiled OK, upload skipped — connect the board and run `upload`"*. One call:
-
-> *"Run ESPHomer with `action='scaffold_compile_upload'`, `config_path='<Templates>/light/tlamatini-light.yaml'`, `name='tlamatini-light'`, `platform='esp32'`, `board='esp32dev'`, `led_pin='GPIO2'`, `port='COM9'`."*
-
-Every run — granular or composite — emits one atomic `INI_SECTION_ESPHOMER` block for the Exec Report and for Parametrizer to mine:
-
-```
-INI_SECTION_ESPHOMER<<<
-action: compile
-tool: compile
-ok: true
-returncode: 0
-success: true
-config_path: C:/.../light/tlamatini-light.yaml
-name: tlamatini-light
-port:
-stage:
-
-INFO Successfully compiled program.
-Linking .esphome/build/tlamatini-light/.pioenvs/.../firmware.bin
->>>END_SECTION_ESPHOMER
-```
-
-A downstream Forker branches on `{success}`; Parametrizer pipes `{config_path}` into the next node. A `success: false` here — a YAML that fails to validate, an upload that finds no port — is content for the next agent to act on, not a Tlamatini fault.
+With `scaffold_compile_upload`, a missing target can return `build_status=succeeded`, `upload_status=skipped` and `success=false`. Use `compile` for a build alone.
 
 ## 60.9. Chaining ESPHomer on the visual canvas
 
@@ -4195,7 +4083,7 @@ The other firmware agents make Tlamatini an *embedded engineer*. ESPHomer makes 
 | **ACPX** | Agent Communication Protocol eXtension — Tlamatini's runtime for spawning external coding-agent CLIs as child processes and brokering them as LLM tools. |
 | **Agent** | An autonomous Python process that performs a specific workflow task. |
 | **Apirer** | HTTP/REST API agent. |
-| **Arduiner** | Tlamatini agent that scaffolds, builds, flashes, and observes Arduino firmware by driving the **Arduino CLI** (`arduino-cli`) directly — no MCP server. The microcontroller is chosen by `fqbn`. Zero-config bootstrap downloads the arduino-cli Go binary + auto-installs the FQBN's core; ships an `ArduinoTemplateProject` scaffold. Available both as the wrapped Multi-Turn tool `chat_agent_arduiner` and as a visual canvas node. The 70th entry in the agent catalog; the direct-CLI sibling of ESP32er. |
+| **Arduiner** | Arduiner uses Arduino CLI 1.6.0 for managed installations. Set sketch_path, the full fqbn, core_version and the port. Classic Uno uses arduino:avr:uno with AVR 1.8.8. Run device_list, create_project and build before upload. monitor_session uses the same selected port and programmer. |
 | **ArduinoTemplateProject** | The bundled Arduino sketch scaffold Arduiner's `create_project` copies and stamps with the chosen FQBN/port in a `sketch.yaml` profile — the Arduino analog of the STM32 Template Project MCP and the ESP32 Template Project. |
 | **Asker** | Interactive A/B path chooser; pauses for user dialog. |
 | **ASGI** | Asynchronous Server Gateway Interface — Python standard for async web servers. |
@@ -4218,7 +4106,7 @@ The other firmware agents make Tlamatini an *embedded engineer*. ESPHomer makes 
 | **Dockerer** | Docker container management agent. |
 | **Drop** | The button on every chat card (2026-09-30) that erases that ONE message from the chat AND from the history the model reads, after a themed confirmation. No reconnect; the messages before and after it stay untouched. A saved note in the `memory` External MCP is separate and stays. |
 | **Embedding** | Numerical vector representation of text for similarity comparison. |
-| **ESP32er** | Tlamatini agent that scaffolds, builds, flashes, and monitors ESP32 firmware by driving **PlatformIO Core** (`pio`) directly — no MCP server (unlike STM32er). Zero-config bootstrap downloads PlatformIO via `get-platformio.py`; the `scaffold_build_upload` composite collapses create→write→build→upload into one run. Available both as the wrapped Multi-Turn tool `chat_agent_esp32er` and as a visual canvas node. The 69th entry in the agent catalog; the direct-CLI sibling of Arduiner. |
+| **ESP32er** | ESP32er creates Arduino or native ESP-IDF projects with PlatformIO. Set project_dir, board, framework and platform_profile. For ESP32-S3 or ESP32-C6, choose the exact board ID. The D1 mini uses espressif8266. Use create_project and build before upload. Use scaffold_build_upload for a combined operation. Select the port explicitly if more than one is present. |
 | **FAISS** | Facebook AI Similarity Search — vector similarity library. |
 | **File-Creator / File-Extractor / File-Interpreter** | File creation / raw-text extraction / LLM-aided document parsing. |
 | **Flow Validation** | Pre-execution structural check (no orphans, no self-connections, terminal agents reachable). |
@@ -4267,12 +4155,12 @@ The other firmware agents make Tlamatini an *embedded engineer*. ESPHomer makes 
 | **RRF** | Reciprocal Rank Fusion — method for combining ranked lists. |
 | **Ruff** | Fast Python linter used by Pythonxer. |
 | **Skill** | Markdown-driven extension package — a directory under `agent/skills_pkg/<name>/` with a `SKILL.md` (YAML frontmatter + body). 27 seed skills ship. |
-| **STM32er** | Tlamatini agent that scaffolds, builds, flashes, and observes STM32F407VG firmware through the STM32 Template Project MCP (`https://github.com/XAIHT/STM32TemplateProjectMCP`), via a self-contained inline MCP stdio JSON-RPC client. Zero-config auto-bootstrap downloads the MCP itself and a safety preflight refuses to build/flash on a bad toolchain or wrong device family. Available both as the wrapped Multi-Turn tool `chat_agent_stm32er` and as a visual canvas node. Joined as the 68th entry in the agent catalog (now 70 with ESP32er #69 and Arduiner #70); the first of the microcontroller-firmware trio (STM32er drives an MCP server; ESP32er and Arduiner drive a CLI directly). |
+| **STM32er** | STM32er checks the exact board and framework before building with PlatformIO. Use board=nucleo_f411re or bluepill_f103c8 only for that board. An MCU name alone cannot identify a board. Use stm32_backend=platformio for board projects. Only the matching STM32F407VG template belongs to template_mcp. C031C6 supports Arduino and STM32Cube. H563ZI supports Arduino but has no STM32Cube profile. Check the programmer before a flash. |
 | **STM32 Template Project MCP** | FastMCP stdio server (`https://github.com/XAIHT/STM32TemplateProjectMCP`) exposing 23 tools for STM32F407VG firmware scaffolding, build, flash, and serial observation. STM32er is a client of it — it does not embed it — and auto-downloads it on first use. |
 | **ESP32 Template Project** | A PlatformIO project that blinks an ESP32's onboard LED and prints the LED state over serial — the ESP32 counterpart of the STM32 Template Project MCP. Unlike the STM32 one it is a plain PlatformIO project, not a server, because ESP32er drives the `pio` CLI directly. It lives in two places: **bundled with ESP32er** (`agent/agents/esp32er/ESP32TemplateProject/`), which `action: create_project` copies and re-stamps with your `board`/`framework`; and standalone at `C:\Development\ESP32TemplateProject`, **published 2026-09-16 as the public repository `https://github.com/XAIHT/ESP32TemplateProject`** (CI green on its first run). ESP32er can equally build/flash/monitor an existing checkout via `project_dir`. See bonus chapter `58. |
 | **ESPHome Template Project** | The ESPHome counterpart: a smart-home baseline of **two** device configs — `tlamatini-light.yaml`, deliberately self-contained, and `tlamatini-sensor.yaml`, showing the multi-device shape with `packages:` and `!secret` — plus a shared `common/base.yaml`, a `secrets.yaml.example` and a `.gitignore`. Bundled with ESPHomer (`agent/agents/esphomer/ESPHomeTemplateProject/`) and copied by `action: scaffold_template`; also standalone at `C:\Development\ESPHomeTemplateProject` for publication. Distinct from `new_config`, which generates ONE device from parameters rather than copying the surrounding structure. See `58.6. |
 | **ESPHome** | The Open Home Foundation system (`https://esphome.io`) that turns ESP32 / ESP8266 / RP2040 / BK72xx boards into smart-home devices from a **simple YAML config — no C++**. It ships the `esphome` CLI (validate / compile / upload over USB or OTA / logs / clean) and exposes devices to a hub (e.g. Home Assistant) over a native API for local control. The foundation ESPHomer is built on. |
-| **ESPHomer** | Tlamatini agent that authors, validates, compiles, uploads, and observes ESPHome smart-home device firmware by driving the `esphome` CLI directly — no MCP server. A device is a YAML file, not a program; ESPHomer ships a built-in `new_config` generator (the headless replacement for `esphome wizard`) and a zero-config `pip install esphome` bootstrap, and runs a fail-safe preflight (serial OR OTA host) before any flash. The fourth microcontroller-firmware agent and the direct-CLI sibling of ESP32er / Arduiner. Available both as the wrapped Multi-Turn tool `chat_agent_esphomer` and as a visual canvas node. See bonus chapter `60. |
+| **ESPHomer** | ESPHomer builds ESPHome projects. Use new_config with config_path and board, then config and compile. Select esp-idf for C6. Generated devices use encrypted API and OTA. Keep Wi-Fi credentials and each encryption key in secrets.yaml. Never include real passwords or keys in a prompt. Use scaffold_compile_upload only with a confirmed target. |
 | **ESPHomeTemplateProject** | The bundled ESPHome sample (`agent/agents/esphomer/ESPHomeTemplateProject/tlamatini-light.yaml`) — a known-good, phone-controllable on/off light on the onboard LED, with the native API / OTA / WiFi blocks — the ESPHome analog of the ESP32 Template Project and the ArduinoTemplateProject. |
 | **PPTXer** | Deck composer — creates editable presentations with embedded media, charts, diagrams, and tables. Offers 36 named treatments (24 automatic + 12 explicit via `nuance`) and 17 font pairings. Measures complete content, paginates dense layouts, and reports geometry/native-render audit findings. [Style guide and dated verification scope](Tlamatini/agent/agents/pptxer/STYLES.md). |
 | **LaTeXer** | LaTeX typesetter for mathematics, bibliographies, cross-references and indexes, with 30 optional visual styles across six families and eight independent document templates. `list_styles` works without TeX; PDF compilation needs a TeX distribution, preferably MiKTeX. [Style guide](Tlamatini/agent/agents/latexer/STYLES.md). |

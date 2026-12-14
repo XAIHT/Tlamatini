@@ -5,9 +5,8 @@
 # discovers over the native API, so you can toggle it from the hub's phone app.
 #
 # Quick start (via ESPHomer, all from chat):
-#   1. Run ESPHomer with action='write_config' and config_path='<a folder>/tlamatini-light.yaml'
-#      and content=<this file>   (or just action='new_config' to generate a fresh one).
-#   2. Edit the wifi: ssid/password below to your network.
+#   1. Use scaffold_template and copy secrets.yaml.example to secrets.yaml.
+#   2. Set Wi-Fi and a unique base64-encoded 32-byte light_api_key in secrets.yaml.
 #   3. Run ESPHomer with action='compile' and config_path=<that path>.
 #   4. Connect the ESP32 over USB, then action='upload' (first flash must be USB;
 #      afterwards OTA works by passing port='<device-ip>').
@@ -19,20 +18,23 @@ esphome:
 esp32:
   board: esp32dev
   framework:
-    type: arduino
+    type: esp-idf
 
 logger:
 
 # Native API — lets a smart-home hub discover and control this device locally.
 api:
+  encryption:
+    key: !secret light_api_key
 
 # Over-the-air updates — push new firmware over WiFi after the first USB flash.
 ota:
   - platform: esphome
+    encryption:
 
 wifi:
-  ssid: "YOUR_WIFI_SSID"
-  password: "YOUR_WIFI_PASSWORD"
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
 
 # A switchable light on GPIO2 (the onboard LED on most ESP32 DevKitC boards).
 # Toggle it from your phone via the hub.

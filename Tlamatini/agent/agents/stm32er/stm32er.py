@@ -64,6 +64,16 @@ import logging
 import threading
 import subprocess
 
+# Pool and isolated chat copies carry the helper locally. Templates share one copy.
+_hw_dir = os.path.dirname(os.path.abspath(__file__))
+if not os.path.isfile(os.path.join(_hw_dir, "tlamatini_hardware.py")):
+    _hw_dir = os.path.dirname(_hw_dir)
+sys.path.insert(0, _hw_dir)
+try:
+    import tlamatini_hardware as hw
+finally:
+    sys.path.pop(0)
+
 # -- conhost.exe orphan guard ------------------------------------------
 # When Tlamatini's runtime launches us with DETACHED_PROCESS we have no
 # console attached. Any child we Popen WITHOUT CREATE_NO_WINDOW makes
@@ -467,25 +477,6 @@ _STM32_FAMILY_PREFIXES = (
 # genuinely F407-only) and any existing references / tests.
 _STM32F_FAMILIES = ("STM32F0", "STM32F1", "STM32F2", "STM32F3", "STM32F4", "STM32F7")
 
-# Families the PlatformIO `ststm32` backend builds today (Phase 1) — the mainstream
-# ST line, incl. the Blue Pill (F1) and the current F407.
-_PIO_SUPPORTED_FAMILIES = frozenset({
-    "STM32F0", "STM32F1", "STM32F2", "STM32F3", "STM32F4", "STM32F7",
-    "STM32G0", "STM32G4", "STM32H7",
-    "STM32L0", "STM32L1", "STM32L4", "STM32WB",
-})
-# Families PlatformIO ststm32 supports only PARTIALLY — attempt, but WARN so a build
-# failure is understood (the ST-native CubeCLT backend, Phase 2/3, is the sure path).
-_PIO_CAVEAT_FAMILIES = frozenset({"STM32L5", "STM32U5", "STM32WL"})
-# Families NOT in the maintained ststm32 platform yet — the pio backend REFUSES them
-# cleanly (fail-safe) and points at the future ST-native CubeCLT backend (Phase 2/3),
-# rather than mis-building. STM32N6 additionally needs external-flash boot + signing.
-_PIO_UNSUPPORTED_FAMILIES = frozenset({
-    "STM32C0", "STM32H5", "STM32U0", "STM32WBA", "STM32N6",
-})
-
-# STMicroelectronics ST-LINK USB Vendor ID — how STM32 boards enumerate their debug
-# probe / VCP (Nucleo & Discovery expose an ST-LINK VCP with this VID).
 _STLINK_USB_VID = "0483"
 
 
@@ -1379,6 +1370,11 @@ def _probe_stlink(programmer_cli: str, env: dict) -> dict:
     text = (out or "") + "\n" + (err or "")
     result["rc"] = rc
     result["detail"] = text[-800:]
+    serials = re.findall(r"ST-?LINK\s+SN\s*[:=]\s*(\S+)", text, re.I)
+    count = len(serials) or len(re.findall(r"ST-?Link\s+Probe\s*\d", text, re.I))
+    result["unique"] = count == 1 and rc == 0
+    if count > 1 or rc != 0:
+        return result
     # A connected probe prints an "ST-LINK SN" / "ST-Link Probe N" line. Require a
     # POSITIVE match — a parse miss errs toward "absent" so we refuse rather than
     # flash blind (a false negative is annoying; a false positive is dangerous).
@@ -1445,11 +1441,12 @@ def _preflight(client: "_McpStdioClient", action: str, config: dict, env: dict) 
         "requested": requested_device, "template": template_device,
         "requested_family": requested_family, "template_family": template_family,
     }
-    family_supported = True
+    family_supported = template_device.upper() == "STM32F407VG" and not hw.value(config, "board")
     if requested_device and template_device:
         if requested_family and template_family and requested_family != template_family:
             family_supported = False
         elif requested_device.upper() != template_device.upper():
+            family_supported = False
             report["warnings"].append(
                 f"Requested device {requested_device} differs from the template's {template_device} "
                 f"(same {template_family} family). The linker script (flash/RAM map) and startup file "
@@ -1485,8 +1482,10 @@ def _preflight(client: "_McpStdioClient", action: str, config: dict, env: dict) 
                 f"REFUSING to build mis-targeted firmware. Use the PlatformIO backend instead — set "
                 f"stm32_backend='platformio' (or pass a `board`, e.g. board='bluepill_f103c8'); under the "
                 f"default stm32_backend='auto' a non-STM32F4 device already routes to PlatformIO "
-                f"automatically. (STM32C0/H5/U0/WBA/N6 await the ST-native CubeCLT backend — Phase 2/3.)")
+                f"automatically. Check the exact board and framework in the platform manifest.")
     if needs_hardware:
+        if not family_supported or not template_device:
+            fatals.append("An exact template MCU match is required before hardware access.")
         if not checks["programmer_cli"]:
             fatals.append(
                 "STM32_Programmer_CLI NOT found — cannot flash/erase/reset or access SWD. Install "
@@ -1541,26 +1540,8 @@ def _format_preflight_report(report: dict) -> str:
 # ========================================
 # PLATFORMIO BACKEND  (Phase 1 — Blue Pill → STM32F7 / G / L / H7 / U5 …)
 #
-# The template-MCP backend above is welded to ONE device (STM32F407VG). To span the
-# WHOLE ST 32-bit line, STM32er ALSO drives PlatformIO Core's `ststm32` platform
-# DIRECTLY — the exact pattern ESP32er uses for espressif32. `pio` is a complete CLI
-# (build / upload / monitor / board db / package manager), so there is NO second MCP
-# server, and `pio` already knows every board's memory map / linker / startup, so one
-# backend builds & flashes ~1000 STM32 boards. Self-contained: it reuses this file's
-# stdlib boilerplate (_cfg / _as_* / get_python_command / get_agent_env / _probe_stlink)
-# and NEVER imports agent.*.
-#
-# Zero-config: with no on-disk `pio_executable` and auto_bootstrap true, it installs
-# PlatformIO Core into the SHARED per-user core dir (Tlamatini/platformio — the SAME
-# one ESP32er uses, so a single PlatformIO install serves both firmware agents).
-#
-# Fail-safe preflight (mission-critical): it REFUSES a family PlatformIO cannot build
-# (routing it to the future ST-native CubeCLT backend) and never mis-targets firmware.
-# STM32 boards flash over the ST-LINK/SWD probe (NOT a USB-serial bootloader like the
-# ESP32), so the upload gate probes the ST-LINK — and, because a bare ST-LINK v2 dongle
-# has no enumerable VCP, it only WARNS on an inconclusive miss (never a false refusal),
-# hard-refusing only when the ST-LINK CLI confidently reports no probe.
-# ========================================
+# The STM32F407VG template and PlatformIO projects have separate toolchains.
+# A board manifest determines supported frameworks and upload defaults.
 
 _STM32_BACKENDS = ("auto", "template_mcp", "platformio")
 
@@ -1582,7 +1563,7 @@ _PIO_BUILD = {"build", "clean", "check", "test", "create_project", "pkg_install"
 # STM32-native verbs `flash` / `build_and_flash` are accepted as aliases of pio's
 # upload verbs so the LLM/user can speak either vocabulary.
 _PIO_UPLOAD = {"upload", "build_and_upload", "flash", "build_and_flash"}
-_PIO_MONITOR = {"monitor", "monitor_session"}
+_PIO_MONITOR = {"monitor", "monitor_session", "test"}
 _PIO_HARDWARE = _PIO_UPLOAD | _PIO_MONITOR
 _PIO_ALL = _PIO_META | _PIO_INFO | _PIO_FILE | _PIO_BUILD | _PIO_UPLOAD | _PIO_MONITOR
 
@@ -1604,31 +1585,11 @@ _STM32_BOARD_ALIASES = {
     "nucleo_wb55rg_p": "nucleo_wb55rg_p",
 }
 
-# Best-effort STM32 part → representative pio board id (used when `board` is blank but
-# `device` names a part). Not exhaustive — pass `board` for anything not here.
-_STM32_DEVICE_TO_BOARD = {
-    "STM32F103C8": "bluepill_f103c8", "STM32F103C8T6": "bluepill_f103c8",
-    "STM32F103CB": "bluepill_f103c8_128k", "STM32F103RB": "nucleo_f103rb",
-    "STM32F401CC": "blackpill_f401cc", "STM32F401RE": "nucleo_f401re",
-    "STM32F411CE": "blackpill_f411ce", "STM32F411RE": "nucleo_f411re",
-    "STM32F407VG": "disco_f407vg", "STM32F446RE": "nucleo_f446re",
-    "STM32F746ZG": "nucleo_f746zg", "STM32F767ZI": "nucleo_f767zi",
-    "STM32G071RB": "nucleo_g071rb", "STM32G474RE": "nucleo_g474re",
-    "STM32L432KC": "nucleo_l432kc", "STM32L476RG": "nucleo_l476rg",
-    "STM32H743ZI": "nucleo_h743zi", "STM32H723ZG": "nucleo_h723zg",
-    "STM32WB55RG": "nucleo_wb55rg_p",
-}
-
-
 def _resolve_board_id(config: dict) -> str:
-    """Resolve the PlatformIO board id from `board` (alias or raw id) or, failing
-    that, from `device` via the best-effort part→board table. '' when unknown."""
+    """Use a board ID or a known alias. An MCU alone never selects a board."""
     raw = str(_cfg(config, "board")).strip()
     if raw:
         return _STM32_BOARD_ALIASES.get(raw.lower(), raw)
-    device = str(_cfg(config, "device")).strip().upper()
-    if device:
-        return _STM32_DEVICE_TO_BOARD.get(device, "")
     return ""
 
 
@@ -1662,8 +1623,9 @@ def _resolve_stm32_backend(config: dict, action: str) -> str:
     if str(_cfg(config, "board")).strip():
         return "platformio"
     device = str(_cfg(config, "device")).strip()
-    fam = _device_family(device)
-    if device and fam and fam != "STM32F4":
+    if (device and device.upper() != "STM32F407VG") or action in {"upload", "build_and_upload", "monitor"}:
+        return "platformio"
+    if hw.value(config, "project_dir") and os.path.isfile(_pio_platformio_ini(config["project_dir"])):
         return "platformio"
     return "template_mcp"
 
@@ -1719,98 +1681,12 @@ def _pio_version(pio_cmd: list, env: dict) -> tuple:
 
 
 def _pio_resolve_cmd(config: dict, env: dict, core_dir: str, python_cmd: list) -> list:
-    """First invocable `pio` among: explicit `pio_executable`, the bootstrapped penv
-    pio, bare `pio`/`platformio` on PATH, or `<python> -m platformio`. [] if none."""
-    candidates = []
-    explicit = str(_cfg(config, "pio_executable")).strip()
-    if explicit:
-        candidates.append([explicit])
-    penv = _pio_penv_path(core_dir)
-    if os.path.exists(penv):
-        candidates.append([penv])
-    candidates.append(["pio"])
-    candidates.append(["platformio"])
-    candidates.append(list(python_cmd) + ["-m", "platformio"])
-    for cand in candidates:
-        ok, _ver = _pio_version(cand, env)
-        if ok:
-            return cand
-    return []
-
-
-def _pio_download_installer(env: dict) -> tuple:
-    import urllib.request
-    import tempfile
-    url = "https://raw.githubusercontent.com/platformio/platformio-core-installer/master/get-platformio.py"
-    try:
-        logging.info(f"⬇️  Downloading PlatformIO installer: {url}")
-        request = urllib.request.Request(url, headers={"User-Agent": "Tlamatini-STM32er"})
-        with urllib.request.urlopen(request, timeout=120) as resp:
-            data = resp.read()
-        fd, path = tempfile.mkstemp(suffix="_get-platformio.py")
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        return path, ""
-    except Exception as e:
-        return "", str(e)
+    return hw.resolve_pio(config, env, core_dir, python_cmd, _pio_penv_path(core_dir), _pio_version)
 
 
 def _pio_bootstrap(config: dict, env: dict, core_dir: str, python_cmd: list) -> tuple:
-    """Ensure an invocable `pio` exists, installing PlatformIO Core if needed.
-    Returns (pio_cmd, report, ok). Never raises into main()."""
-    report = {"steps": [], "core_dir": core_dir}
-    try:
-        method = str(_cfg(config, "pio_install_method", "script") or "script").strip().lower()
-        do_update = _as_bool(_cfg(config, "auto_update", False), False)
-        do_pip = _as_bool(_cfg(config, "pip_install", True), True)
-
-        existing = _pio_resolve_cmd(config, env, core_dir, python_cmd)
-        if existing and not do_update:
-            ok, ver = _pio_version(existing, env)
-            report["steps"].append(("resolve", {"ok": ok, "action": "present", "pio": existing, "version": ver}))
-            report["ok"] = ok
-            return existing, report, ok
-
-        if method == "script":
-            installer, dl_err = _pio_download_installer(env)
-            if installer:
-                inst_env = dict(env)
-                inst_env["PLATFORMIO_CORE_DIR"] = core_dir
-                rc, out, err = _pio_run_cmd(list(python_cmd) + [installer], env=inst_env, timeout=900)
-                try:
-                    os.remove(installer)
-                except Exception:
-                    pass
-                report["steps"].append(("installer-script",
-                                        {"ok": rc == 0, "action": "get-platformio.py",
-                                         "returncode": rc, "stderr": (err or "")[-800:]}))
-            else:
-                report["steps"].append(("installer-script",
-                                        {"ok": False, "action": "download-failed", "error": dl_err}))
-
-        resolved = _pio_resolve_cmd(config, env, core_dir, python_cmd)
-        if not resolved and do_pip:
-            pip_cmd = list(python_cmd) + ["-m", "pip", "install", "--disable-pip-version-check"]
-            pip_cmd += (["-U", "platformio"] if do_update else ["platformio"])
-            logging.info(f"📦 Installing PlatformIO via pip: {pip_cmd}")
-            rc, out, err = _pio_run_cmd(pip_cmd, env=env, timeout=900)
-            report["steps"].append(("pip-install",
-                                    {"ok": rc == 0, "action": "pip", "returncode": rc,
-                                     "stderr": (err or "")[-800:]}))
-            resolved = _pio_resolve_cmd(config, env, core_dir, python_cmd)
-
-        if resolved and do_update and method != "pip":
-            _pio_run_cmd(list(resolved) + ["upgrade"], env=env, timeout=600)
-
-        ok, ver = (_pio_version(resolved, env) if resolved else (False, ""))
-        report["steps"].append(("validate", {"ok": ok, "version": ver, "pio": resolved}))
-        report["ok"] = ok
-        return resolved, report, ok
-    except Exception as e:  # pragma: no cover - bootstrap must NEVER raise into main()
-        logging.error(f"❌ pio bootstrap crashed: {e}")
-        report["ok"] = False
-        report["error"] = str(e)
-        return [], report, False
+    return hw.bootstrap_pio(config, env, core_dir, python_cmd, _pio_resolve_cmd, _pio_run_cmd,
+                            _pio_version, _as_bool(_cfg(config, "pip_install", True), True))
 
 
 def _pio_format_bootstrap_report(report: dict) -> str:
@@ -1848,21 +1724,6 @@ def _pio_platformio_ini(project_dir: str) -> str:
     return os.path.join(project_dir, "platformio.ini") if project_dir else ""
 
 
-def _pio_ini_platform(project_dir: str) -> str:
-    ini = _pio_platformio_ini(project_dir)
-    if not ini or not os.path.exists(ini):
-        return ""
-    try:
-        with open(ini, "r", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                m = re.match(r"\s*platform\s*=\s*(\S+)", line)
-                if m:
-                    return m.group(1).strip()
-    except Exception:
-        return ""
-    return ""
-
-
 def _pio_resolve_programmer_cli(config: dict) -> str:
     """Best-effort resolution of STM32_Programmer_CLI (the strongest ST-LINK probe
     signal). Empty when not installed — the preflight then falls back to `pio device
@@ -1887,12 +1748,7 @@ def _pio_resolve_programmer_cli(config: dict) -> str:
 
 
 def _pio_probe_stlink(config: dict, env: dict, pio_cmd: list) -> dict:
-    """Probe for a connected ST-LINK (how STM32 boards flash — SWD, not a USB-serial
-    bootloader). Two signals: STM32_Programmer_CLI --list (strongest; a positive line
-    → present, an explicit 'no ST-LINK' → CONFIDENT absence), then `pio device list`
-    for an ST-LINK VCP (VID 0483 — present on Nucleo/Disco; a bare ST-LINK v2 dongle
-    has no VCP, so a miss there is inconclusive). Only a confident absence lets the
-    upload gate refuse; otherwise it WARNS, never a false refusal."""
+    """Only one probe confirmed by CubeProgrammer authorizes an ST-LINK write."""
     result = {"present": False, "confident_absent": False, "method": "", "detail": ""}
     prog = _pio_resolve_programmer_cli(config)
     if prog:
@@ -1901,6 +1757,7 @@ def _pio_probe_stlink(config: dict, env: dict, pio_cmd: list) -> dict:
         result["detail"] = st.get("detail", "")
         if st.get("present"):
             result["present"] = True
+            result["confirmed"] = st.get("rc") == 0 and st.get("unique", False)
             return result
         detail = st.get("detail", "") or ""
         if re.search(r"no\s+(st-?link|debug\s+probe).*(detect|found)", detail, re.I) \
@@ -1943,6 +1800,7 @@ def _pio_probe_serial(pio_cmd: list, env: dict) -> dict:
         devices = []
     ports = [dev.get("port") for dev in (devices if isinstance(devices, list) else [])
              if isinstance(dev, dict) and dev.get("port")]
+    result["identities"] = hw.pio_identities(devices)
     result["ports"] = ports
     result["present"] = bool(ports)
     result["detail"] = f"{len(ports)} port(s): {', '.join(ports)}" if ports else "no serial ports enumerated"
@@ -1963,18 +1821,16 @@ def _pio_preflight(action: str, config: dict, pio_cmd: list, env: dict) -> dict:
     report["board"] = board
     report["family"] = fam
 
-    # ── Family support gate — the Phase-0 routing made real (fail-safe) ──
-    if fam in _PIO_UNSUPPORTED_FAMILIES:
-        report["fatals"].append(
-            f"{fam} is not in the PlatformIO ststm32 platform yet — it needs the ST-native STM32CubeCLT "
-            f"backend (Phase 2/3, not yet implemented). Refusing rather than mis-building. "
-            f"{'(STM32N6 also boots from external flash and needs a signed FSBL.)' if fam == 'STM32N6' else ''}".strip())
-    elif fam in _PIO_CAVEAT_FAMILIES:
-        report["warnings"].append(
-            f"{fam} has only PARTIAL PlatformIO ststm32 support — the build may fail; if it does, the "
-            f"ST-native CubeCLT backend (Phase 2/3) is the intended path for this family.")
-    checks["family_supported"] = fam not in _PIO_UNSUPPORTED_FAMILIES
-
+    checks["family_supported"] = True
+    path = _pio_platformio_ini(hw.value(config, "project_dir"))
+    if board or hw.value(config, "device") or (path and os.path.isfile(path)):
+        try:
+            profile = hw.board_profile(dict(config, board=board), stm=True)
+            report.update(board=profile["board"], profile=profile)
+            board = profile["board"]
+        except ValueError as exc:
+            checks["family_supported"] = False
+            report["fatals"].append(f"ststm32 target check failed: {exc}")
     project_dir = str(_cfg(config, "project_dir")).strip()
     needs_project = action in {"build", "clean", "check", "test", "list_artifacts",
                                "pkg_list", "pkg_install", "pkg_update"} | _PIO_HARDWARE
@@ -1989,7 +1845,7 @@ def _pio_preflight(action: str, config: dict, pio_cmd: list, env: dict) -> dict:
     needs_hardware = action in _PIO_HARDWARE
     report["requires_hardware"] = needs_hardware
     if needs_hardware or action == "validate":
-        if action in _PIO_UPLOAD or action == "validate":
+        if action in _PIO_UPLOAD or action in ("monitor_session", "test", "validate"):
             stlink = _pio_probe_stlink(config, env, pio_cmd)
             report["stlink"] = stlink
             checks["stlink_present"] = stlink["present"]
@@ -2016,17 +1872,15 @@ def _pio_preflight(action: str, config: dict, pio_cmd: list, env: dict) -> dict:
     if needs_board and not board:
         fatals.append(
             "No board resolved — pass `board` (e.g. board='bluepill_f103c8'; run action='list_boards' to "
-            "find one) or a known `device`. The board fixes the memory map / linker, so it is required.")
-    if action in _PIO_UPLOAD and pio_ok:
+            "find one). The board fixes the memory map / linker, so it is required.")
+    if (action in _PIO_UPLOAD or action in ("monitor_session", "test")) and pio_ok:
         st = report.get("stlink", {})
         if st.get("confident_absent"):
             fatals.append(
                 "No ST-LINK detected (STM32_Programmer_CLI reported none) — connect the board's ST-LINK "
                 "(check the USB cable / driver) before a flash. (Compile-only actions do NOT need a board.)")
-        elif not st.get("present"):
-            report["warnings"].append(
-                "No ST-LINK positively detected — a flash will FAIL if none is connected. (A bare ST-LINK "
-                "v2 dongle has no VCP to enumerate, so this may be a false alarm; the upload will confirm.)")
+        elif not st.get("confirmed"):
+            fatals.append("Confirm a single ST-LINK with STM32CubeProgrammer before uploading.")
     if action in _PIO_MONITOR and pio_ok:
         serial = report.get("serial", {})
         if not serial.get("present"):
@@ -2034,6 +1888,8 @@ def _pio_preflight(action: str, config: dict, pio_cmd: list, env: dict) -> dict:
                 "No serial port detected — connect a VCP/USB-UART (a Nucleo/Disco has an ST-LINK VCP; a "
                 "bare Blue Pill needs a USB-UART adapter) before monitoring.")
 
+    if action in _PIO_MONITOR:
+        hw.check_serial(report, config)
     report["ok"] = not fatals
     return report
 
@@ -2050,6 +1906,10 @@ def _pio_format_preflight_report(report: dict) -> str:
         "",
         "checks:",
     ]
+    if report.get("profile"):
+        profile = report["profile"]
+        lines.append("  target: " + " · ".join(str(profile[field]) for field in (
+            "environment", "board", "mcu", "framework", "platform", "version", "protocol")))
     for name, value in report.get("checks", {}).items():
         lines.append(f"  [{'OK' if value else 'XX'}] {name}: {value}")
     if report.get("stlink"):
@@ -2078,69 +1938,11 @@ def _pio_project_args(config: dict) -> list:
     return ["-d", project_dir] if project_dir else []
 
 
-def _pio_terminate_proc(proc) -> None:
-    if proc is None:
-        return
-    try:
-        import psutil
-        try:
-            parent = psutil.Process(proc.pid)
-            for child in parent.children(recursive=True):
-                try:
-                    child.terminate()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-    except Exception:
-        pass
-    try:
-        proc.terminate()
-        proc.wait(timeout=3)
-    except Exception:
-        try:
-            proc.kill()
-        except Exception:
-            pass
-
-
 def _pio_bounded_monitor(pio_cmd: list, config: dict, env: dict) -> dict:
-    """Run `pio device monitor` for monitor_seconds, draining stdout, then terminate
-    — making an interactive stream usable in one run (Nucleo/Disco VCP HIL)."""
+    """Read the selected serial port without an interactive terminal."""
     seconds = max(1, _as_int(_cfg(config, "monitor_seconds", 10), 10))
-    port = str(_cfg(config, "port")).strip()
     baud = _as_int(_cfg(config, "baud", 115200), 115200) or 115200
-    args = list(pio_cmd) + ["device", "monitor", "-b", str(baud)]
-    if port:
-        args += ["-p", port]
-    args += _pio_project_args(config) + ["--quiet"]
-    logging.info(f"📟 Monitoring for {seconds}s: {args}")
-    collected: list = []
-    try:
-        proc = subprocess.Popen(
-            args, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1,
-        )
-    except Exception as e:
-        return {"ok": False, "error": f"could not start monitor: {e}", "returncode": 127}
-
-    def _drain():
-        try:
-            for line in proc.stdout:
-                if line:
-                    collected.append(line.rstrip("\n"))
-                    if len(collected) > 5000:
-                        del collected[:2500]
-        except Exception:
-            pass
-
-    reader = threading.Thread(target=_drain, daemon=True, name="stm32-pio-monitor")
-    reader.start()
-    time.sleep(seconds)
-    _pio_terminate_proc(proc)
-    reader.join(timeout=2)
-    return {"ok": True, "returncode": 0, "port": port or "(auto)", "monitor_seconds": seconds,
-            "stdout": "\n".join(collected) or "(no serial output captured during the window)"}
+    return hw.monitor_serial(config, seconds, baud)
 
 
 def _pio_write_source(config: dict) -> dict:
@@ -2193,53 +1995,9 @@ def _pio_list_sources(config: dict) -> dict:
     return {"ok": True, "returncode": 0, "stdout": "\n".join(found) or "(no source files found)"}
 
 
-def _pio_ensure_framework(ini_path: str, framework: str) -> None:
-    """Set/insert `framework = <framework>` under each [env:...] section."""
-    if not os.path.exists(ini_path):
-        return
-    with open(ini_path, "r", encoding="utf-8", errors="replace") as f:
-        lines = f.readlines()
-    out, in_env, wrote = [], False, False
-    for line in lines:
-        if re.match(r"\s*\[env:", line):
-            if in_env and not wrote:
-                out.append(f"framework = {framework}\n")
-            in_env, wrote = True, False
-            out.append(line)
-            continue
-        if in_env and re.match(r"\s*framework\s*=", line):
-            out.append(f"framework = {framework}\n")
-            wrote = True
-            continue
-        out.append(line)
-    if in_env and not wrote:
-        out.append(f"framework = {framework}\n")
-    with open(ini_path, "w", encoding="utf-8") as f:
-        f.writelines(out)
-
-
 def _pio_create_project(config: dict, pio_cmd: list, env: dict, timeout: float) -> dict:
-    """`pio project init -b <board>` (pio generates the linker/startup/HAL for the
-    board). Framework defaults to `arduino` (stm32duino — a board-agnostic blink works
-    across the whole line); override with `framework: stm32cube|cmsis|mbed|libopencm3`."""
-    project_dir = str(_cfg(config, "project_dir")).strip()
-    board = _resolve_board_id(config)
-    framework = str(_cfg(config, "framework")).strip() or "arduino"
-    if not project_dir or not board:
-        return {"ok": False, "error": "create_project needs project_dir and a resolvable board "
-                                       "(board='bluepill_f103c8' or a known device)."}
-    os.makedirs(project_dir, exist_ok=True)
-    rc, out, err = _pio_run_cmd(list(pio_cmd) + ["project", "init", "-d", project_dir, "-b", board],
-                                env=env, timeout=timeout)
-    result = {"ok": rc == 0, "returncode": rc, "project_dir": project_dir, "board": board,
-              "stdout": out, "stderr": err}
-    if rc == 0 and framework:
-        try:
-            _pio_ensure_framework(_pio_platformio_ini(project_dir), framework)
-            result["stdout"] = (out + f"\n[stm32er] framework='{framework}' set in platformio.ini").strip()
-        except Exception as e:
-            result["stderr"] = (err + f"\n[stm32er] could not set framework: {e}").strip()
-    return result
+    config = dict(config, board=_resolve_board_id(config))
+    return hw.scaffold(config, stm=True)
 
 
 def _pio_list_artifacts(config: dict) -> dict:
@@ -2262,12 +2020,17 @@ def _pio_cmd(args: list, pio_cmd: list, env: dict, timeout: float) -> dict:
 
 
 def _pio_run(extra: list, config: dict, pio_cmd: list, env: dict, timeout: float) -> dict:
-    """`pio run` with -d/-e and any extra target args, plus optional --upload-port."""
+    """Build or flash the selected STM32 environment."""
+    try:
+        config["board"] = _resolve_board_id(config)
+        hw.select_project(config, stm=True)
+    except ValueError as exc:
+        return hw.refused(exc)["result"]
     args = ["run"] + _pio_project_args(config) + _pio_env_args(config) + list(extra)
-    upload_port = str(_cfg(config, "port")).strip()
-    if "-t" in extra and "upload" in extra and upload_port:
-        args += ["--upload-port", upload_port]
-    return _pio_cmd(args, pio_cmd, env, timeout)
+    # The serial monitor port is independent of the ST-LINK probe.
+    result = _pio_cmd(args, pio_cmd, env, timeout)
+    hw.platform_receipt(config, result)
+    return result
 
 
 def _pio_ok(result: dict) -> bool:
@@ -2312,6 +2075,11 @@ def _pio_scaffold(config: dict, pio_cmd: list, env: dict, timeout: float) -> dic
     else:
         stage_logs.append(f"===== create_project =====\n(skipped — platformio.ini already in {project_dir})")
 
+    try:
+        config["board"] = _resolve_board_id(config)
+        hw.select_project(config, stm=True)
+    except ValueError as exc:
+        return hw.refused(exc)
     if str(_cfg(config, "content")).strip():
         if not str(_cfg(config, "rel_path")).strip():
             config["rel_path"] = "src/main.cpp"
@@ -2320,23 +2088,52 @@ def _pio_scaffold(config: dict, pio_cmd: list, env: dict, timeout: float) -> dic
         if not _pio_ok(ws):
             return _envelope("scaffold_build_flash", False, "write_source", ws.get("returncode", 1))
 
-    st = _pio_probe_stlink(config, env, pio_cmd)
-    if st.get("confident_absent"):
-        bd = _pio_run([], config, pio_cmd, env, timeout)
-        _section("build", bd)
-        if not _pio_ok(bd):
-            return _envelope("scaffold_build_flash", False, "build", bd.get("returncode", 1))
-        stage_logs.append("===== flash =====\nSKIPPED — no ST-LINK detected. The project compiled "
-                          "successfully; connect the board's ST-LINK and run action='flash' to upload it.")
-        return _envelope("scaffold_build_flash (flash skipped: no ST-LINK)", True, "flash_skipped", 0)
+    # Finish compilation even when hardware is absent. Never label that a completed upload.
+    build = _pio_run([], config, pio_cmd, env, timeout)
+    _section("build", build)
+    if not build.get("ok"):
+        return hw.outcome(_envelope("build", False, "build", 1), "failed", "skipped")
+    verify = _as_int(_cfg(config, "monitor_seconds", 0), 0) > 0 or bool(hw.value(config, "expected_output"))
+    result = _upload_checked(config, pio_cmd, env, timeout, verify, build_first=False)
+    data = result["result"]
+    if data.get("stage") == "preflight":
+        result["tool"] = "flash (skipped)"
+        data["stage"] = "flash_skipped"
+        hw.outcome(result, "succeeded", "skipped", "skipped" if verify else "unrequested")
+    _section(data["stage"], data)
+    data.update(stdout="\n\n".join(stage_logs), project_dir=project_dir)
+    return result
 
+
+def _upload_checked(config, pio_cmd, env, timeout, verify, build_first=True):
+    def probe():
+        return _pio_probe_serial(pio_cmd, env)
+
+    try:
+        config["board"] = _resolve_board_id(config)
+        profile = hw.board_profile(config, stm=True)
+        if profile["protocol"] != "stlink":
+            raise ValueError("Set upload_protocol = stlink on a board that supports ST-LINK")
+        if verify:
+            hw.bind(config, probe())
+        config["environment"] = profile["environment"]
+    except ValueError as exc:
+        return hw.refused(exc)
+    if build_first:
+        build = _pio_run([], config, pio_cmd, env, timeout)
+        if not build.get("ok"):
+            build["stage"] = "build"
+            return hw.outcome({"tool": "build", "ok": False, "result": build}, "failed", "skipped")
+    try:
+        st = _pio_probe_stlink(config, env, pio_cmd)
+        if not st.get("confirmed"):
+            raise ValueError("Connect exactly one ST-LINK and verify it with STM32CubeProgrammer")
+    except ValueError as exc:
+        return hw.outcome(hw.refused(exc), "succeeded", "skipped")
     up = _pio_run(["-t", "upload"], config, pio_cmd, env, timeout)
-    _section("build+flash", up)
-    if not _pio_ok(up):
-        return _envelope("scaffold_build_flash", False, "flash", up.get("returncode", 1))
-    if _as_int(_cfg(config, "monitor_seconds", 0), 0) > 0:
-        _section("monitor", _pio_bounded_monitor(pio_cmd, config, env))
-    return _envelope("scaffold→build→flash", True, "flash", up.get("returncode", 0))
+    up.update(stage="upload", build_status="succeeded")
+    return hw.finish_upload({"ok": bool(up.get("ok")), "tool": "upload", "result": up}, config,
+                            probe=probe, monitor=(lambda: _pio_bounded_monitor(pio_cmd, config, env)) if verify else None)
 
 
 def _pio_run_action(action: str, config: dict, pio_cmd: list, env: dict, timeout: float) -> dict:
@@ -2344,6 +2141,14 @@ def _pio_run_action(action: str, config: dict, pio_cmd: list, env: dict, timeout
     accepted as aliases of pio's upload verbs). Returns {ok, tool, result}."""
     if action in ("scaffold_build_upload", "scaffold_build_flash"):
         return _pio_scaffold(config, pio_cmd, env, timeout)
+    if action in _PIO_UPLOAD or action == "monitor_session":
+        verify = action == "monitor_session" or bool(hw.value(config, "expected_output"))
+        return _upload_checked(config, pio_cmd, env, timeout, verify)
+    if action == "monitor":
+        try:
+            hw.bind(config, _pio_probe_serial(pio_cmd, env))
+        except ValueError as exc:
+            return hw.refused(exc)
     if action == "write_source":
         return _pio_wrap("write_source", _pio_write_source(config))
     if action == "read_source":
@@ -2356,13 +2161,7 @@ def _pio_run_action(action: str, config: dict, pio_cmd: list, env: dict, timeout
         return _pio_wrap("project init", _pio_create_project(config, pio_cmd, env, timeout))
     if action == "monitor":
         return _pio_wrap("device monitor", _pio_bounded_monitor(pio_cmd, config, env))
-    if action == "monitor_session":
-        up = _pio_run(["-t", "upload"], config, pio_cmd, env, timeout)
-        if not _pio_ok(up):
-            return _pio_wrap("upload", up)
-        mon = _pio_bounded_monitor(pio_cmd, config, env)
-        mon["upload_returncode"] = up.get("returncode")
-        return _pio_wrap("upload+monitor", mon)
+
     if action == "system_info":
         return _pio_wrap("system info", _pio_cmd(["system", "info"], pio_cmd, env, timeout))
     if action in ("boards", "list_boards"):
@@ -2375,12 +2174,20 @@ def _pio_run_action(action: str, config: dict, pio_cmd: list, env: dict, timeout
         return _pio_wrap("run", _pio_run([], config, pio_cmd, env, timeout))
     if action == "clean":
         return _pio_wrap("run -t clean", _pio_run(["-t", "clean"], config, pio_cmd, env, timeout))
-    if action in ("upload", "build_and_upload", "flash", "build_and_flash"):
-        return _pio_wrap("run -t upload", _pio_run(["-t", "upload"], config, pio_cmd, env, timeout))
     if action == "check":
         return _pio_wrap("check", _pio_cmd(["check"] + _pio_project_args(config) + _pio_env_args(config), pio_cmd, env, timeout))
     if action == "test":
-        return _pio_wrap("test", _pio_cmd(["test"] + _pio_project_args(config) + _pio_env_args(config), pio_cmd, env, timeout))
+        try:
+            config["board"] = _resolve_board_id(config)
+            profile = hw.board_profile(config, stm=True)
+            config["environment"] = profile["environment"]
+            if profile["protocol"] != "stlink" or not _pio_probe_stlink(config, env, pio_cmd).get("confirmed"):
+                raise ValueError("On-board tests need one verified ST-LINK and upload_protocol = stlink")
+            port = hw.bind(config, _pio_probe_serial(pio_cmd, env))
+        except ValueError as exc:
+            return hw.refused(exc)
+        args = ["test"] + _pio_project_args(config) + _pio_env_args(config) + ["--test-port", port]
+        return _pio_wrap("test", _pio_cmd(args, pio_cmd, env, timeout))
     if action == "pkg_list":
         return _pio_wrap("pkg list", _pio_cmd(["pkg", "list"] + _pio_project_args(config), pio_cmd, env, 120))
     if action == "pkg_update":
@@ -2417,8 +2224,9 @@ def _run_platformio_backend(action: str, config: dict) -> tuple:
     template-MCP path's shape so main() can hand off to the shared emit+trigger tail."""
     python_cmd = get_python_command()
     env = get_agent_env()
-    core_dir = str(_cfg(config, "pio_core_dir")).strip() or _pio_default_core_dir()
+    core_dir = hw.pio_home(config, _pio_default_core_dir())
     env["PLATFORMIO_CORE_DIR"] = core_dir
+    config["pio_core_dir"] = core_dir
     timeout = float(_as_int(_cfg(config, "command_timeout", 900), 900))
     auto_bootstrap = _as_bool(_cfg(config, "auto_bootstrap", True), True)
 
@@ -2507,6 +2315,9 @@ def _emit_and_trigger(action: str, envelope: dict, body: str, resolved_server: s
         "stage": result.get("stage", ""),
         "server_script": resolved_server,
     }
+    if config.get("_toolchain"):
+        body = "PlatformIO: " + config["_toolchain"] + "\n" + body
+    outcome.update(hw.statuses(action, envelope))
     _emit_section(outcome, body or "(no output)")
 
     if envelope.get("ok"):
@@ -2653,7 +2464,7 @@ def main():
                     }
                 else:
                     preflight = None
-                    if _as_bool(_cfg(config, "preflight", True), True):
+                    if action in _HARDWARE_ACTIONS | _BUILD_ACTIONS or _as_bool(_cfg(config, "preflight", True), True):
                         preflight = _preflight(client, action, config, env)
                     if preflight is not None and not preflight["ok"]:
                         # FAIL-SAFE: do NOT run the operation; report exactly why.

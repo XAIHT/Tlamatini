@@ -138,10 +138,10 @@ AGENT_FAMILIES: list[tuple[str, str, str, list[tuple[str, str]]]] = [
         ("kyber_decipher", "Reads the legacy buffer format. Its log contains recovered plaintext."),
     ]),
     ("Firmware and engines", "gold", "Real boards and live editors.", [
-        ("stm32er", "STM32 firmware from Blue Pill to H7: build, flash, observe, fail-safe."),
-        ("esp32er", "ESP32 firmware through PlatformIO, from a template that compiles at once."),
-        ("arduiner", "Arduino firmware through arduino-cli, with cores installed automatically."),
-        ("esphomer", "ESPHome smart-home devices from YAML, no C++ required."),
+        ("stm32er", "STM32 board, framework and programmer checks before uploading."),
+        ("esp32er", "ESP32 and ESP8266 board profiles for Arduino or native ESP-IDF."),
+        ("arduiner", "Arduino CLI with a verified download, core version and port checks."),
+        ("esphomer", "ESPHome projects with local secrets and encrypted API and OTA."),
         ("unrealer", "Drives a live Unreal Engine 5 editor: 53 commands in nine categories."),
         ("blenderer", "Drives Blender over the official Blender MCP add-on socket."),
     ]),
@@ -1358,23 +1358,21 @@ def build_chapters(f: dict) -> list[Chapter]:
                 ("7", "model", "Ask a model; its answer re-enters at rung 1."),
                 ("8", "bisect", "Last: set the failing block aside, and say so."),
             ]}, deck="visual"),
-        Section("firmware", "FIRMWARE", "Real boards, fail-safe by design",
-            "Four agents take firmware from scaffold to a running board, and each refuses rather than flash "
-            "something that cannot be right.",
-            table={"columns": ["Agent", "Toolchain", "Highlights"], "widths": [0.14, 0.26, 0.60], "rows": [
-                ["STM32er", "PlatformIO ststm32 and the STM32 Template Project MCP",
-                 "Blue Pill through F7, G, L, H7, U5 and WB; zero-config bootstrap; ST-LINK probe checks; "
-                 "newest silicon refused cleanly until its native backend exists."],
-                ["ESP32er", "PlatformIO Core, called directly",
-                 "Copies a blink-and-print template so a new project compiles at once; serial-aware preflight."],
-                ["Arduiner", "arduino-cli, downloaded on demand",
-                 "The board is chosen by its FQBN; the board's core is installed automatically."],
-                ["ESPHomer", "The esphome CLI",
-                 "Smart-home devices from YAML; headless config generator; USB first flash, OTA after."],
+        Section("firmware", "FIRMWARE", "From board selection to verification",
+            "Choose a board, compile offline after setup and read each result before continuing.",
+            table={"columns": ["Agent", "Toolchain", "Selection"], "widths": [0.14, 0.26, 0.60], "rows": [
+                ["STM32er", "ststm32 20.1.0", "C031C6 lists Arduino and STM32Cube. H563ZI lists Arduino. "
+                 "The MCP template requires STM32F407VG."],
+                ["ESP32er", "PlatformIO Core 6.2.0", "Select Arduino or ESP-IDF for the board. "
+                 "The legacy profile keeps espressif32 7.0.1."],
+                ["Arduiner", "Arduino CLI 1.6.0", "Choose the FQBN, core version and port. "
+                 "Classic Uno uses AVR 1.8.8."],
+                ["ESPHomer", "ESPHome 2026.11.3", "Validate YAML. Use esp-idf on C6. Keep keys in secrets.yaml "
+                 "and outside version control."],
             ]},
-            callout=("Authorized hardware only",
-                     "Flash, erase, reset and upload change a real attached device. STM32er drives "
-                     "mission-critical robot firmware, which is why its preflight fails safe."),
+            callout=("Before flashing again",
+                     "Read build_status, upload_status and verification_status. "
+                     "If only monitoring failed, check the port and match a build marker with expected_output."),
             deck="table"),
         Section("engines", "CREATIVE ENGINES", "Unreal Engine and Blender, live",
             "Two agents drive running editors over their own sockets, from chat or from the canvas.",
@@ -1824,7 +1822,7 @@ def build_chapters(f: dict) -> list[Chapter]:
     ])
 
     release = Chapter("release", "VIII", "Current Release",
-        f"Latest released version {f['version']} — assistant guide and approvals.",
+        f"Latest released version {f['version']} — board profiles and firmware verification.",
         accent="gold", sections=[
         Section("release188", "CARRIED FROM v1.88.0", "Terminals you can watch, and a private release that carries your data",
             "Tlamatini v1.88.0 introduced Terminater; its tag was created on October 20.",

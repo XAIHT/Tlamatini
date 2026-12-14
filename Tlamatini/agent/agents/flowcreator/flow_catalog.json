@@ -199,7 +199,7 @@
       "aliases": [
         "arduiner"
       ],
-      "purpose": "Tlamatini's bridge to the **Arduino CLI** (https://arduino.github.io/arduino-cli/) — the official all-in-one tool whose `arduino-cli` binary lets a flow **scaffold → author → build → upload → observe** classic-Arduino / AVR / SAMD / Arduino-core firmware programmatically, with **no IDE**. The third microcontroller agent, it shares the ESP32er scheme: like PlatformIO's `pio` (and unlike STM32er's MCP server), arduino-cli is itself a complete CLI, so Arduiner invokes `arduino-cli` subcommands **directly** and captures their stdout/stderr. **The microcontroller is selected by the `fqbn`** (Fully Qualified Board Name, e.g. `arduino:avr:uno`, `arduino:avr:mega2560`, `arduino:samd:mkr1000`, `esp32:esp32:esp32`); the serial `port` and `baud` set the upload/monitor link. **Zero-config**: Arduiner DOWNLOADS and installs the arduino-cli binary itself on first use (the platform release archive from downloads.arduino.cc, unzipped into a per-user cache, then `config init` + `core update-index`), so the user installs **only the board USB driver + Tlamatini** — `action='bootstrap'` (re)provisions it explicitly. Because arduino-cli — unlike PlatformIO — does NOT auto-install platforms on compile, Arduiner **AUTO-INSTALLS the board's core** for the FQBN before a build (`auto_core_install`, default true); for THIRD-PARTY silicon (ESP32/STM32/RP2040) set `additional_urls` to the vendor's `package_*_index.json`. Before any build/upload it runs a **safety preflight** that validates `arduino-cli` is resolvable + a sketch (`.ino`) + an FQBN exist, and for an upload/monitor that a **serial port is actually connected** (Arduino-family boards flash over USB-serial — no external probe needed for the common path), and **REFUSES (fail-safe)** rather than running a build/upload that cannot succeed; `action='validate'` reports the whole environment without building. On trigger it runs ONE capability selected by its `action` field, then captures the result into an `INI_SECTION_ARDUINER` block (`action`, `tool`, `ok`, `returncode`, `success`, `fqbn`, `port`, `sketch_path`, `stage`, plus a `response_body` with the `arduino-cli` stdout/stderr) so a downstream Forker can branch on `{success}` / `{returncode}` and Parametrizer can pipe `{sketch_path}` onward; it ALWAYS triggers `target_agents` (success or failure). The `action` covers: environment/meta (`bootstrap`, `validate`, `system_info`, `boards`, `device_list`); cores & libraries (`core_update_index`, `core_search`, `core_list`, `core_install`, `core_uninstall`, `lib_update_index`, `lib_search`, `lib_list`, `lib_install`); project lifecycle (`create_project`, `write_source`, `read_source`, `list_sources`); build & flash (`build`, `upload`, `build_and_upload`, `clean`, `list_artifacts`); serial hardware-in-the-loop (`monitor` — a bounded `arduino-cli monitor --config baudrate=<baud>` drained for `monitor_seconds`, and the composite `monitor_session` = upload → monitor in one run). `create_project` scaffolds from the bundled **ArduinoTemplateProject** (the Arduino-family analog of STM32er's STM32 Template Project and ESP32er's `pio` scaffold) — it copies the template, renames the `.ino` to the destination folder, and stamps the FQBN/port into the template's `sketch.yaml` profile. A typical pipeline chains `create_project` (`fqbn: arduino:avr:uno`) → Parametrizer (carry `{sketch_path}` forward) → `write_source` (drop generated `.ino`) → `build` → `upload` → a `monitor` / `monitor_session` that proves the firmware runs on real silicon. Leave `arduino_cli_executable` **blank** for the zero-config auto-install (set it only to point at an existing arduino-cli binary — it wins and skips bootstrap). On the canvas you set `action` / `fqbn` / `sketch_path` / `port` (and `auto_bootstrap` / `arduino_cli_install_dir` / `auto_core_install` / `additional_urls` / `preflight`) in this node's dialog. In **chat (Multi-Turn)** you never repeat anything — Tlamatini auto-injects the **`arduino_cli_executable`** / **`arduino_cli_install_dir`** you set once in **Config ▸ URLs** on every `chat_agent_arduiner` run. Implemented self-contained with the Python stdlib (`subprocess` + `urllib` + `zipfile`/`tarfile`), so the agent pool needs no extra packages. **Authorized hardware only — `upload` mutates a real attached MCU.** The visual-canvas counterpart of the `chat_agent_arduiner` Multi-Turn tool.",
+      "purpose": "Arduiner uses Arduino CLI 1.6.0 for managed installations. Set sketch_path, the full fqbn, core_version and the port. Classic Uno uses arduino:avr:uno with AVR 1.8.8. Run device_list, create_project and build before upload. monitor_session uses the same selected port and programmer. [Hardware guide](docs/firmware-development.md).",
       "config_schema": {
         "action": "str",
         "arduino_cli_executable": "str",
@@ -208,6 +208,7 @@
         "auto_update": "bool",
         "preflight": "bool",
         "fqbn": "str",
+        "core_version": "str",
         "sketch_path": "str",
         "auto_core_install": "bool",
         "additional_urls": "str",
@@ -224,6 +225,7 @@
         "programmer": "str",
         "baud": "int",
         "monitor_seconds": "int",
+        "expected_output": "str",
         "source_agents": "list",
         "target_agents": "list"
       },
@@ -237,6 +239,9 @@
         "port",
         "sketch_path",
         "stage",
+        "build_status",
+        "upload_status",
+        "verification_status",
         "response_body"
       ],
       "output_slots": {
@@ -1075,10 +1080,11 @@
       "aliases": [
         "esp32er"
       ],
-      "purpose": "Tlamatini's bridge to **PlatformIO Core** (https://platformio.org) — the open-source embedded build system whose `pio` CLI lets a flow **scaffold → author → build → upload → observe** ESP32 (and ESP8266 / Espressif) firmware programmatically, with **no IDE**. Unlike STM32er (which drives a separate MCP server) PlatformIO already ships a complete CLI, so ESP32er invokes `pio` subcommands **directly** and captures their stdout/stderr. **Zero-config**: ESP32er DOWNLOADS and installs PlatformIO Core itself on first use (the official `get-platformio.py` installer, with a `pip install platformio` fallback) into a per-user cache, so the user installs **only the board USB driver + Tlamatini** — `action='bootstrap'` (re)provisions it explicitly. Before any build/upload it runs a **safety preflight** that validates `pio` is resolvable + a `platformio.ini` exists, and for an upload/monitor that a **serial port is actually connected** (ESP32 flashes over its onboard USB-serial bootloader — no external JTAG probe needed), and **REFUSES (fail-safe)** rather than running a build/upload that cannot succeed; `action='validate'` reports the whole environment without building. On trigger it runs ONE capability selected by its `action` field, then captures the result into an `INI_SECTION_ESP32ER` block (`action`, `tool`, `ok`, `returncode`, `success`, `project_dir`, `port`, `environment`, `stage`, plus a `response_body` with the `pio` stdout/stderr) so a downstream Forker can branch on `{success}` / `{returncode}` and Parametrizer can pipe `{project_dir}` onward; it ALWAYS triggers `target_agents` (success or failure). The `action` covers: environment/meta (`bootstrap`, `validate`, `system_info`, `boards`); project lifecycle (`create_project`, `write_source`, `read_source`, `list_sources`, `clean`); build & flash (`build`, `upload`, `build_and_upload`, `list_artifacts`); serial hardware-in-the-loop (`device_list`, `monitor` — a bounded `pio device monitor` drained for `monitor_seconds`, and `monitor_session` = upload → monitor in one run); and packages / QA (`pkg_install`, `pkg_list`, `pkg_update`, `check`, `test`). `create_project` scaffolds from the bundled **ESP32TemplateProject** (the ESP32 analog of Arduiner's ArduinoTemplateProject and STM32er's STM32 Template Project) — it copies the template, then stamps the requested `board` / `framework` into `platformio.ini`, so ONE template serves every ESP32 variant. **That copy is what makes the scaffold usable**: a bare `pio project init` leaves `src/` EMPTY, and under the Arduino framework the next `build` then fails to link (`undefined reference to 'setup'`), so a freshly scaffolded project would not compile. The template is a blink-and-print firmware (onboard LED + `LED ON`/`LED OFF` over serial at 115200 baud, with `BLINK_LED_PIN` / `BLINK_INTERVAL_MS` as `platformio.ini` build flags) verified to build clean on PlatformIO Core 6.1.19. A typical pipeline chains `create_project` (`board: esp32dev`) → Parametrizer (carry `{project_dir}` forward) → `write_source` (drop generated `src/main.cpp`) → `build` → `upload` → a `monitor` / `monitor_session` that proves the firmware runs on real silicon. Leave `pio_executable` **blank** for the zero-config auto-install (set it only to point at an existing PlatformIO binary — it wins and skips bootstrap). On the canvas you set `action` / `project_dir` / `board` / `framework` / `environment` / `port` (and `auto_bootstrap` / `pio_core_dir` / `preflight`) in this node's dialog. In **chat (Multi-Turn)** you never repeat anything — Tlamatini auto-injects the **`pio_executable`** / **`pio_core_dir`** you set once in **Config ▸ URLs** on every `chat_agent_esp32er` run. Implemented self-contained with the Python stdlib (`subprocess` + `urllib`), so the agent pool needs no extra packages. NOTE: the FIRST build downloads the espressif32 platform + toolchain (hundreds of MB) so it is slow. **Authorized hardware only — `upload` mutates a real attached MCU.** The visual-canvas counterpart of the `chat_agent_esp32er` Multi-Turn tool.",
+      "purpose": "ESP32er creates Arduino or native ESP-IDF projects with PlatformIO. Set project_dir, board, framework and platform_profile. For ESP32-S3 or ESP32-C6, choose the exact board ID. The D1 mini uses espressif8266. Use create_project and build before upload. Use scaffold_build_upload for a combined operation. Select the port explicitly if more than one is present. [Hardware guide](docs/firmware-development.md).",
       "config_schema": {
         "action": "str",
         "pio_executable": "str",
+        "platform_profile": "str",
         "auto_bootstrap": "bool",
         "pio_install_method": "str",
         "pio_core_dir": "str",
@@ -1095,6 +1101,7 @@
         "port": "str",
         "baud": "int",
         "monitor_seconds": "int",
+        "expected_output": "str",
         "boards_query": "str",
         "pkg_spec": "str",
         "source_agents": "list",
@@ -1110,6 +1117,9 @@
         "port",
         "environment",
         "stage",
+        "build_status",
+        "upload_status",
+        "verification_status",
         "response_body"
       ],
       "output_slots": {
@@ -1143,7 +1153,7 @@
       "aliases": [
         "esphomer"
       ],
-      "purpose": "Tlamatini's bridge to **ESPHome** (https://esphome.io) — the system that turns ESP32 / ESP8266 / RP2040 / BK72xx boards into smart-home devices from a **simple YAML config (NO C++)** — letting a flow **author → validate → compile → upload → observe** device firmware programmatically, with **no IDE**. Like ESP32er (PlatformIO) and Arduiner (arduino-cli), and unlike STM32er (which drives a separate MCP server), ESPHome ships a complete CLI, so ESPHomer invokes `esphome` subcommands **directly** and captures their stdout/stderr. **Zero-config**: ESPHomer INSTALLS ESPHome itself on first use (`pip install esphome`) into the agent's Python, so the user installs **only the board USB driver + Tlamatini** — `action='bootstrap'` (re)provisions it explicitly. Because the interactive `esphome wizard` can't run headless, ESPHomer ships a built-in **`new_config`** generator that writes a minimal, valid device YAML (a phone-controllable on/off light, with the native API / OTA / WiFi blocks) from `name` / `platform` / `board` / `wifi_ssid` / `wifi_password` / `led_pin`. Before any compile/upload it runs a **safety preflight** that validates `esphome` is resolvable + a device YAML exists, and for an upload/logs/run that a **serial port is connected** (first flash is over USB) **or** an OTA host is given in `port` (subsequent updates go over WiFi), and **REFUSES (fail-safe)** rather than running a build/upload that cannot succeed; `action='validate'` reports the whole environment without building. On trigger it runs ONE capability selected by its `action` field, then captures the result into an `INI_SECTION_ESPHOMER` block (`action`, `tool`, `ok`, `returncode`, `success`, `config_path`, `name`, `port`, `stage`, plus a `response_body` with the `esphome` stdout/stderr) so a downstream Forker can branch on `{success}` / `{returncode}` and Parametrizer can pipe `{config_path}` onward; it ALWAYS triggers `target_agents` (success or failure). The `action` covers: environment/meta (`bootstrap`, `validate`, `version`); device YAML lifecycle (`scaffold_template`, `new_config`, `write_config`, `read_config`, `config`, `clean`); build & flash (`compile`, `upload`, `run`, `list_artifacts`); serial/OTA HIL (`logs` — a bounded `esphome logs` drained for `monitor_seconds`); plus the one-call composite `scaffold_compile_upload` (author → config → compile → upload → logs in a SINGLE run). **`scaffold_template` copies the bundled ESPHomeTemplateProject** — two worked devices plus a shared `common/base.yaml` package, a `secrets.yaml.example` and a `.gitignore` — into `project_dir`; `new_config` and `scaffold_template` are complements, not rivals: generate when you already know the one device you want, scaffold when you want the surrounding structure to build on. The two sample devices are deliberately different shapes: `tlamatini-light.yaml` is **self-contained** (no `!include`, no `!secret`, copy it anywhere) while `tlamatini-sensor.yaml` shows the grown-up multi-device shape (`packages:` + `!secret`) using only on-board sensors, so it runs on a bare board with nothing wired to it. `new_config` also takes **`use_secrets`** (default **false**): true emits `!secret wifi_ssid` and writes the real credentials to a sibling `secrets.yaml` (never overwriting an existing one), which keeps the device YAML safe to publish — it defaults off because `!secret` is a custom YAML tag that a plain `yaml.safe_load` cannot read. A typical pipeline chains `new_config` → Parametrizer (carry `{config_path}` forward) → `compile` → `upload` → a `logs` that proves the device runs. Leave `esphome_executable` **blank** for the zero-config auto-install (set it only to point at an existing esphome binary — it wins and skips bootstrap). On the canvas you set `action` / `config_path` / `name` / `platform` / `board` / `port` (and `auto_bootstrap` / `preflight` / WiFi fields) in this node's dialog. In **chat (Multi-Turn)** you never repeat anything — Tlamatini auto-injects the **`esphome_executable`** you set once in **Config ▸ URLs** on every `chat_agent_esphomer` run. Implemented self-contained with the Python stdlib (`subprocess` + `glob`), so the agent pool needs no extra packages. NOTE: the FIRST compile downloads the platform + toolchain (via PlatformIO under the hood) so it is slow. **Authorized hardware only — `upload` mutates a real attached device.** The visual-canvas counterpart of the `chat_agent_esphomer` Multi-Turn tool.",
+      "purpose": "ESPHomer builds ESPHome projects. Use new_config with config_path and board, then config and compile. Select esp-idf for C6. Generated devices use encrypted API and OTA. Keep Wi-Fi credentials and each encryption key in secrets.yaml. Never include real passwords or keys in a prompt. Use scaffold_compile_upload only with a confirmed target. [Hardware guide](docs/firmware-development.md).",
       "config_schema": {
         "action": "str",
         "esphome_executable": "str",
@@ -1161,9 +1171,11 @@
         "wifi_ssid": "str",
         "wifi_password": "str",
         "use_secrets": "bool",
+        "framework": "str",
         "command_timeout": "int",
         "port": "str",
         "monitor_seconds": "int",
+        "expected_output": "str",
         "source_agents": "list",
         "target_agents": "list"
       },
@@ -1177,6 +1189,9 @@
         "name",
         "port",
         "stage",
+        "build_status",
+        "upload_status",
+        "verification_status",
         "response_body"
       ],
       "output_slots": {
@@ -4321,7 +4336,7 @@
       "aliases": [
         "stm32er"
       ],
-      "purpose": "Tlamatini's STM32 firmware agent — it programs the **WHOLE ST 32-bit line, from the Blue Pill (STM32F103) up through F7 / G0 / G4 / L0..L5 / H7 / U5 / WB**, via **two backends** chosen by `stm32_backend` (default `auto`). **(1) PlatformIO backend** (the broad, zero-config path): drives PlatformIO Core's `ststm32` platform **directly** (the ESP32er pattern — no MCP server), so a `board` (e.g. `bluepill_f103c8`, `nucleo_h743zi`, `disco_f407vg`) fixes the memory map/linker and one backend builds & flashes ~1000 STM32 boards; it auto-installs PlatformIO Core into the SHARED per-user dir ESP32er also uses, and `framework` defaults to `arduino` (stm32duino — a board-agnostic blink works everywhere) or `stm32cube` for bare HAL. **(2) Template-MCP backend** (STM32F407VG + rich serial/SWD HIL): drives the **STM32 Template Project MCP** (https://github.com/XAIHT/STM32TemplateProjectMCP) — a self-contained scaffold + MCP server that lets a flow **scaffold → author → build → flash → observe** STM32F4 firmware programmatically, with **no STM32CubeIDE GUI**, using the GCC / CubeProgrammer / HAL toolchain bundled inside STM32CubeIDE. Under `auto`, a `board` / a non-STM32F4 `device` / a PlatformIO-only action routes to PlatformIO; blank/F407 stays on the template MCP (zero regression). The newest silicon (STM32C0/H5/U0/WBA/N6) awaits the ST-native STM32CubeCLT backend (Phase 2/3) and is refused cleanly. **Zero-config**: STM32er DOWNLOADS and installs the MCP itself on first use (shallow `git clone`, or a GitHub-zip fallback when git is absent, then pip-installs `mcp`/`pyserial` if missing, then validates) into a per-user cache, so the user installs **only STM32CubeIDE + Tlamatini** — `action='bootstrap'` (re)provisions it explicitly. Before any compile/flash it runs a **safety preflight** that validates the arm-none-eabi-gcc toolchain / STM32CubeIDE / build tool / programmer / ST-LINK USB driver + a positively-confirmed connected probe / target device family, and **REFUSES (fail-safe)** rather than producing or uploading mis-targeted firmware — compile-only actions need NO board, but flash / erase / reset / serial / SWD / live-memory require a connected ST-LINK, and on the template-MCP backend a cross-family device is refused **and ROUTED to the PlatformIO backend** (whose own fail-safe preflight refuses only the newest silicon awaiting CubeCLT, flashes over the ST-LINK/SWD probe, and only WARNS on an inconclusive ST-LINK miss so a bare dongle is not false-refused); `action='validate'` reports the whole environment without building. On trigger it spawns that project's FastMCP **stdio** server (`mcp/stm32_mcp_server.py`), performs the MCP initialize handshake, and runs ONE capability selected by its `action` field, then captures the result into an `INI_SECTION_STM32ER` block (`action`, `tool`, `ok`, `returncode`, `success`, `project_dir`, `session_id`, `stage`, plus a `response_body` with the tool's stdout/stderr or JSON) so a downstream Forker can branch on `{success}` / `{returncode}` and Parametrizer can pipe `{project_dir}` (or live-memory samples) onward; it ALWAYS triggers `target_agents` (success or failure). The `action` covers all 23 MCP tools — environment (`get_config`, `discover_toolchain_tool`); project lifecycle (`create_project`, `write_source`, `read_source`, `list_sources`, `clean`); build & flash (`build`, `list_artifacts`, `flash`, `build_and_flash`, `erase`, `reset`); serial / VCP hardware-in-the-loop (`serial_list_ports`, `serial_connect`, `serial_send`, `serial_read`, `serial_disconnect`); and live SWD memory of a RUNNING target without halting it (`read_memory`, `write_memory`, `live_memory_start`, `live_memory_read`, `live_memory_stop`) — plus two composites that chain the stateful tools in one run: `serial_session` (connect → send/read → disconnect) and `live_monitor` (start → stream `monitor_seconds` → read → stop). A typical pipeline chains `create_project` → Parametrizer (carry `{project_dir}` forward) → `write_source` (drop generated `main.c`) → `build_and_flash` → a `live_monitor` / `serial_session` that proves the firmware runs on real silicon. Leave `server_script` **blank** for the zero-config auto-download (set it only to point at an existing local checkout — an on-disk path wins and skips the bootstrap); set `mcp_python` only if the Python running the server lacks the `mcp` / `pyserial` packages. On the canvas you set `stm32_backend` / `board` / `framework` / `environment` (PlatformIO) and `auto_bootstrap` / `mcp_repo_url` / `mcp_install_dir` / `preflight` / `device` in this node's dialog. In **chat (Multi-Turn)** you never repeat anything — Tlamatini auto-injects the **`stm32_mcp_server_script`** (default empty = bootstrap) plus optional `stm32_mcp_python` / `stm32_template_dir` / `stm32_ide_root` / `stm32_mcp_repo_url` / `stm32_mcp_install_dir`, **plus the SHARED `pio_executable` / `pio_core_dir`** (same globals as ESP32er), you set once in **Config ▸ URLs** on every `chat_agent_stm32er` run. Implemented self-contained with the Python stdlib (raw MCP stdio JSON-RPC over `subprocess`), so the agent pool needs no extra packages — only the server does. **Authorized hardware only — `flash` / `erase` / `reset` / `write_memory` mutate a real attached MCU.** The visual-canvas counterpart of the `chat_agent_stm32er` Multi-Turn tool.",
+      "purpose": "STM32er checks the exact board and framework before building with PlatformIO. Use board=nucleo_f411re or bluepill_f103c8 only for that board. An MCU name alone cannot identify a board. Use stm32_backend=platformio for board projects. Only the matching STM32F407VG template belongs to template_mcp. C031C6 supports Arduino and STM32Cube. H563ZI supports Arduino but has no STM32Cube profile. Check the programmer before a flash. [Hardware guide](docs/firmware-development.md).",
       "config_schema": {
         "action": "str",
         "stm32_backend": "str",
@@ -4338,6 +4353,7 @@
         "preflight": "bool",
         "device": "str",
         "pio_executable": "str",
+        "platform_profile": "str",
         "pio_core_dir": "str",
         "pio_install_method": "str",
         "command_timeout": "int",
@@ -4380,6 +4396,7 @@
         "session_id": "str",
         "last_n": "int",
         "monitor_seconds": "int",
+        "expected_output": "str",
         "source_agents": "list",
         "target_agents": "list"
       },
@@ -4395,6 +4412,9 @@
         "port",
         "session_id",
         "stage",
+        "build_status",
+        "upload_status",
+        "verification_status",
         "server_script",
         "response_body"
       ],

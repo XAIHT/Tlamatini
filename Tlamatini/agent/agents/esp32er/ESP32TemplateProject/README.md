@@ -9,13 +9,15 @@
 
 # ESP32TemplateProject
 
-> Latest released version: **[v2.1.1](../../../../../docs/changes/2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](../../../../../docs/changes/2026-12-14-v2.2.0.md)**.
+
+[Firmware guide](../../../../../docs/firmware-development.md)
 
 
 A known-good **ESP32 firmware baseline**: it blinks the onboard LED and prints
 `LED ON` / `LED OFF` over serial at 115200 baud.
 
-This is the project **ESP32er scaffolds** when you run `action: create_project`.
+This standalone example uses espressif32 9.0.0. ESP32er generates a separate board-specific heartbeat project for `create_project`.
 It is a plain PlatformIO project — not a server, not a framework — so you can use
 it from Tlamatini, from the `pio` command line, or from VS Code + PlatformIO IDE,
 whichever you prefer.
@@ -52,12 +54,12 @@ One `action` per run:
 | `action` | What it does | Board needed? |
 |---|---|---|
 | `validate` | Preflight: is `pio` resolvable, is there a `platformio.ini`, is a port connected? Refuses rather than mis-run. | no |
-| `create_project` | Scaffolds **this** project into `project_dir`. | no |
+| `create_project` | Generates an Arduino or ESP-IDF project in `project_dir`. | no |
 | `build` | `pio run` — compile and link. | no |
 | `upload` / `build_and_upload` | `pio run -t upload` — flash over USB. | **yes** |
 | `monitor` | Bounded serial monitor for `monitor_seconds`. | **yes** |
 | `monitor_session` | Upload, then monitor — "flash it and watch it blink" in one run. | **yes** |
-| `scaffold_build_upload` | The whole lifecycle in ONE run: create → build → upload → monitor. | optional |
+| `scaffold_build_upload` | The whole lifecycle in ONE run: create → build → upload → monitor. | yes for upload |
 | `write_source` / `read_source` / `list_sources` | Author or inspect files under `project_dir`. | no |
 | `boards` | Search the board database. | no |
 

@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Release version pinning — 2026-10-22
 
-> Latest released version: **[v2.1.1](2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](2026-12-14-v2.2.0.md)**.
 
 ## Failure and evidence
 

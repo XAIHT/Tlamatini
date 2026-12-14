@@ -12,7 +12,11 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v2.1.1](docs/changes/2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](docs/changes/2026-12-14-v2.2.0.md)**.
+
+## v2.2.0 — Board selection and firmware verification
+
+Choose the board and framework before building. The four hardware agents report compilation, upload and device output separately. ESPHomer keeps credentials in a local secrets file by default. [Hardware guide](docs/firmware-development.md) · [Release notes](docs/changes/2026-12-14-v2.2.0.md)
 
 ## v2.1.1 — Updated assistant guide
 

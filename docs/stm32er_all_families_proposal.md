@@ -1,6 +1,8 @@
 # Proposal — Widen STM32er to the ENTIRE ST 32-bit line (Blue Pill → STM32N6)
 
-> Latest released version: **[v2.1.1](changes/2026-12-13-v2.1.1.md)**.
+> Historical proposal. See [board and framework selection in 2.2.0](firmware-development.md).
+
+> Latest released version: **[v2.2.0](changes/2026-12-14-v2.2.0.md)**.
 
 
 **Author:** prepared for Angela López Mendoza, creator of Tlamatini

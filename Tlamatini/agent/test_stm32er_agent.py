@@ -1531,7 +1531,7 @@ class PreflightEngineTests(SimpleTestCase):
     def test_resolve_board_id_alias_and_device(self):
         self.assertEqual(self.s._resolve_board_id({'board': 'blue pill'}), 'bluepill_f103c8')
         self.assertEqual(self.s._resolve_board_id({'board': 'nucleo_h743zi'}), 'nucleo_h743zi')
-        self.assertEqual(self.s._resolve_board_id({'device': 'STM32F103C8'}), 'bluepill_f103c8')
+        self.assertEqual(self.s._resolve_board_id({'device': 'STM32F103C8'}), '')
         self.assertEqual(self.s._resolve_board_id({}), '')
 
     def test_backend_routing(self):
@@ -1550,8 +1550,7 @@ class PreflightEngineTests(SimpleTestCase):
         self.assertEqual(r({}, 'list_boards'), 'platformio')
 
     def test_pio_preflight_refuses_newest_silicon(self):
-        # STM32N6 (and C0/H5/U0/WBA) await the ST-native CubeCLT backend (Phase 2/3);
-        # the PlatformIO backend refuses them cleanly rather than mis-building.
+        # A device alone cannot establish board support.
         rep = self.s._pio_preflight('build', {'device': 'STM32N657X0'}, [], {})
         self.assertFalse(rep['ok'])
         self.assertFalse(rep['checks'].get('family_supported', True))
@@ -1598,10 +1597,10 @@ class PreflightEngineTests(SimpleTestCase):
         self.assertFalse(report['ok'])
         self.assertTrue(any('not supported' in f.lower() for f in report['fatals']))
 
-    def test_build_warns_on_same_family_different_part(self):
+    def test_build_refuses_same_family_different_part(self):
         client = _CfgStubClient(_cfg_response(self.tmp, device='STM32F407VG'))
         report = self.s._preflight(client, 'build', {'device': 'STM32F405RG'}, {})
-        self.assertTrue(report['ok'])           # same family -> allowed
+        self.assertFalse(report['ok'])          # linker and startup must match exactly
         self.assertTrue(report['warnings'])     # ...but warned about linker/startup
 
     def test_flash_ready_when_stlink_present(self):
@@ -1739,16 +1738,14 @@ class MainPreflightTests(SimpleTestCase):
         self.assertIn('PREFLIGHT REFUSED', block)
         self.assertIn('not supported', block.lower())
 
-    def test_preflight_can_be_disabled(self):
-        # With preflight off, a flash with no board reaches the server (which then
-        # reports its own flash result) instead of being gated.
+    def test_flash_requires_a_confirmed_target_even_when_preflight_disabled(self):
         code, started, records = self._run_main(
             {'action': 'flash', 'project_dir': 'C:/p', 'preflight': False,
              'target_agents': ['ds_1']},
             stlink={'present': False, 'driver_ok': True, 'rc': 0, 'detail': ''})
         self.assertEqual(code, 0)
         block = next(r for r in records if 'INI_SECTION_STM32ER' in r)
-        self.assertNotIn('PREFLIGHT REFUSED', block)
+        self.assertIn('PREFLIGHT REFUSED', block)
         self.assertIn('action: flash', block)
 
 

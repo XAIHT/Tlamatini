@@ -7,7 +7,7 @@
 #     (the pattern ESP32er uses; no MCP server). Spans the mainstream ST line from
 #     the **Blue Pill (STM32F103)** through F7 / G0 / G4 / L0..L5 / H7 / U5 / WB.
 #     Pick a `board` (e.g. "bluepill_f103c8") — pio knows every board's memory map
-#     / linker / startup, so ONE backend builds & flashes ~1000 STM32 boards. Zero-
+#     / linker / startup, so ONE backend builds & flashes supported boards. Zero-
 #     config: auto-installs PlatformIO Core (SHARED with ESP32er) on first use.
 #
 #   • Template-MCP backend — Tlamatini's bridge to the **STM32 Template Project MCP
@@ -18,18 +18,7 @@
 #     handshake over stdin/stdout, and calls ONE `action` via JSON-RPC `tools/call`.
 #
 # Both backends capture the result into an INI_SECTION_STM32ER block and ALWAYS
-# trigger downstream agents (success OR failure). The newest silicon (STM32C0 / H5 /
-# U0 / WBA / N6) awaits the ST-native STM32CubeCLT backend (Phase 2/3); the pio
-# backend REFUSES those cleanly (fail-safe) rather than mis-building.
-#
-# It is fully self-contained (stdlib only: subprocess + json + threading) exactly
-# like Kalier / ACPXer, so it runs identically in source and frozen builds and
-# never imports from agent.* — the agent pool runs as standalone subprocesses.
-#
-# ⚠️  The MCP server itself needs the `mcp` package (and `pyserial` for the
-#     serial_* tools) installed in whatever Python runs it. If the agent's own
-#     Python does not have `mcp`, point `mcp_python` at a Python that does
-#     (e.g. the MCP project's .venv: .../STM32TemplateProjectMCP/mcp/.venv/Scripts/python.exe).
+# Start with validate and choose an explicit target before a write. Preserve existing projects. Inspect build_status, upload_status and verification_status separately. A skipped upload leaves the device unverified. For a monitor use expected_output to check a literal build marker. Never reflash solely because monitoring failed.
 
 # ── action — which STM32 MCP capability to invoke. One of the 23 server tools:
 #   Environment:
@@ -67,26 +56,19 @@
 #     live_monitor            : live_memory_start -> stream `monitor_seconds` -> read -> live_memory_stop
 action: "get_config"
 
-# ── Backend selection (Phase 0/1 — Blue Pill → whole ST line) ─────────────
+# ── Backend selection (use a board manifest) ─────────────
 # stm32_backend — which build/flash backend runs:
-#   auto         : (default) route by target — the PlatformIO backend for the Blue
-#                  Pill and every non-F407 part (a `board`, or a non-STM32F4 `device`,
-#                  or a PlatformIO-only action forces it); the template-MCP backend
-#                  for F407 / blank (today's exact flow, unchanged).
-#   platformio   : force the PlatformIO `ststm32` backend (F0..F7, G0/G4, L0/L1/L4/L5,
-#                  H7, U5, WB, WL — ~1000 boards).
-#   template_mcp : force the STM32 Template Project MCP backend (STM32F407VG only).
+# STM32er checks the exact board and framework before building with PlatformIO. Use board=nucleo_f411re or bluepill_f103c8 only for that board. An MCU name alone cannot identify a board. Use stm32_backend=platformio for board projects. Only the matching STM32F407VG template belongs to template_mcp. C031C6 supports Arduino and STM32Cube. H563ZI supports Arduino but has no STM32Cube profile. Check the programmer before a flash.
 stm32_backend: "auto"
 
 # board — PlatformIO board id (or a friendly alias like "blue pill") for the
 # PlatformIO backend, e.g. "bluepill_f103c8", "blackpill_f411ce", "nucleo_h743zi",
 # "disco_f407vg". Setting a board selects the PlatformIO backend under 'auto'. Run
-# action='list_boards' to search; blank = derive from `device` (best-effort — but the
-# board fixes the memory map/linker, so pass it for anything off the beaten path).
+# Use list_boards to search. A chip name alone cannot select a board.
 board: ""
 
 # framework — PlatformIO framework for create_project / scaffold: "arduino" (default;
-# stm32duino — a board-agnostic blink works across the whole line), "stm32cube" (bare
+# check the board manifest for supported frameworks), "stm32cube" (bare
 # ST HAL), "cmsis", "mbed", "libopencm3", "zephyr". Ignored by the template-MCP backend.
 framework: "arduino"
 
@@ -154,11 +136,12 @@ device: ""
 # PATH → `python -m platformio`). Auto-injected from config.json `pio_executable` on
 # the chat path (SHARED with ESP32er — one PlatformIO install serves both agents).
 pio_executable: ""
+platform_profile: "current"  # current or configured
 # pio_core_dir — PlatformIO core dir (penv + toolchains). Blank = the shared per-user
 # %LOCALAPPDATA%/Tlamatini/platformio. Auto-injected from config.json `pio_core_dir`.
 pio_core_dir: ""
-# pio_install_method — "script" (official get-platformio.py, default) | "pip".
-pio_install_method: "script"
+# Managed installation uses the pinned PlatformIO package.
+pio_install_method: "pip"
 # command_timeout — seconds per `pio` subcommand. The FIRST build downloads the board
 # toolchain (can be minutes), so keep this generous.
 command_timeout: 900
@@ -236,6 +219,7 @@ output_path: ""        # live_memory_start/live_monitor: JSONL path ('' = temp d
 session_id: ""         # live_memory_read/live_memory_stop: session id from live_memory_start
 last_n: 10             # live_memory_read / live_monitor: most-recent samples to return
 monitor_seconds: 5     # live_monitor composite: how long to stream before reading + stopping
+expected_output: ""    # Exact device text required for firmware verification
 
 # ── Connection fields ────────────────────────────────────────────────────
 source_agents: []      # upstream agents (canvas connection tracking)

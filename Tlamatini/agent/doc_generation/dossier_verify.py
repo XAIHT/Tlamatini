@@ -145,7 +145,10 @@ def verify_pptx_structure(facts: dict, path: Path) -> dict:
                 continue
             paras = shape.text_frame.paragraphs
             first = next((r for p in paras for r in p.runs), None)
-            if first is None or first.font.name != "Consolas" or len(paras) < 3:
+            # A final column can contain a single path. Older decks have no shape label.
+            if first is None or first.font.name != "Consolas":
+                continue
+            if not shape.name.startswith("Tree column ") and len(paras) < 3:
                 continue
             columns.append((shape.left, [p.text for p in paras]))
         for _, text_lines in sorted(columns):

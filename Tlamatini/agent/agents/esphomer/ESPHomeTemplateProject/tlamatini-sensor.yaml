@@ -1,6 +1,6 @@
 # Tlamatini ESPHome sample device #2 — a sensor node, the "grown-up" shape.
 #
-# Where tlamatini-light.yaml is deliberately SELF-CONTAINED (one file you can
+# Where tlamatini-light.yaml is deliberately a single device file (with local secrets you can
 # copy anywhere), this one shows the structure a real multi-device project uses:
 #
 #   * `packages:`  pulls the shared logger/api/ota/wifi blocks out of

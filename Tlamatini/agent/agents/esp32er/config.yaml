@@ -12,10 +12,7 @@
 # exactly like Kalier / ACPXer, so it runs identically in source and frozen builds
 # and never imports from agent.* — the agent pool runs as standalone subprocesses.
 #
-# ZERO-CONFIG: leave pio_executable blank with auto_bootstrap: true and ESP32er
-# DOWNLOADS PlatformIO Core itself (the official get-platformio.py installer, with a
-# `pip install platformio` fallback) into a per-user PLATFORMIO_CORE_DIR on first use
-# — the end user installs only the board USB driver + Tlamatini.
+# The current profile uses PlatformIO Core 6.2.0 in a separate cache.
 
 # ── action — which PlatformIO capability to invoke (one per run):
 #   Environment / meta:
@@ -24,13 +21,7 @@
 #     system_info      : pio system info
 #     boards           : pio boards <boards_query|board> --json-output  (board search)
 #   Project lifecycle:
-#     create_project   : scaffold a COMPLETE, COMPILABLE project into <project_dir> by
-#                        copying the bundled ESP32TemplateProject (platformio.ini +
-#                        src/main.cpp blink-and-print + include/lib/test), then stamping
-#                        `board` and `framework` into platformio.ini. Falls back to
-#                        `pio project init` + a minimal main.cpp if the template is absent.
-#                        (It used to run a BARE `pio project init`, which leaves src/ EMPTY
-#                        — under the Arduino framework the next `build` then failed to link.)
+#     create_project   : generate an Arduino or ESP-IDF project from a board profile.
 #     write_source     : write/overwrite a file under the project  (rel_path, content)
 #     read_source      : read a file back from the project  (rel_path)
 #     list_sources     : list source files under the project
@@ -47,7 +38,7 @@
 #     list_artifacts   : paths to firmware.* under .pio/build/<env>/
 #   Observe (HIL):
 #     device_list      : pio device list --json-output  (enumerate serial ports)
-#     monitor          : bounded `pio device monitor` for `monitor_seconds`, then stop
+#     monitor          : direct pySerial read for up to `monitor_seconds`
 #     monitor_session  : upload -> monitor for `monitor_seconds` (composite, one run)
 #   Packages / QA:
 #     pkg_install      : pio pkg install -l <pkg_spec>   (add a library)
@@ -63,18 +54,18 @@ action: "validate"
 # bootstrapped per-user install, then PATH, then `python -m platformio`. Auto-
 # injected from config.json `pio_executable` on the chat path when non-empty.
 pio_executable: ""
+platform_profile: "current"  # current, configured or legacy for ESP32
 # auto_bootstrap — install PlatformIO Core automatically when `pio` is not found.
 auto_bootstrap: true
-# pio_install_method — "script" (official get-platformio.py installer → an isolated
-# penv under pio_core_dir) or "pip" (pip install platformio into the agent's Python).
-pio_install_method: "script"
+# Managed installation uses the pinned PlatformIO package.
+pio_install_method: "pip"
 # pio_core_dir — PLATFORMIO_CORE_DIR (holds penv + downloaded toolchains/frameworks).
 # Empty = %LOCALAPPDATA%/Tlamatini/platformio on Windows (~/.local/share/... elsewhere)
 # — a per-user, writable location that works for both source and frozen installs.
 pio_core_dir: ""
-# auto_update — refresh PlatformIO (pio upgrade / pip -U) each run when already present.
+# Existing profiles retain their configured version.
 auto_update: false
-# pip_install — allow the `pip install platformio` fallback when the script install fails.
+# Allow provisioning the pinned package when missing.
 pip_install: true
 
 # ── Safety preflight (fail-safe gate) ─────────────────────────────────────
@@ -88,17 +79,18 @@ preflight: true
 project_dir: ""        # PlatformIO project root (folder holding platformio.ini)
 board: "esp32dev"      # create_project / preflight: PlatformIO board id (e.g. esp32dev,
                        #   esp32-s3-devkitc-1, esp32-c3-devkitm-1). See action='boards'.
-framework: ""          # create_project: "arduino" | "espidf" ('' = the board's default)
-environment: ""        # build/upload/...: platformio.ini [env:NAME] to target ('' = default/all)
+framework: ""          # create_project: "arduino" | "espidf" (blank = Arduino)
+environment: ""        # build/upload/...: platformio.ini [env:NAME] to target (blank = single environment or unique default)
 rel_path: ""           # write_source/read_source: path under the project, e.g. "src/main.cpp"
 content: ""            # write_source: full file contents
 command_timeout: 900   # seconds for a single `pio` run (the FIRST build downloads the
                        #   espressif32 platform + toolchain — that build can be slow)
 
 # ── Upload / serial monitor (HIL) ─────────────────────────────────────────
-port: ""               # upload/monitor: serial port (e.g. "COM5"); '' = PlatformIO auto-detect
+port: ""               # Select explicitly when more than one port is available.
 baud: 115200           # monitor: serial baud rate
 monitor_seconds: 10    # monitor / monitor_session: how long to drain serial before stopping
+expected_output: ""    # Exact device text required for firmware verification
 
 # ── Boards / packages ─────────────────────────────────────────────────────
 boards_query: ""       # boards: search filter ('' = the `board` value, else "espressif32")

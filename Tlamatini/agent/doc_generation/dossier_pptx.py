@@ -242,6 +242,8 @@ def text(sc: SlideCanvas, x, y, w, h, paras: list[Para], anchor="top", min_scale
         sample = plain("".join(r.text for r in paras[0].runs))[:60]
         raise LayoutError(f"Slide {sc.number}: text does not fit {w:.2f}x{h:.2f} in ({label}): {sample!r}")
     box = sc.slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    if label == "tree column":
+        box.name = f"Tree column {box.shape_id}"
     tf = box.text_frame
     tf.word_wrap = wrap
     tf.auto_size = MSO_AUTO_SIZE.NONE

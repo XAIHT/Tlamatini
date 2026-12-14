@@ -229,7 +229,8 @@ class ConfigFileOpsTests(unittest.TestCase):
             })
             self.assertTrue(res['ok'], res)
             self.assertTrue(os.path.exists(path))
-            doc = yaml.safe_load(open(path, encoding='utf-8'))
+            with open(path, encoding="utf-8") as stream:
+                doc = yaml.load(stream, Loader=yaml.BaseLoader)
             self.assertEqual(doc['esphome']['name'], 'my-light')
             self.assertIn('esp32', doc)
             self.assertEqual(doc['esp32']['board'], 'esp32dev')
@@ -283,11 +284,11 @@ class ConfigFileOpsTests(unittest.TestCase):
         self.assertTrue(d.replace("\\", "/").endswith("Tlamatini/esphome-lib"), d)
 
     def test_env_with_esphome_lib_prepends_pythonpath(self):
-        base = {"PYTHONPATH": os.path.join("X", "existing")}
+        base = {"PYTHONPATH": os.path.join("X", "existing"), "CMAKE_TOOLCHAIN_FILE": "vcpkg.cmake"}
         e = ESP._env_with_esphome_lib(base)
-        parts = e["PYTHONPATH"].split(os.pathsep)
-        self.assertEqual(parts[0], ESP._esphome_lib_dir())
-        self.assertIn(os.path.join("X", "existing"), parts)
+        self.assertNotIn("CMAKE_TOOLCHAIN_FILE", e)
+        self.assertEqual(e["PYTHONPATH"].split(os.pathsep), [ESP._esphome_lib_dir(), base["PYTHONPATH"]])
+        self.assertEqual(base["CMAKE_TOOLCHAIN_FILE"], "vcpkg.cmake")
         self.assertEqual(base["PYTHONPATH"], os.path.join("X", "existing"))
 
     def test_env_with_esphome_lib_sets_pythonpath_when_absent(self):
@@ -481,11 +482,11 @@ class TemplateProjectTests(unittest.TestCase):
         with open(os.path.join(template, '.gitignore'), encoding='utf-8') as f:
             self.assertIn('secrets.yaml', f.read())
 
-    def test_self_contained_device_stays_safe_loadable(self):
-        """tlamatini-light.yaml is the BEGINNER device: one file, no !include and
-        no !secret, so it can be copied anywhere and parsed by anything."""
+    def test_starter_device_uses_secret_references(self):
         path = os.path.join(ESP._template_source_dir(), 'tlamatini-light.yaml')
-        doc = yaml.safe_load(open(path, encoding='utf-8'))
+        with open(path, encoding='utf-8') as stream:
+            doc = yaml.load(stream, Loader=yaml.BaseLoader)
+        self.assertIn('encryption', doc['api'])
         self.assertEqual(doc['esphome']['name'], 'tlamatini-light')
         self.assertIn('wifi', doc)
         self.assertEqual(doc['light'][0]['platform'], 'binary')
@@ -509,12 +510,11 @@ class TemplateProjectTests(unittest.TestCase):
     # ── new_config + use_secrets ────────────────────────────────────────
 
     def test_new_config_without_secrets_stays_safe_loadable(self):
-        """The DEFAULT must remain plain YAML: `!secret` is a custom tag, so
-        turning it on by default would break every downstream safe_load."""
+        """Explicit inline mode stays usable by plain YAML parsers."""
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, 'plain.yaml')
             res = ESP._new_config({'config_path': path, 'name': 'plain',
-                                   'platform': 'esp32', 'wifi_ssid': 'MyNet'})
+                                   'platform': 'esp32', 'wifi_ssid': 'MyNet', 'use_secrets': False})
             self.assertTrue(res['ok'], res)
             doc = yaml.safe_load(open(path, encoding='utf-8'))
             self.assertEqual(doc['wifi']['ssid'], 'MyNet')
@@ -546,8 +546,32 @@ class TemplateProjectTests(unittest.TestCase):
             res = ESP._new_config({'config_path': os.path.join(d, 'second.yaml'),
                                    'name': 'second', 'platform': 'esp32',
                                    'wifi_ssid': 'Other', 'use_secrets': True})
-            self.assertTrue(res['ok'], res)
+            self.assertFalse(res['ok'], res)
+            self.assertIn('wifi_password', res['error'])
             self.assertIn('ALREADY_MINE', open(secrets, encoding='utf-8').read())
+
+
+class SensitiveOutputTests(unittest.TestCase):
+    def test_no_inline_credentials_in_read_or_workflow(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "device.yaml")
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write("wifi:\n  password: |-\n    one-demo-secret\n    second-demo-secret\n"
+                             "api: {encryption: {key: sensitive-api-value}}\n")
+            cfg = {"config_path": path}
+            result = ESP._run_action("read_config", cfg, [], {}, 5)
+            self.assertTrue(result["ok"])
+            for token in ("one-demo-secret", "second-demo-secret", "sensitive-api-value"):
+                self.assertNotIn(token, str(result))
+
+    def test_secret_file_is_not_a_device(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "secrets.yaml")
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write("unusual_name: fake-value")
+            result = ESP._run_action("read_config", {"config_path": path}, [], {}, 5)
+            self.assertFalse(result["ok"])
+            self.assertNotIn("fake-value", str(result))
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 # Architecture atlas — how to rebuild `Tlamatini-Architecture.pdf`
 
-> Latest released version: **[v2.1.1](../../docs/changes/2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](../../docs/changes/2026-12-14-v2.2.0.md)**.
 
 `Tlamatini-Architecture.pdf` (repository root) is a multi-sheet A3 architecture
 atlas of Tlamatini. **Every application file in its declared inventory** appears twice: as a clickable

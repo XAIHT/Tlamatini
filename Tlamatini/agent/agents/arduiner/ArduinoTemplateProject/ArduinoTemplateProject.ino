@@ -34,6 +34,7 @@ void setup() {
 void loop() {
   unsigned long beats = heartbeat.update();
   if (beats > 0) {
+    Serial.print(F("Tlamatini " __DATE__ " " __TIME__ " "));
     Serial.print(F("[heartbeat] beat #"));
     Serial.println(beats);
   }

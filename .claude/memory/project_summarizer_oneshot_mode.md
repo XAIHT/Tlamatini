@@ -12,7 +12,7 @@ originSessionId: e25edb21-9ca2-44b3-97b0-de5d58329e32
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v2.1.1](../../docs/changes/2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](../../docs/changes/2026-12-14-v2.2.0.md)**.
 
 
 Until 2026-05-06, `chat_agent_summarize_text` was a broken contract: the

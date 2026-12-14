@@ -74,8 +74,19 @@ import yaml
 import shutil
 import logging
 import platform
+import hashlib
 import threading
 import subprocess
+
+# Pool and isolated chat copies carry the helper locally. Templates share one copy.
+_hw_dir = os.path.dirname(os.path.abspath(__file__))
+if not os.path.isfile(os.path.join(_hw_dir, "tlamatini_hardware.py")):
+    _hw_dir = os.path.dirname(_hw_dir)
+sys.path.insert(0, _hw_dir)
+try:
+    import tlamatini_hardware as hw
+finally:
+    sys.path.pop(0)
 
 # -- conhost.exe orphan guard ------------------------------------------
 # When Tlamatini's runtime launches us with DETACHED_PROCESS we have no
@@ -458,6 +469,20 @@ _ARDUINO_USB_VIDS = ("2341", "2A03", "0403", "1A86", "10C4", "303A", "239A", "1B
 _TEMPLATE_DIR_NAME = "ArduinoTemplateProject"
 
 
+_ARCHIVES = {
+    "arduino-cli_1.6.0_Linux_32bit.tar.gz": "eacd2d420f902cc5d0d779d033b38fd654de099d9b23c09246958a6ba40ef016",
+    "arduino-cli_1.6.0_Linux_64bit.tar.gz": "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250",
+    "arduino-cli_1.6.0_Linux_ARM64.tar.gz": "2ed4e1436bb3be1265966af8eba95dd25e28f3a9f92d0a58d371ed14dbaf550f",
+    "arduino-cli_1.6.0_Linux_ARMv6.tar.gz": "f85f37f0a50f1742ce18851469d8c66ecb1b624e809525722e96ba4eb82ba183",
+    "arduino-cli_1.6.0_Linux_ARMv7.tar.gz": "4936285be94c9327d8bc44124123789ed9bf6c0288bf826a4c2dd1ba98548667",
+    "arduino-cli_1.6.0_macOS_64bit.tar.gz": "af6a30cf5f57cc076b45fe55c6fd389440156f70706e7f8d3302a11a9fe32913",
+    "arduino-cli_1.6.0_macOS_ARM64.tar.gz": "dc70f037fcbc8e7add892282bed5bab5eac317ff00bf0dd2f21e4a8e1d338a1c",
+    "arduino-cli_1.6.0_Windows_32bit.zip": "ce3681599b02a2c917a44a9a7caf2e4e87919ba38438b3c46ee1499f6771468a",
+    "arduino-cli_1.6.0_Windows_64bit.zip": "2769b9b282ce597db9679d8ec14d726d57004ca4205ef4d7a795bf36b6cdc9d8",
+    "arduino-cli_1.6.0_Windows_ARM64.zip": "ac31be09fcb5ca34af5450ba5a3106ea23394561d6a187cb9f4074756d18b0c6"
+}
+
+
 def _release_archive_name() -> str:
     """Pick the correct arduino-cli release archive for this OS/arch.
     See https://arduino.github.io/arduino-cli/latest/installation/ (download names)."""
@@ -465,10 +490,12 @@ def _release_archive_name() -> str:
     machine = (platform.machine() or "").lower()
     if system.startswith("win"):
         arch = "32bit" if (machine in ("x86", "i386", "i686") or "32" in machine) else "64bit"
-        return f"arduino-cli_latest_Windows_{arch}.zip"
+        if machine in ("arm64", "aarch64"):
+            arch = "ARM64"
+        return f"arduino-cli_1.6.0_Windows_{arch}.zip"
     if system == "darwin":
         arch = "ARM64" if ("arm" in machine or "aarch64" in machine) else "64bit"
-        return f"arduino-cli_latest_macOS_{arch}.tar.gz"
+        return f"arduino-cli_1.6.0_macOS_{arch}.tar.gz"
     # Linux / other POSIX
     if "aarch64" in machine or "arm64" in machine:
         arch = "ARM64"
@@ -478,11 +505,11 @@ def _release_archive_name() -> str:
         arch = "32bit"
     else:
         arch = "64bit"
-    return f"arduino-cli_latest_Linux_{arch}.tar.gz"
+    return f"arduino-cli_1.6.0_Linux_{arch}.tar.gz"
 
 
 def _installer_url() -> str:
-    return "https://downloads.arduino.cc/arduino-cli/" + _release_archive_name()
+    return "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/" + _release_archive_name()
 
 
 def _cli_binary_name() -> str:
@@ -564,7 +591,8 @@ def _resolve_cli_cmd(config: dict, env: dict, install_dir: str) -> list:
     candidates.append(["arduino-cli"])
     for cand in candidates:
         ok, _ver = _cli_version(cand, env)
-        if ok:
+        if ok and (cand == [explicit] or re.search(r"\b1\.6\.0\b", _ver)):
+            config["_toolchain"] = _ver.strip()
             return cand
     return []
 
@@ -579,6 +607,8 @@ def _download_archive(env: dict) -> tuple:
         request = urllib.request.Request(url, headers={"User-Agent": "Tlamatini-Arduiner"})
         with urllib.request.urlopen(request, timeout=180) as resp:
             data = resp.read()
+        if hashlib.sha256(data).hexdigest() != _ARCHIVES.get(_release_archive_name()):
+            return "", "Arduino CLI 1.6.0 checksum mismatch"
         suffix = ".zip" if url.endswith(".zip") else ".tar.gz"
         fd, path = tempfile.mkstemp(suffix="_arduino-cli" + suffix)
         with os.fdopen(fd, "wb") as f:
@@ -758,7 +788,7 @@ def _additional_urls_args(config: dict) -> list:
     return ["--additional-urls", ",".join(urls)] if urls else []
 
 
-def _installed_platform_ids(cli_cmd: list, env: dict) -> list:
+def _installed_platform_ids(cli_cmd: list, env: dict, versions=None) -> list:
     """Return the list of installed core/platform ids via `core list --json`."""
     rc, out, _err = _run_cmd(list(cli_cmd) + ["core", "list", "--json"], env=env, timeout=60)
     if rc != 0:
@@ -775,6 +805,8 @@ def _installed_platform_ids(cli_cmd: list, env: dict) -> list:
             pid = row.get("id") or row.get("ID") or ""
             if pid:
                 ids.append(pid)
+                if versions is not None:
+                    versions[pid] = row.get("installed_version") or row.get("installed") or ""
     return ids
 
 
@@ -789,8 +821,19 @@ def _ensure_core_installed(config: dict, cli_cmd: list, env: dict, timeout: floa
     if not platform_id:
         result["detail"] = "no FQBN -> cannot derive a core id"
         return result
-    installed = _installed_platform_ids(cli_cmd, env)
+    pin = hw.value(config, "core_version") or ("1.8.8" if platform_id == "arduino:avr" else "")
+    if pin and not re.fullmatch(r"[0-9]+(?:[.][0-9]+){1,3}(?:[-+][\w.-]+)?", pin):
+        result["detail"] = "Invalid core_version"
+        return result
+    config["_core_spec"] = platform_id + ("@" + pin if pin else "")
+    versions = {}
+    installed = _installed_platform_ids(cli_cmd, env, versions)
     if any(pid.lower() == platform_id.lower() for pid in installed):
+        if pin and versions.get(platform_id) and versions[platform_id] != pin:
+            result["detail"] = f"Configured {platform_id}@{pin}, found {versions[platform_id]}. Select the matching profile."
+            return result
+        if versions.get(platform_id):
+            config["_core_spec"] = f"{platform_id}@{versions[platform_id]}"
         result["ensured"] = True
         result["detail"] = f"core '{platform_id}' already installed"
         return result
@@ -802,7 +845,7 @@ def _ensure_core_installed(config: dict, cli_cmd: list, env: dict, timeout: floa
     ai = _additional_urls_args(config)
     logging.info(f"🧩 Auto-installing missing core '{platform_id}' (with index refresh)...")
     _run_cmd(list(cli_cmd) + ["core", "update-index"] + ai, env=env, timeout=min(timeout, 300))
-    rc, out, err = _run_cmd(list(cli_cmd) + ["core", "install", platform_id] + ai, env=env, timeout=timeout)
+    rc, out, err = _run_cmd(list(cli_cmd) + ["core", "install", f"{platform_id}@{pin}" if pin else platform_id] + ai, env=env, timeout=timeout)
     result["ensured"] = rc == 0
     result["installed_now"] = rc == 0
     result["detail"] = (f"installed core '{platform_id}'" if rc == 0
@@ -858,12 +901,16 @@ def _probe_serial(cli_cmd: list, env: dict) -> dict:
         vid = str((props or {}).get("vid", "")).upper().replace("0X", "")
         if address:
             ports.append(address)
+            result.setdefault("identities", {})[address] = (props or {}).get("serialNumber") or (props or {}).get("serial_number")
             if vid and vid in _ARDUINO_USB_VIDS:
                 result["arduino_like"] = True
         for mb in row.get("matching_boards", []) or []:
             if isinstance(mb, dict) and mb.get("fqbn"):
                 fqbns.append(mb["fqbn"])
+                if address:
+                    result.setdefault("boards", {}).setdefault(address, []).append(mb["fqbn"])
     result["ports"] = ports
+    result["unidentified"] = not (fqbns or result["arduino_like"])
     result["matched_fqbns"] = fqbns
     result["present"] = bool(ports)
     result["detail"] = (f"{len(ports)} port(s): {', '.join(ports)}"
@@ -940,6 +987,8 @@ def _preflight(action: str, config: dict, cli_cmd: list, env: dict) -> dict:
                 "No serial port detected — connect the board over USB (check the cable / driver) "
                 "before an upload/monitor. (Compile-only actions like 'build' do NOT need a board.)")
 
+    if needs_hardware:
+        hw.check_serial(report, config)
     report["ok"] = not fatals
     return report
 
@@ -1008,15 +1057,14 @@ def _bounded_monitor(cli_cmd: list, config: dict, env: dict) -> dict:
 
     reader = threading.Thread(target=_drain, daemon=True, name="arduino-monitor")
     reader.start()
-    time.sleep(seconds)
-    _terminate_proc(proc)
+    # Record early command failures before stopping an intentionally bounded monitor.
+    try:
+        rc = proc.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        rc = None
+        _terminate_proc(proc)
     reader.join(timeout=2)
-
-    text = "\n".join(collected)
-    return {
-        "ok": True, "returncode": 0, "port": port or "(auto)", "monitor_seconds": seconds,
-        "stdout": text or "(no serial output captured during the window)",
-    }
+    return hw.monitor_result(rc, "\n".join(collected), config, seconds)
 
 
 def _terminate_proc(proc) -> None:
@@ -1099,7 +1147,7 @@ def _template_source_dir() -> str:
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), _TEMPLATE_DIR_NAME)
 
 
-def _stamp_sketch_yaml(sketch_path: str, fqbn: str, port: str) -> None:
+def _stamp_sketch_yaml(sketch_path: str, fqbn: str, port: str, core_version: str = "") -> None:
     """Stamp default_fqbn / default_port into the scaffold's sketch.yaml profile.
     The Arduino-native sketch.yaml is the peer of platformio.ini — it lets the
     scaffolded project carry its board identity. Best-effort, never raises."""
@@ -1113,6 +1161,11 @@ def _stamp_sketch_yaml(sketch_path: str, fqbn: str, port: str) -> None:
             data = {}
         if fqbn:
             data["default_fqbn"] = fqbn
+            platform = _fqbn_platform_id(fqbn)
+            version = core_version or ("1.8.8" if platform == "arduino:avr" else "")
+            if platform and version:
+                data.setdefault("profiles", {})["tlamatini"] = {
+                    "fqbn": fqbn, "platforms": [{"platform": f"{platform} ({version})"}]}
         if port:
             data["default_port"] = port
         with open(yaml_path, "w", encoding="utf-8") as f:
@@ -1139,6 +1192,8 @@ def _create_project(config: dict, cli_cmd: list, env: dict, timeout: float) -> d
         return {"ok": True, "returncode": 0, "sketch_path": sketch_path,
                 "stdout": f"Sketch already exists at {sketch_path} (left untouched)."}
 
+    if os.path.isdir(sketch_path) and os.listdir(sketch_path):
+        return {"ok": False, "error": "Choose an empty folder to preserve existing sketch files"}
     if os.path.isdir(template):
         try:
             os.makedirs(sketch_path, exist_ok=True)
@@ -1152,7 +1207,7 @@ def _create_project(config: dict, cli_cmd: list, env: dict, timeout: float) -> d
                 if name.endswith(".ino"):
                     dst_name = folder_name + ".ino"
                 shutil.copy2(src, os.path.join(sketch_path, dst_name))
-            _stamp_sketch_yaml(sketch_path, fqbn, port)
+            _stamp_sketch_yaml(sketch_path, fqbn, port, hw.value(config, "core_version"))
             return {"ok": True, "returncode": 0, "sketch_path": sketch_path,
                     "stdout": f"Scaffolded '{folder_name}' from ArduinoTemplateProject at {sketch_path}"
                               + (f" (default_fqbn={fqbn})" if fqbn else "")}
@@ -1162,7 +1217,7 @@ def _create_project(config: dict, cli_cmd: list, env: dict, timeout: float) -> d
     # Fallback: arduino-cli's own minimal scaffold.
     rc, out, err = _run_cmd(list(cli_cmd) + ["sketch", "new", sketch_path], env=env, timeout=timeout)
     if rc == 0:
-        _stamp_sketch_yaml(sketch_path, fqbn, port)
+        _stamp_sketch_yaml(sketch_path, fqbn, port, hw.value(config, "core_version"))
     return {"ok": rc == 0, "returncode": rc, "sketch_path": sketch_path,
             "stdout": out + "\n[arduiner] (ArduinoTemplateProject not found — used `sketch new`)",
             "stderr": err}
@@ -1190,6 +1245,11 @@ def _list_artifacts(config: dict) -> dict:
 
 def _run_action(action: str, config: dict, cli_cmd: list, env: dict, timeout: float) -> dict:
     """Execute one action. Returns a normalized envelope {ok, tool, result}."""
+    if action in _HARDWARE_ACTIONS:
+        try:
+            hw.bind(config, _probe_serial(cli_cmd, env))
+        except ValueError as exc:
+            return hw.refused(exc)
     port = str(_cfg(config, "port")).strip()
     programmer = str(_cfg(config, "programmer")).strip()
     ai = _additional_urls_args(config)
@@ -1209,13 +1269,6 @@ def _run_action(action: str, config: dict, cli_cmd: list, env: dict, timeout: fl
     # ── bounded monitor (interactive command made one-shot) ──
     if action == "monitor":
         return _wrap("monitor", _bounded_monitor(cli_cmd, config, env))
-    if action == "monitor_session":
-        up = _compile(["-u"], config, cli_cmd, env, timeout)
-        if not _ok(up):
-            return _wrap("compile -u", up)
-        mon = _bounded_monitor(cli_cmd, config, env)
-        mon["upload_returncode"] = up.get("returncode")
-        return _wrap("upload+monitor", mon)
 
     # ── informational `arduino-cli` subcommands ──
     if action == "system_info":
@@ -1259,7 +1312,7 @@ def _run_action(action: str, config: dict, cli_cmd: list, env: dict, timeout: fl
         return _wrap("lib install", _cli(["lib", "install", spec], cli_cmd, env, timeout))
 
     # ── build / flash (auto-install the core for the FQBN first) ──
-    if action in ("build", "clean", "upload", "build_and_upload"):
+    if action in ("build", "clean", "upload", "build_and_upload", "monitor_session"):
         core = _ensure_core_installed(config, cli_cmd, env, timeout)
         if not core["ensured"]:
             return _wrap(action, {"ok": False, "returncode": 1,
@@ -1269,13 +1322,24 @@ def _run_action(action: str, config: dict, cli_cmd: list, env: dict, timeout: fl
 
         if action == "clean":
             res = _compile(["--clean"], config, cli_cmd, env, timeout)
-        elif action in ("upload", "build_and_upload"):
-            extra = ["-u"]
-            if port:
-                extra += ["-p", port]
+        elif action in ("upload", "build_and_upload", "monitor_session"):
+            built = _compile(["--export-binaries"], config, cli_cmd, env, timeout)
+            if not _ok(built):
+                built["stage"] = "build"
+                return hw.outcome(_wrap("compile", built), "failed", "skipped")
+            try:
+                hw.bind(config, _probe_serial(cli_cmd, env))
+            except ValueError as exc:
+                return hw.outcome(hw.refused(exc), "succeeded", "skipped")
+            extra = ["-u", "-p", port]
             if programmer:
                 extra += ["-P", programmer]
-            res = _compile(extra, config, cli_cmd, env, timeout)
+            upload = _compile(extra, config, cli_cmd, env, timeout)
+            upload.update(stage="upload", build_status="succeeded")
+            return hw.finish_upload(_wrap("compile -u", upload), config,
+                                    probe=lambda: _probe_serial(cli_cmd, env),
+                                    monitor=(lambda: _bounded_monitor(cli_cmd, config, env))
+                                    if action == "monitor_session" or hw.value(config, "expected_output") else None)
         else:  # build
             res = _compile(["--export-binaries"], config, cli_cmd, env, timeout)
         if note and isinstance(res, dict):
@@ -1306,7 +1370,10 @@ def _compile(extra: list, config: dict, cli_cmd: list, env: dict, timeout: float
                 args += ["--build-property", prop]
     extra_args = str(_cfg(config, "extra_compile_args")).strip()
     if extra_args:
-        args += extra_args.split()
+        tokens = extra_args.split()
+        if any(t.startswith(("-p", "-P", "-u", "-b", "--port", "--programmer", "--upload", "--fqbn", "--profile")) for t in tokens):
+            return {"ok": False, "error": "Use the dedicated target and upload settings"}
+        args += tokens
     args += list(extra)
     args += [sketch_path]
     return _cli(args, cli_cmd, env, timeout)
@@ -1382,6 +1449,9 @@ def main():
 
         env = get_agent_env()
         install_dir = str(_cfg(config, "arduino_cli_install_dir")).strip() or _default_install_dir()
+        if os.name == "nt" and os.path.normcase(os.path.abspath(install_dir)).startswith(
+                os.path.normcase(os.environ.get("ProgramFiles", r"C:\Program Files")) + os.sep):
+            install_dir = _default_install_dir()
         env = _cli_data_env(env, install_dir)
         timeout = float(_as_int(_cfg(config, "command_timeout", 900), 900))
         auto_bootstrap = _as_bool(_cfg(config, "auto_bootstrap", True), True)
@@ -1456,6 +1526,10 @@ def main():
             "sketch_path": sketch_path,
             "stage": result.get("stage", ""),
         }
+        if config.get("_toolchain"):
+            body = " · ".join([config["_toolchain"], hw.value(config, "fqbn"),
+                               config.get("_core_spec", ""), hw.value(config, "programmer")]) + "\n" + body
+        outcome.update(hw.statuses(action, envelope))
         _emit_section(outcome, body or "(no output)")
 
         if envelope.get("ok"):

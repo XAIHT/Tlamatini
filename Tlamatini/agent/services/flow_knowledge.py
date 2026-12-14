@@ -122,6 +122,13 @@ def write_runtime_knowledge(destination, agent_type):
         destination.mkdir(parents=True, exist_ok=True)
         if source.resolve() != target.resolve():
             shutil.copy2(source, target)
+    if agent_type in {"esp32er", "stm32er", "arduiner", "esphomer"}:
+        destination.mkdir(parents=True, exist_ok=True)
+        for filename in ("tlamatini_hardware.py", "firmware_boards.json"):
+            source = get_agents_root() / filename
+            target = destination / filename
+            if source.resolve() != target.resolve():
+                shutil.copy2(source, target)
     # A main-script-only refresh must also carry its new local dependencies.
     helpers = {"mouser": ("mouser_coordinates.py",), "keyboarder": ("keyboarder_input.py",),
                "flowcreator": ("result_to_flw.py",),

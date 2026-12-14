@@ -11,11 +11,14 @@ logger:
 # Native API — how a smart-home hub (Home Assistant) discovers and controls
 # this device locally, with no cloud and no MQTT broker in between.
 api:
+  encryption:
+    key: !secret sensor_api_key
 
 # Over-the-air updates. The FIRST flash must be over USB; after that ESPHomer
 # can push new firmware by passing the device's IP as `port`.
 ota:
   - platform: esphome
+    encryption:
 
 wifi:
   ssid: !secret wifi_ssid

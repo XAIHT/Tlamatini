@@ -81,15 +81,10 @@ name: "tlamatini-light"  # ESPHome node name (lowercased to a-z0-9- automaticall
 platform: "esp32"      # esp32 | esp8266 | rp2040 | bk72xx
 board: ""              # board id ('' = the platform default: esp32dev / d1_mini / rpipicow / ...)
 led_pin: ""            # GPIO for the generated light ('' = the platform default, e.g. GPIO2 on ESP32)
-wifi_ssid: ""          # WiFi SSID baked into the generated YAML ('' = a YOUR_WIFI_SSID placeholder)
-wifi_password: ""      # WiFi password ('' = a YOUR_WIFI_PASSWORD placeholder)
-use_secrets: false     # new_config: true = emit `!secret wifi_ssid` / `!secret wifi_password`
-                       #   and write the real values to a sibling secrets.yaml (ESPHome's own
-                       #   convention, so the device YAML stays safe to publish or paste).
-                       #   An EXISTING secrets.yaml is never overwritten. Defaults FALSE on
-                       #   purpose: `!secret` is a custom YAML tag, so a config using it can
-                       #   no longer be read by a plain yaml.safe_load. Turn it on when the
-                       #   device is headed for a git repository.
+wifi_ssid: ""          # Local Wi-Fi SSID ('' = a YOUR_WIFI_SSID placeholder)
+wifi_password: ""      # Local Wi-Fi password ('' = a YOUR_WIFI_PASSWORD placeholder)
+use_secrets: true      # Keep credentials and the device key in secrets.yaml
+framework: "esp-idf"    # ESP32. Select arduino only on supported variants
 
 command_timeout: 1200  # seconds for a single `esphome` run (the FIRST compile downloads
                        #   the platform + toolchain via PlatformIO — that build can be slow)
@@ -98,6 +93,7 @@ command_timeout: 1200  # seconds for a single `esphome` run (the FIRST compile d
 port: ""               # upload/logs/run: serial port (e.g. "COM5") OR an OTA host/IP
                        #   (e.g. "192.168.1.42"); '' = ESPHome auto-detect
 monitor_seconds: 10    # logs / run: how long to drain the log stream before stopping
+expected_output: ""    # Exact device text required for firmware verification
 
 # ── Connection fields ──────────────────────────────────────────────────────
 source_agents: []      # upstream agents (canvas connection tracking)

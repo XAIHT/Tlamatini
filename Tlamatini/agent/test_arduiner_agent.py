@@ -164,7 +164,7 @@ _FAKE_CLI = textwrap.dedent(r'''
         sys.exit(0)
     if args[:2] == ["core", "list"]:
         cores = json.loads(os.environ.get("FAKE_CLI_CORES", "[]"))
-        out(json.dumps({"platforms": [{"id": c, "installed_version": "1.0.0"} for c in cores]}))
+        out(json.dumps({"platforms": [{"id": c, "installed_version": "1.8.8"} for c in cores]}))
         sys.exit(0)
     if args[:2] == ["core", "search"]:
         out(json.dumps({"platforms": []}))
@@ -330,6 +330,7 @@ class ArduinerHelperTests(unittest.TestCase):
                 sk = yaml.safe_load(f)
             self.assertEqual(sk["default_fqbn"], "arduino:avr:uno")
             self.assertEqual(sk["default_port"], "COM3")
+            self.assertEqual(sk["profiles"]["tlamatini"]["platforms"][0]["platform"], "arduino:avr (1.8.8)")
 
     def test_emit_section_atomic(self):
         m = self.mod

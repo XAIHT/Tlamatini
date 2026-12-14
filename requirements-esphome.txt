@@ -4,4 +4,4 @@
 # The agent provisions %LOCALAPPDATA%/Tlamatini/esphome-lib (or the XDG equivalent).
 # This records the audited dependency set entry point; pip resolves its dependencies.
 # Run installation only in a verified visible foreground console kept open afterward.
-esphome==2026.9.0
+esphome==2026.11.3

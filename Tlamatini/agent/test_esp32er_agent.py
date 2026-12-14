@@ -34,8 +34,8 @@ Covers:
 - _pio / _run_action routing against the FAKE pio (build / device_list / system_info)
 - _probe_serial: JSON parse, ESP USB-VID detection, no-port / cli-error states
 - _preflight fail-safe gating: no pio -> fatal; build needs platformio.ini -> fatal;
-  upload needs a serial port -> fatal; warnings (non-espressif platform) never refuse
-- _bounded_monitor: drains a streaming child for monitor_seconds then terminates it
+  upload needs a serial port -> fatal; non-Espressif targets are refused
+- _bounded_monitor: reads the selected port for a bounded interval via pySerial
 - _emit_section: single atomic INI_SECTION_ESP32ER block
 - main() end-stage: section always emitted + target_agents always started, on a
   successful device_list run AND on the preflight-refused path
@@ -224,7 +224,7 @@ class Esp32erHelperTests(unittest.TestCase):
                        "monitor", "monitor_session", "pkg_install", "pkg_list", "pkg_update",
                        "check", "test"):
             self.assertIn(action, m._ALL_ACTIONS, action)
-        self.assertEqual(m._HARDWARE_ACTIONS, {"upload", "build_and_upload", "monitor", "monitor_session"})
+        self.assertEqual(m._HARDWARE_ACTIONS, {"upload", "build_and_upload", "monitor", "monitor_session", "test"})
         self.assertEqual(m._FILE_ACTIONS, {"write_source", "read_source", "list_sources"})
         # upload IS a build action too (build is implicit on upload)? No — only build/clean/...
         self.assertIn("build", m._BUILD_ACTIONS)
@@ -380,7 +380,7 @@ class Esp32erPioTests(unittest.TestCase):
 
     def test_scaffold_build_upload_no_board_builds_then_skips_upload(self):
         """Fail-safe partial success: no serial port → still scaffold + build,
-        report built-OK with stage='upload_skipped' (NOT a failure)."""
+        report built-OK with stage='upload_skipped' with independent statuses."""
         m = self.mod
         with tempfile.TemporaryDirectory() as tmp:
             pio = _fake_pio_cmd(tmp)
@@ -389,7 +389,9 @@ class Esp32erPioTests(unittest.TestCase):
             cfg = {"project_dir": proj, "board": "esp32dev",
                    "content": "void setup(){} void loop(){}"}
             out = m._run_action("scaffold_build_upload", cfg, pio, env, 120)
-            self.assertTrue(out["ok"], out)
+            self.assertFalse(out["ok"], out)
+            self.assertEqual(out["result"]["build_status"], "succeeded")
+            self.assertEqual(out["result"]["upload_status"], "skipped")
             self.assertEqual(out["result"]["stage"], "upload_skipped")
             self.assertIn("upload", out["tool"].lower())
             self.assertIn("SUCCESS", out["result"]["stdout"])  # build still ran
@@ -469,7 +471,7 @@ class Esp32erPioTests(unittest.TestCase):
             pf = m._preflight("upload", {"project_dir": proj}, pio, env)
             self.assertTrue(pf["ok"], pf["fatals"])
 
-    def test_preflight_warns_non_espressif(self):
+    def test_preflight_refuses_non_espressif(self):
         m = self.mod
         with tempfile.TemporaryDirectory() as tmp:
             pio = _fake_pio_cmd(tmp)
@@ -478,8 +480,8 @@ class Esp32erPioTests(unittest.TestCase):
             with open(os.path.join(proj, "platformio.ini"), "w", encoding="utf-8") as f:
                 f.write("[env:uno]\nplatform = atmelavr\nboard = uno\n")
             pf = m._preflight("build", {"project_dir": proj}, pio, os.environ.copy())
-            self.assertTrue(pf["ok"])  # warning, not refusal
-            self.assertTrue(any("espressif32" in w for w in pf["warnings"]))
+            self.assertFalse(pf["ok"])
+            self.assertTrue(any("atmelavr" in error for error in pf["fatals"]))
 
 
 # ===========================================================================

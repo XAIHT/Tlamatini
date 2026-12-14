@@ -19,20 +19,13 @@
 # (`pio` / `platformio`) covering build, upload, serial monitor, debug, the board
 # database, the package manager and static analysis. So ESP32er needs NO MCP server:
 # it invokes `pio` subcommands DIRECTLY (the Kalier / Executer pattern), capturing
-# each command's stdout/stderr. It is fully self-contained (stdlib only: subprocess
-# + urllib + json + threading) — exactly like Kalier / ACPXer — so it works
-# identically in source and frozen builds and never imports from agent.* (the agent
+# each command's stdout/stderr. The shared hardware helper uses pySerial.
+# The same script runs in source and frozen builds without agent.* imports (the agent
 # pool runs as standalone Python subprocesses with no path back into the Django app).
 #
-# ZERO-CONFIG: with no on-disk `pio_executable` and `auto_bootstrap: true`, ESP32er
-# DOWNLOADS PlatformIO Core itself — it fetches the official get-platformio.py
-# installer and runs it into a per-user virtualenv (PLATFORMIO_CORE_DIR), with a
-# `pip install platformio` fallback — so the end user installs only the board USB
-# driver + Tlamatini and nothing else.
+# The current profile installs PlatformIO Core 6.2.0 in its own package directory.
 #
-# `pio device monitor` and `pio debug` are interactive; the bounded `monitor` /
-# `monitor_session` actions Popen the monitor, drain its stdout for `monitor_seconds`
-# and then terminate it, so a continuous stream is usable end-to-end in one run.
+# The bounded monitor reads actual bytes with pySerial, without an interactive terminal.
 
 import os
 import sys
@@ -43,7 +36,7 @@ os.environ['FOR_DISABLE_CONSOLE_CTRL_HANDLER'] = '1'
 # ── Tlamatini Temp policy: temporary files ONLY under <app>/Temp ─────────
 # Honor TLAMATINI_TEMP (exported by the Tlamatini core and inherited by every
 # spawned agent via get_agent_env's os.environ.copy()) so every temp file this
-# agent writes — including the downloaded get-platformio.py installer — lands
+# agent writes lands
 # under <app>/Temp, never C:\Temp / %TEMP% / the OS default. Fail-open: when the
 # handle is unset (agent launched fully standalone) Python's default is used.
 if (os.environ.get('TLAMATINI_TEMP') or '').strip():
@@ -62,9 +55,17 @@ import json
 import time
 import yaml
 import logging
-import shutil
-import threading
 import subprocess
+
+# Pool and isolated chat copies carry the helper locally. Templates share one copy.
+_hw_dir = os.path.dirname(os.path.abspath(__file__))
+if not os.path.isfile(os.path.join(_hw_dir, "tlamatini_hardware.py")):
+    _hw_dir = os.path.dirname(_hw_dir)
+sys.path.insert(0, _hw_dir)
+try:
+    import tlamatini_hardware as hw
+finally:
+    sys.path.pop(0)
 
 # -- conhost.exe orphan guard ------------------------------------------
 # When Tlamatini's runtime launches us with DETACHED_PROCESS we have no
@@ -395,7 +396,7 @@ def _as_bool(raw, default: bool) -> bool:
 
 
 # ========================================
-# ACTION CONTRACT  (each action maps to ONE `pio` subcommand, or a stdlib op)
+# ACTION CONTRACT  (PlatformIO commands, project files and serial reads)
 # ========================================
 
 # Meta actions handled by ESP32er ITSELF (install / validate the PlatformIO env).
@@ -422,11 +423,11 @@ _BUILD_ACTIONS = {"build", "clean", "check", "test", "create_project", "pkg_inst
 # flashes over its onboard USB-serial bootloader, so NO external JTAG probe needed).
 _UPLOAD_ACTIONS = {"upload", "build_and_upload"}
 
-# Monitor actions: bounded `pio device monitor` — ALSO require a serial port.
+# Monitor actions: bounded serial reads — ALSO require a serial port.
 _MONITOR_ACTIONS = {"monitor", "monitor_session"}
 
 # Anything that touches a physically connected board.
-_HARDWARE_ACTIONS = _UPLOAD_ACTIONS | _MONITOR_ACTIONS
+_HARDWARE_ACTIONS = _UPLOAD_ACTIONS | _MONITOR_ACTIONS | {"test"}
 
 _ALL_ACTIONS = (
     _META_ACTIONS | _INFO_ACTIONS | _FILE_ACTIONS
@@ -438,10 +439,6 @@ _ALL_ACTIONS = (
 # a confident "an ESP32-style adapter is present" — a miss only DOWNGRADES to a
 # warning, never refuses, because plenty of boards use other bridges.
 _ESP32_USB_VIDS = ("10C4", "1A86", "0403", "303A", "1A86", "067B")
-
-
-def _installer_url() -> str:
-    return "https://raw.githubusercontent.com/platformio/platformio-core-installer/master/get-platformio.py"
 
 
 def _default_core_dir() -> str:
@@ -499,107 +496,12 @@ def _pio_version(pio_cmd: list, env: dict) -> tuple:
 
 
 def _resolve_pio_cmd(config: dict, env: dict, core_dir: str, python_cmd: list) -> list:
-    """Best-effort resolution of an invocable `pio` command WITHOUT installing:
-       1. explicit config `pio_executable` if it exists,
-       2. the bootstrapped penv pio.exe under core_dir,
-       3. bare `pio` on PATH,
-       4. `<python> -m platformio` (works when PlatformIO was pip-installed).
-    Returns the first candidate whose `--version` succeeds, else []."""
-    candidates = []
-    explicit = str(_cfg(config, "pio_executable")).strip()
-    if explicit:
-        candidates.append([explicit])
-    penv = _penv_pio_path(core_dir)
-    if os.path.exists(penv):
-        candidates.append([penv])
-    candidates.append(["pio"])
-    candidates.append(["platformio"])
-    candidates.append(list(python_cmd) + ["-m", "platformio"])
-    for cand in candidates:
-        ok, _ver = _pio_version(cand, env)
-        if ok:
-            return cand
-    return []
-
-
-def _download_installer(env: dict) -> tuple:
-    """Download get-platformio.py to a temp file. Returns (path, error)."""
-    import urllib.request
-    import tempfile
-    url = _installer_url()
-    try:
-        logging.info(f"⬇️  Downloading PlatformIO installer: {url}")
-        request = urllib.request.Request(url, headers={"User-Agent": "Tlamatini-ESP32er"})
-        with urllib.request.urlopen(request, timeout=120) as resp:
-            data = resp.read()
-        fd, path = tempfile.mkstemp(suffix="_get-platformio.py")
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        return path, ""
-    except Exception as e:
-        return "", str(e)
+    return hw.resolve_pio(config, env, core_dir, python_cmd, _penv_pio_path(core_dir), _pio_version)
 
 
 def _bootstrap_pio(config: dict, env: dict, core_dir: str, python_cmd: list) -> tuple:
-    """Ensure an invocable `pio` exists, installing PlatformIO Core if needed.
-    Returns (pio_cmd, report, ok). Never raises into main()."""
-    report = {"steps": [], "core_dir": core_dir}
-    try:
-        method = str(_cfg(config, "pio_install_method", "script") or "script").strip().lower()
-        do_update = _as_bool(_cfg(config, "auto_update", False), False)
-        do_pip = _as_bool(_cfg(config, "pip_install", True), True)
-
-        # Already usable? (and not asked to refresh)
-        existing = _resolve_pio_cmd(config, env, core_dir, python_cmd)
-        if existing and not do_update:
-            ok, ver = _pio_version(existing, env)
-            report["steps"].append(("resolve", {"ok": ok, "action": "present", "pio": existing, "version": ver}))
-            report["ok"] = ok
-            return existing, report, ok
-
-        # ── Install path 1: the official installer script ──
-        if method == "script":
-            installer, dl_err = _download_installer(env)
-            if installer:
-                inst_env = dict(env)
-                inst_env["PLATFORMIO_CORE_DIR"] = core_dir
-                rc, out, err = _run_cmd(list(python_cmd) + [installer], env=inst_env, timeout=900)
-                try:
-                    os.remove(installer)
-                except Exception:
-                    pass
-                report["steps"].append(("installer-script",
-                                        {"ok": rc == 0, "action": "get-platformio.py",
-                                         "returncode": rc, "stderr": (err or "")[-800:]}))
-            else:
-                report["steps"].append(("installer-script",
-                                        {"ok": False, "action": "download-failed", "error": dl_err}))
-
-        # ── Install path 2 / fallback: pip install ──
-        resolved = _resolve_pio_cmd(config, env, core_dir, python_cmd)
-        if not resolved and do_pip:
-            pip_cmd = list(python_cmd) + ["-m", "pip", "install", "--disable-pip-version-check"]
-            pip_cmd += (["-U", "platformio"] if do_update else ["platformio"])
-            logging.info(f"📦 Installing PlatformIO via pip: {pip_cmd}")
-            rc, out, err = _run_cmd(pip_cmd, env=env, timeout=900)
-            report["steps"].append(("pip-install",
-                                    {"ok": rc == 0, "action": "pip", "returncode": rc,
-                                     "stderr": (err or "")[-800:]}))
-            resolved = _resolve_pio_cmd(config, env, core_dir, python_cmd)
-
-        # ── Optional explicit upgrade of an already-present install ──
-        if resolved and do_update and method != "pip":
-            _run_cmd(list(resolved) + ["upgrade"], env=env, timeout=600)
-
-        ok, ver = (_pio_version(resolved, env) if resolved else (False, ""))
-        report["steps"].append(("validate", {"ok": ok, "version": ver, "pio": resolved}))
-        report["ok"] = ok
-        return resolved, report, ok
-    except Exception as e:  # pragma: no cover - bootstrap must NEVER raise into main()
-        logging.error(f"❌ bootstrap crashed: {e}")
-        report["ok"] = False
-        report["error"] = str(e)
-        return [], report, False
+    return hw.bootstrap_pio(config, env, core_dir, python_cmd, _resolve_pio_cmd, _run_cmd,
+                            _pio_version, _as_bool(_cfg(config, "pip_install", True), True))
 
 
 def _format_bootstrap_report(report: dict) -> str:
@@ -643,22 +545,6 @@ def _platformio_ini(project_dir: str) -> str:
     return os.path.join(project_dir, "platformio.ini") if project_dir else ""
 
 
-def _ini_platform(project_dir: str) -> str:
-    """Best-effort read of the `platform =` value from a project's platformio.ini."""
-    ini = _platformio_ini(project_dir)
-    if not ini or not os.path.exists(ini):
-        return ""
-    try:
-        with open(ini, "r", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                m = re.match(r"\s*platform\s*=\s*(\S+)", line)
-                if m:
-                    return m.group(1).strip()
-    except Exception:
-        return ""
-    return ""
-
-
 def _probe_serial(pio_cmd: list, env: dict) -> dict:
     """Probe for a connected serial port via `pio device list --json-output`.
     Distinguishes: a port present (and whether it looks like an ESP32 adapter), no
@@ -686,6 +572,8 @@ def _probe_serial(pio_cmd: list, env: dict) -> dict:
                 vid = re.search(r"VID:PID=([0-9A-Fa-f]{4})", hwid).group(1).upper()
                 if vid in _ESP32_USB_VIDS:
                     result["esp_like"] = True
+    result["unidentified"] = not result["esp_like"]
+    result["identities"] = hw.pio_identities(devices)
     result["ports"] = ports
     result["present"] = bool(ports)
     result["detail"] = f"{len(ports)} port(s): {', '.join(ports)}" if ports else "no serial ports enumerated"
@@ -708,17 +596,16 @@ def _preflight(action: str, config: dict, pio_cmd: list, env: dict) -> dict:
     if needs_project:
         checks["platformio_ini"] = has_ini
 
-    # Board / platform sanity — ESP32er is ESP32-branded (warn, never refuse, since
-    # PlatformIO is multi-target and there is no shared-linker-script risk).
-    platform = _ini_platform(project_dir)
-    board = str(_cfg(config, "board")).strip()
-    if platform and "espressif32" not in platform.lower():
-        report["warnings"].append(
-            f"platformio.ini platform is '{platform}', not espressif32 — ESP32er is ESP32-focused; "
-            f"verify this is intentional.")
-    if board and "esp32" not in board.lower() and not platform:
-        report["warnings"].append(
-            f"board '{board}' does not look like an ESP32 board — ESP32er targets espressif32.")
+    board = hw.value(config, "board")
+    if (board or has_ini) and action in (_HARDWARE_ACTIONS | {
+            "create_project", "validate", "build", "scaffold_build_upload", "check", "test"}):
+        try:
+            profile = hw.board_profile(config)
+            report["profile"] = profile
+            checks["board_supported"] = True
+        except ValueError as exc:
+            checks["board_supported"] = False
+            report["fatals"].append(f"Espressif target check failed: {exc}")
 
     needs_hardware = action in _HARDWARE_ACTIONS
     report["requires_hardware"] = needs_hardware
@@ -756,6 +643,8 @@ def _preflight(action: str, config: dict, pio_cmd: list, env: dict) -> dict:
                 "No serial port detected — connect the ESP32 over USB (check the cable / driver) before "
                 "an upload/monitor. (Compile-only actions like 'build' do NOT need a board.)")
 
+    if needs_hardware:
+        hw.check_serial(report, config)
     report["ok"] = not fatals
     return report
 
@@ -770,6 +659,10 @@ def _format_preflight_report(report: dict) -> str:
         "",
         "checks:",
     ]
+    if report.get("profile"):
+        profile = report["profile"]
+        lines.append("  target: " + " · ".join(str(profile[field]) for field in (
+            "environment", "board", "mcu", "framework", "platform", "version", "protocol")))
     for name, value in report.get("checks", {}).items():
         lines.append(f"  [{'OK' if value else 'XX'}] {name}: {value}")
     if report.get("serial"):
@@ -800,78 +693,10 @@ def _project_args(config: dict) -> list:
 
 
 def _bounded_monitor(pio_cmd: list, config: dict, env: dict) -> dict:
-    """Run `pio device monitor` for monitor_seconds, draining its stdout, then
-    terminate it — making a normally-interactive stream usable in one run."""
+    """Read the selected serial port without an interactive terminal."""
     seconds = max(1, _as_int(_cfg(config, "monitor_seconds", 10), 10))
-    port = str(_cfg(config, "port")).strip()
-    baud = _as_int(_cfg(config, "baud", 115200), 115200)
-    args = list(pio_cmd) + ["device", "monitor", "-b", str(baud)]
-    if port:
-        args += ["-p", port]
-    args += _project_args(config)
-    # --no-reconnect / quiet keep the bounded read clean where supported.
-    args += ["--quiet"]
-
-    logging.info(f"📟 Monitoring for {seconds}s: {args}")
-    collected: list = []
-    proc = None
-    try:
-        proc = subprocess.Popen(
-            args, cwd=os.path.dirname(args[0]) if os.path.sep in str(args[0]) else None,
-            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace", bufsize=1,
-        )
-    except Exception as e:
-        return {"ok": False, "error": f"could not start monitor: {e}", "returncode": 127}
-
-    def _drain():
-        try:
-            for line in proc.stdout:
-                if line:
-                    collected.append(line.rstrip("\n"))
-                    if len(collected) > 5000:
-                        del collected[:2500]
-        except Exception:
-            pass
-
-    reader = threading.Thread(target=_drain, daemon=True, name="esp32-monitor")
-    reader.start()
-    time.sleep(seconds)
-    _terminate_proc(proc)
-    reader.join(timeout=2)
-
-    text = "\n".join(collected)
-    return {
-        "ok": True, "returncode": 0, "port": port or "(auto)", "monitor_seconds": seconds,
-        "stdout": text or "(no serial output captured during the window)",
-    }
-
-
-def _terminate_proc(proc) -> None:
-    """Terminate a process (and its tree if psutil is available), then kill."""
-    if proc is None:
-        return
-    try:
-        import psutil
-        try:
-            parent = psutil.Process(proc.pid)
-            for child in parent.children(recursive=True):
-                try:
-                    child.terminate()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-    except Exception:
-        pass
-    try:
-        proc.terminate()
-        proc.wait(timeout=3)
-    except Exception:
-        try:
-            proc.kill()
-        except Exception:
-            pass
+    baud = _as_int(_cfg(config, "baud", 115200), 115200) or 115200
+    return hw.monitor_serial(config, seconds, baud)
 
 
 def _write_source(config: dict) -> dict:
@@ -928,33 +753,6 @@ def _list_sources(config: dict) -> dict:
 
 _TEMPLATE_DIR_NAME = "ESP32TemplateProject"
 
-# Last-resort firmware, written ONLY when the bundled template is missing AND
-# `pio project init` produced no source. See _create_project for why an empty
-# project is not an acceptable outcome.
-_MINIMAL_MAIN_CPP = """\
-#include <Arduino.h>
-
-#ifndef BLINK_LED_PIN
-#define BLINK_LED_PIN 2
-#endif
-
-void setup() {
-    pinMode(BLINK_LED_PIN, OUTPUT);
-    Serial.begin(115200);
-    delay(300);
-    Serial.println("ESP32TemplateProject :: blink starting");
-}
-
-void loop() {
-    digitalWrite(BLINK_LED_PIN, HIGH);
-    Serial.println("LED ON");
-    delay(500);
-    digitalWrite(BLINK_LED_PIN, LOW);
-    Serial.println("LED OFF");
-    delay(500);
-}
-"""
-
 
 def _template_source_dir() -> str:
     """The bundled ESP32TemplateProject directory (beside this script)."""
@@ -986,84 +784,8 @@ def _ensure_ini_key(ini_path: str, key: str, value: str) -> None:
         f.writelines(out)
 
 
-def _stamp_platformio_ini(ini_path: str, board: str, framework: str) -> None:
-    """Stamp the requested board / framework onto a scaffolded platformio.ini.
-
-    The bundled template targets `esp32dev` + `arduino`; this re-points it at
-    whatever the caller actually asked for, so one template serves every ESP32
-    variant. Best-effort — a failure here leaves a still-valid project.
-    """
-    if board:
-        _ensure_ini_key(ini_path, "board", board)
-    if framework:
-        _ensure_ini_key(ini_path, "framework", framework)
-
-
 def _create_project(config: dict, pio_cmd: list, env: dict, timeout: float) -> dict:
-    """Scaffold a PlatformIO project from the bundled ESP32TemplateProject (the
-    uniform template-project scheme shared with Arduiner), falling back to a bare
-    `pio project init` when the template is unavailable.
-
-    ⚠️ WHY THE TEMPLATE IS NOT DECORATION: `pio project init` on its own produces
-    a platformio.ini plus EMPTY src/ include/ lib/ test/ directories — there is no
-    main.cpp anywhere. Under the Arduino framework the very next `build` therefore
-    fails to link (`undefined reference to 'setup'` / `'loop'`), so a freshly
-    scaffolded project did not compile and the one-call `scaffold_build_upload`
-    composite died at its build stage unless the caller had supplied `content`.
-    Copying the template makes create_project → build succeed with no further
-    input, which is the whole point of a scaffold. The `_MINIMAL_MAIN_CPP`
-    fallback below keeps that guarantee even on a damaged install: this function
-    must NEVER hand back a project that cannot compile.
-    """
-    project_dir = str(_cfg(config, "project_dir")).strip()
-    board = str(_cfg(config, "board")).strip()
-    framework = str(_cfg(config, "framework")).strip()
-    if not project_dir or not board:
-        return {"ok": False, "error": "create_project needs project_dir and board (e.g. board='esp32dev')."}
-
-    ini_path = _platformio_ini(project_dir)
-    if os.path.exists(ini_path):
-        return {"ok": True, "returncode": 0, "project_dir": project_dir,
-                "stdout": f"PlatformIO project already exists at {project_dir} (left untouched)."}
-
-    template = _template_source_dir()
-    if os.path.isdir(template):
-        try:
-            shutil.copytree(template, project_dir, dirs_exist_ok=True)
-            _stamp_platformio_ini(ini_path, board, framework)
-            note = (f"Scaffolded '{os.path.basename(os.path.normpath(project_dir))}' from "
-                    f"{_TEMPLATE_DIR_NAME} at {project_dir} (board={board}"
-                    + (f", framework={framework})" if framework else ")"))
-            return {"ok": True, "returncode": 0, "project_dir": project_dir, "stdout": note}
-        except Exception as e:
-            logging.warning(f"⚠️ template copy failed ({e}) — falling back to `pio project init`")
-
-    # Fallback: PlatformIO's own bare scaffold, then guarantee a compilable source.
-    os.makedirs(project_dir, exist_ok=True)
-    args = list(pio_cmd) + ["project", "init", "-d", project_dir, "-b", board]
-    rc, out, err = _run_cmd(args, env=env, timeout=timeout)
-    result = {"ok": rc == 0, "returncode": rc, "project_dir": project_dir,
-              "stdout": out + f"\n[esp32er] ({_TEMPLATE_DIR_NAME} not found — used `pio project init`)",
-              "stderr": err}
-    if rc == 0 and framework:
-        try:
-            _ensure_framework(ini_path, framework)
-            result["stdout"] += f"\n[esp32er] framework set to '{framework}' in platformio.ini"
-        except Exception as e:
-            result["stderr"] = (err + f"\n[esp32er] could not set framework: {e}").strip()
-    if rc == 0:
-        # `pio project init` leaves src/ EMPTY, which does not link. Never return a
-        # project that cannot be built — write the minimal blink instead.
-        try:
-            src_dir = os.path.join(project_dir, "src")
-            os.makedirs(src_dir, exist_ok=True)
-            if not any(n.endswith((".c", ".cpp", ".ino")) for n in os.listdir(src_dir)):
-                with open(os.path.join(src_dir, "main.cpp"), "w", encoding="utf-8") as f:
-                    f.write(_MINIMAL_MAIN_CPP)
-                result["stdout"] += "\n[esp32er] wrote a minimal src/main.cpp so the project compiles"
-        except Exception as e:
-            logging.warning(f"⚠️ could not write fallback src/main.cpp: {e}")
-    return result
+    return hw.scaffold(config, stm=False)
 
 
 def _ensure_framework(ini_path: str, framework: str) -> None:
@@ -1143,6 +865,10 @@ def _scaffold_build_upload(config: dict, pio_cmd: list, env: dict, timeout: floa
         stage_logs.append(f"===== create_project =====\n(skipped — platformio.ini already present in {project_dir})")
 
     # 2. Write the sketch when content was supplied (default to src/main.cpp).
+    try:
+        hw.select_project(config, stm=False)
+    except ValueError as exc:
+        return hw.refused(exc)
     if str(_cfg(config, "content")).strip():
         if not str(_cfg(config, "rel_path")).strip():
             config["rel_path"] = "src/main.cpp"
@@ -1151,34 +877,46 @@ def _scaffold_build_upload(config: dict, pio_cmd: list, env: dict, timeout: floa
         if not _ok(ws):
             return _envelope("scaffold_build_upload", False, "write_source", ws.get("returncode", 1))
 
-    # 3. Probe the board ONCE, then do the fewest `pio` runs possible:
-    #    * board present -> `pio run -t upload` compiles AND flashes in a SINGLE
-    #      invocation (build is implicit), avoiding a redundant separate compile pass.
-    #    * no board     -> `pio run` compiles only, to verify the sketch builds, and
-    #      the upload leg is skipped (fail-safe partial success — still "built OK").
-    serial = _probe_serial(pio_cmd, env)
-    if not serial.get("present"):
-        bd = _pio_run([], config, pio_cmd, env, timeout)
-        _section("build", bd)
-        if not _ok(bd):
-            return _envelope("scaffold_build_upload", False, "build", bd.get("returncode", 1))
-        stage_logs.append(
-            "===== upload =====\nSKIPPED — no serial port detected. The project compiled "
-            "successfully; connect the ESP32 over USB and run action='upload' to flash it.")
-        return _envelope("scaffold_build_upload (upload skipped: no board)", True, "upload_skipped", 0)
+    # Finish compilation even when hardware is absent. Never label that a completed upload.
+    build = _pio_run([], config, pio_cmd, env, timeout)
+    _section("build", build)
+    if not build.get("ok"):
+        return hw.outcome(_envelope("build", False, "build", 1), "failed", "skipped")
+    verify = _as_int(_cfg(config, "monitor_seconds", 0), 0) > 0 or bool(hw.value(config, "expected_output"))
+    result = _upload_checked(config, pio_cmd, env, timeout, verify, build_first=False)
+    data = result["result"]
+    if data.get("stage") == "preflight":
+        result["tool"] = "upload (skipped)"
+        data["stage"] = "upload_skipped"
+        hw.outcome(result, "succeeded", "skipped", "skipped" if verify else "unrequested")
+    _section(data["stage"], data)
+    data.update(stdout="\n\n".join(stage_logs), project_dir=project_dir)
+    return result
 
+
+def _upload_checked(config, pio_cmd, env, timeout, verify, build_first=True):
+    def probe():
+        return _probe_serial(pio_cmd, env)
+
+    try:
+        profile = hw.board_profile(config)
+        hw.bind(config, probe())
+        config["environment"] = profile["environment"]
+    except ValueError as exc:
+        return hw.refused(exc)
+    if build_first:
+        build = _pio_run([], config, pio_cmd, env, timeout)
+        if not build.get("ok"):
+            build["stage"] = "build"
+            return hw.outcome({"tool": "build", "ok": False, "result": build}, "failed", "skipped")
+    try:
+        hw.bind(config, probe())
+    except ValueError as exc:
+        return hw.outcome(hw.refused(exc), "succeeded", "skipped")
     up = _pio_run(["-t", "upload"], config, pio_cmd, env, timeout)
-    _section("build+upload", up)
-    port = serial.get("ports", [""])[0] if serial.get("ports") else str(_cfg(config, "port"))
-    if not _ok(up):
-        return _envelope("scaffold_build_upload", False, "upload", up.get("returncode", 1), {"port": port})
-
-    # 4. Optional bounded monitor to prove it runs (HIL) when monitor_seconds > 0.
-    if _as_int(_cfg(config, "monitor_seconds", 0), 0) > 0:
-        mon = _bounded_monitor(pio_cmd, config, env)
-        _section("monitor", mon)
-
-    return _envelope("scaffold->build->upload", True, "upload", up.get("returncode", 0), {"port": port})
+    up.update(stage="upload", build_status="succeeded")
+    return hw.finish_upload({"ok": bool(up.get("ok")), "tool": "upload", "result": up}, config,
+                            probe=probe, monitor=(lambda: _bounded_monitor(pio_cmd, config, env)) if verify else None)
 
 
 def _run_action(action: str, config: dict, pio_cmd: list, env: dict, timeout: float) -> dict:
@@ -1188,6 +926,14 @@ def _run_action(action: str, config: dict, pio_cmd: list, env: dict, timeout: fl
         return _scaffold_build_upload(config, pio_cmd, env, timeout)
 
     # ── stdlib-only project file ops ──
+    if action in _HARDWARE_ACTIONS:
+        try:
+            hw.bind(config, _probe_serial(pio_cmd, env))
+        except ValueError as exc:
+            return hw.refused(exc)
+    if action in _UPLOAD_ACTIONS or action == "monitor_session":
+        verify = action == "monitor_session" or bool(hw.value(config, "expected_output"))
+        return _upload_checked(config, pio_cmd, env, timeout, verify)
     if action == "write_source":
         return _wrap(action, _write_source(config))
     if action == "read_source":
@@ -1199,16 +945,9 @@ def _run_action(action: str, config: dict, pio_cmd: list, env: dict, timeout: fl
     if action == "create_project":
         return _wrap("project init", _create_project(config, pio_cmd, env, timeout))
 
-    # ── bounded monitor (interactive command made one-shot) ──
+    # ── bounded serial monitor ──
     if action == "monitor":
         return _wrap("device monitor", _bounded_monitor(pio_cmd, config, env))
-    if action == "monitor_session":
-        up = _pio_run(["-t", "upload"], config, pio_cmd, env, timeout)
-        if not _ok(up):
-            return _wrap("upload", up)
-        mon = _bounded_monitor(pio_cmd, config, env)
-        mon["upload_returncode"] = up.get("returncode")
-        return _wrap("upload+monitor", mon)
 
     # ── direct `pio` subcommands ──
     if action == "system_info":
@@ -1223,12 +962,17 @@ def _run_action(action: str, config: dict, pio_cmd: list, env: dict, timeout: fl
         return _wrap("run", _pio_run([], config, pio_cmd, env, timeout))
     if action == "clean":
         return _wrap("run -t clean", _pio_run(["-t", "clean"], config, pio_cmd, env, timeout))
-    if action in ("upload", "build_and_upload"):
-        return _wrap("run -t upload", _pio_run(["-t", "upload"], config, pio_cmd, env, timeout))
     if action == "check":
         return _wrap("check", _pio(["check"] + _project_args(config) + _env_args(config), pio_cmd, env, timeout))
     if action == "test":
-        return _wrap("test", _pio(["test"] + _project_args(config) + _env_args(config), pio_cmd, env, timeout))
+        try:
+            hw.select_project(config)
+        except ValueError as exc:
+            return hw.refused(exc)
+        port = config["port"]
+        args = ["test"] + _project_args(config) + _env_args(config)
+        return _wrap("test", _pio(args + ["--upload-port", port, "--test-port", port], pio_cmd,
+                                   hw.build_environment(config, env), timeout))
     if action == "pkg_list":
         return _wrap("pkg list", _pio(["pkg", "list"] + _project_args(config), pio_cmd, env, 120))
     if action == "pkg_update":
@@ -1252,11 +996,17 @@ def _pio(args: list, pio_cmd: list, env: dict, timeout: float) -> dict:
 
 def _pio_run(extra: list, config: dict, pio_cmd: list, env: dict, timeout: float) -> dict:
     """`pio run` with -d/-e and any extra target args, plus optional --upload-port."""
+    try:
+        hw.select_project(config, stm=False)
+    except ValueError as exc:
+        return hw.refused(exc)["result"]
     args = ["run"] + _project_args(config) + _env_args(config) + list(extra)
     upload_port = str(_cfg(config, "port")).strip()
     if "-t" in extra and "upload" in extra and upload_port:
         args += ["--upload-port", upload_port]
-    return _pio(args, pio_cmd, env, timeout)
+    result = _pio(args, pio_cmd, hw.build_environment(config, env), timeout)
+    hw.platform_receipt(config, result)
+    return result
 
 
 def _wrap(tool: str, result: dict) -> dict:
@@ -1329,8 +1079,9 @@ def main():
 
         python_cmd = get_python_command()
         env = get_agent_env()
-        core_dir = str(_cfg(config, "pio_core_dir")).strip() or _default_core_dir()
+        core_dir = hw.pio_home(config, _default_core_dir())
         env["PLATFORMIO_CORE_DIR"] = core_dir
+        config["pio_core_dir"] = core_dir
         timeout = float(_as_int(_cfg(config, "command_timeout", 900), 900))
         auto_bootstrap = _as_bool(_cfg(config, "auto_bootstrap", True), True)
 
@@ -1404,6 +1155,9 @@ def main():
             "environment": environment,
             "stage": result.get("stage", ""),
         }
+        if config.get("_toolchain"):
+            body = "PlatformIO: " + config["_toolchain"] + "\n" + body
+        outcome.update(hw.statuses(action, envelope))
         _emit_section(outcome, body or "(no output)")
 
         if envelope.get("ok"):

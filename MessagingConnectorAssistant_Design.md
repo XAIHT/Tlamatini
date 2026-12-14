@@ -8,7 +8,7 @@
 -->
 # MessagingConnectorAssistant — Design
 
-> Latest released version: **[v2.1.1](docs/changes/2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](docs/changes/2026-12-14-v2.2.0.md)**.
 
 
 **Goal (Angela's):** the user tells Tlamatini their phone number and *nothing else*; Tlamatini does every step to send/receive on **Telegram** and **WhatsApp**, even if it takes days. End state: Tlamatini says *"Everything's ready — what number do you want to message?"*

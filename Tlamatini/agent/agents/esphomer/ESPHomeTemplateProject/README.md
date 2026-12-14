@@ -9,7 +9,9 @@
 
 # ESPHomeTemplateProject
 
-> Latest released version: **[v2.1.1](../../../../../docs/changes/2026-12-13-v2.1.1.md)**.
+> Latest released version: **[v2.2.0](../../../../../docs/changes/2026-12-14-v2.2.0.md)**.
+
+[Firmware guide](../../../../../docs/firmware-development.md)
 
 
 A known-good **ESPHome smart-home baseline** — two working devices, shared
@@ -24,7 +26,7 @@ the firmware for you. This project is the shape ESPHomer scaffolds when you run
 
 ```
 ESPHomeTemplateProject/
-├── tlamatini-light.yaml      device #1 — a phone-controllable light (SELF-CONTAINED)
+├── tlamatini-light.yaml      device #1 — a phone-controllable light (single-device)
 ├── tlamatini-sensor.yaml     device #2 — a sensor node (packages + secrets)
 ├── common/base.yaml          shared logger / api / ota / wifi blocks
 ├── secrets.yaml.example      copy to secrets.yaml and fill in  (gitignored)
@@ -33,7 +35,7 @@ ESPHomeTemplateProject/
 
 ### The two devices are deliberately different shapes
 
-**`tlamatini-light.yaml` is self-contained.** Everything it needs is in the one
+**`tlamatini-light.yaml` is single-device.** Everything it needs is in the one
 file, credentials included. Copy it anywhere and it works. That is the right
 shape for your first device, when every extra moving part is one more thing that
 can go wrong.
@@ -55,7 +57,7 @@ and runs on a bare dev board with nothing wired to it.
 
 ## First run
 
-1. **Copy the secrets file** and fill in your WiFi:
+1. **Copy the secrets file** and enter your Wi-Fi settings and separate random 32-byte base64 keys for light_api_key and sensor_api_key. Keep secrets.yaml private.
    ```bash
    cp secrets.yaml.example secrets.yaml
    ```
