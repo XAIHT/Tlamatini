@@ -11,6 +11,7 @@ DOCUMENT_SOURCE_ADDITIONS = {
     "Tlamatini/agent/test_catalog_native_routes.py",
     "Tlamatini/agent/test_catalog_local_components.py",
     "scripts/prompt_catalog_routes.py",
+    "docs/changes/2026-12-17-v2.2.1.md",
     "docs/changes/2026-12-14-v2.2.0.md",
     "docs/firmware-development.md",
     "Tlamatini/agent/agents/firmware_boards.json",

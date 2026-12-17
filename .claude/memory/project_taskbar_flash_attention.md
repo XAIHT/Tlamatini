@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v2.2.0](../../docs/changes/2026-12-14-v2.2.0.md)**.
+> Latest released version: **[v2.2.1](../../docs/changes/2026-12-17-v2.2.1.md)**.
 
 
 2026-05-31: Successor to the removed Notifier toast ([[project_native_toast]]). User wanted a "blinking taskbar icon when an app needs attention" on (a) Ask-Execs approval prompts in agent_page.html and (b) Notifier notifications (chat + ACP).

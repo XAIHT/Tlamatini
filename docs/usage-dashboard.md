@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # About Usage
 
-> Latest released version: **[v2.2.0](changes/2026-12-14-v2.2.0.md)**.
+> Latest released version: **[v2.2.1](changes/2026-12-17-v2.2.1.md)**.
 
 
 **Status: shipped in the published `v1.78.0` release (2026-10-10).** That release was

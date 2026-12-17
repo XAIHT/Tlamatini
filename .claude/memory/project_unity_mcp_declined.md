@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v2.2.0](../../docs/changes/2026-12-14-v2.2.0.md)**.
+> Latest released version: **[v2.2.1](../../docs/changes/2026-12-17-v2.2.1.md)**.
 
 
 User declined to implement a Uniter agent (Unity-MCP counterpart of Unrealer) on 2026-05-17 after I delivered the full analysis/proposal.

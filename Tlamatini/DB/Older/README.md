@@ -8,7 +8,7 @@
 -->
 # DB / Older
 
-> Latest released version: **[v2.2.0](../../../docs/changes/2026-12-14-v2.2.0.md)**.
+> Latest released version: **[v2.2.1](../../../docs/changes/2026-12-17-v2.2.1.md)**.
 
 
 This directory is the **archive** of previously-live `db.sqlite3` files

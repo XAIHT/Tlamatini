@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Installation and removal windows
 
-> Latest released version: **[v2.2.0](changes/2026-12-14-v2.2.0.md)**.
+> Latest released version: **[v2.2.1](changes/2026-12-17-v2.2.1.md)**.
 
 
 **Status: shipped in the published `v1.82.0` release (tag at `880a335e`, 2026-10-12).**

@@ -8,7 +8,11 @@
 -->
 # docs/claude/ — Tlamatini AI-Assistant Docs Index
 
-> Latest released version: **[v2.2.0](../changes/2026-12-14-v2.2.0.md)**.
+> Latest released version: **[v2.2.1](../changes/2026-12-17-v2.2.1.md)**.
+
+## v2.2.1 — Desktop shortcuts that open Tlamatini directly
+
+The installer's Desktop and install-folder shortcuts now open Tlamatini.exe directly instead of going through conhost.exe. They are also created on locked-down computers where PowerShell runs in Constrained Language Mode. Reinstall with the new Installer, or recreate the shortcuts, to get them. [Release notes](../changes/2026-12-17-v2.2.1.md)
 
 ## v2.2.0 — Board selection and firmware verification
 

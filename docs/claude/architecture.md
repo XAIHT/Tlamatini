@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v2.2.0](../changes/2026-12-14-v2.2.0.md)**.
+> Latest released version: **[v2.2.1](../changes/2026-12-17-v2.2.1.md)**.
 
 ## Voice Mode — the sound gate for long requests (v1.105.1)
 
