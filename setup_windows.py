@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 
 from setup_logging import outside_user_profiles
 
@@ -174,6 +175,119 @@ class WindowsSnapshot:
         ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)
 
 
+# ── Shortcuts written by Windows' own Shell Link object ─────────────────────
+# The installer used to make its shortcuts with CreateShortcut.ps1, pointed at
+# conhost.exe with Tlamatini.exe as the argument. Locked-down machines broke
+# that twice: security tools stop conhost.exe from starting a program in a
+# user folder (D:\devenv\...), and Constrained Language Mode stops the
+# PowerShell, Script Host and COM calls the script needs. Explorer's "Create
+# shortcut" kept working, because it simply points at the program. These
+# functions do exactly that through IShellLinkW, so no PowerShell, no Script
+# Host and no conhost.exe take part.
+class _GUID(ctypes.Structure):
+    _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD),
+                ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+
+
+def _guid(text):
+    return _GUID.from_buffer_copy(uuid.UUID(text).bytes_le)
+
+
+_CLSID_SHELL_LINK = "00021401-0000-0000-C000-000000000046"
+_IID_SHELL_LINK_W = "000214F9-0000-0000-C000-000000000046"
+_IID_PERSIST_FILE = "0000010B-0000-0000-C000-000000000046"
+_RPC_E_CHANGED_MODE = -2147417850  # COM already set up differently on this thread
+
+
+def _com_method(pointer, index, *argtypes, restype=ctypes.HRESULT):
+    """Method number ``index`` of a COM object; a failing HRESULT raises OSError."""
+    vtable = ctypes.cast(pointer, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    function = ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *argtypes)(vtable[index])
+    return lambda *args: function(pointer, *args)
+
+
+def _shell_link(work):
+    """Run ``work(shell_link, persist_file)`` on a fresh ShellLink object."""
+    if sys.platform != "win32":
+        raise OSError("Windows shortcuts can only be written on Windows")
+    ole32 = ctypes.WinDLL("ole32")
+    ole32.CoInitializeEx.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+    ole32.CoInitializeEx.restype = ctypes.c_long
+    ole32.CoUninitialize.argtypes = []
+    ole32.CoUninitialize.restype = None
+    ole32.CoCreateInstance.argtypes = [ctypes.POINTER(_GUID), ctypes.c_void_p, wintypes.DWORD,
+                                       ctypes.POINTER(_GUID), ctypes.POINTER(ctypes.c_void_p)]
+    ole32.CoCreateInstance.restype = ctypes.HRESULT
+    started = ole32.CoInitializeEx(None, 0x2)  # COINIT_APARTMENTTHREADED
+    if started < 0 and started != _RPC_E_CHANGED_MODE:
+        raise OSError(f"Windows could not start COM for the shortcut (HRESULT 0x{started & 0xFFFFFFFF:08X})")
+    link, persist = ctypes.c_void_p(), ctypes.c_void_p()
+    try:
+        ole32.CoCreateInstance(ctypes.byref(_guid(_CLSID_SHELL_LINK)), None, 0x1,  # CLSCTX_INPROC_SERVER
+                               ctypes.byref(_guid(_IID_SHELL_LINK_W)), ctypes.byref(link))
+        _com_method(link, 0, ctypes.POINTER(_GUID), ctypes.POINTER(ctypes.c_void_p))(
+            ctypes.byref(_guid(_IID_PERSIST_FILE)), ctypes.byref(persist))
+        return work(link, persist)
+    finally:
+        for pointer in (persist, link):
+            if pointer.value:
+                _com_method(pointer, 2, restype=ctypes.c_ulong)()  # Release
+        if started in (0, 1):  # S_OK / S_FALSE: this call owns one CoInitialize
+            ole32.CoUninitialize()
+
+
+def read_shell_link(path):
+    """Return (target, arguments, working_directory) of an existing .lnk file."""
+    def work(link, persist):
+        _com_method(persist, 5, ctypes.c_wchar_p, wintypes.DWORD)(os.fspath(path), 0)  # Load, STGM_READ
+        values = []
+        for index, extra in ((3, (ctypes.c_void_p, wintypes.DWORD)), (10, ()), (8, ())):
+            buffer = ctypes.create_unicode_buffer(32768)
+            types = (ctypes.c_wchar_p, ctypes.c_int) + tuple(t for t in extra)
+            args = (buffer, len(buffer)) + ((None, 0) if extra else ())
+            _com_method(link, index, *types)(*args)  # GetPath / GetArguments / GetWorkingDirectory
+            values.append(buffer.value)
+        return tuple(values)
+    return _shell_link(work)
+
+
+def create_shell_link(path, target, *, working_directory, icon=None, description=""):
+    """Write a shortcut that starts ``target`` directly, then read it back to prove it."""
+    path, target = Path(path), os.path.abspath(target)
+    working_directory = os.path.abspath(working_directory)
+
+    def work(link, persist):
+        text = ctypes.c_wchar_p
+        _com_method(link, 20, text)(target)                     # SetPath
+        _com_method(link, 11, text)("")                         # SetArguments
+        _com_method(link, 9, text)(working_directory)           # SetWorkingDirectory
+        _com_method(link, 7, text)(description)                 # SetDescription
+        _com_method(link, 15, ctypes.c_int)(1)                  # SetShowCmd: SW_SHOWNORMAL
+        _com_method(link, 17, text, ctypes.c_int)(os.path.abspath(icon or target), 0)  # SetIconLocation
+        _com_method(persist, 6, text, wintypes.BOOL)(os.fspath(path), True)            # Save
+    _shell_link(work)
+    saved_target, saved_arguments, saved_folder = read_shell_link(path)
+    if (os.path.normcase(saved_target) != os.path.normcase(target) or saved_arguments
+            or os.path.normcase(saved_folder) != os.path.normcase(working_directory)):
+        raise OSError(f"Windows saved a different shortcut than requested: {path}")
+    return path
+
+
+def create_app_shortcuts(install_dir, exe_name, link_name, description):
+    """Desktop and install-folder shortcuts that open the program like Explorer's own."""
+    install_dir = os.path.abspath(install_dir)
+    exe = os.path.join(install_dir, exe_name)
+    if not os.path.isfile(exe):
+        raise FileNotFoundError(f"{exe_name} not found at {exe}")
+    icon = os.path.join(install_dir, "Tlamatini.ico")
+    icon = icon if os.path.isfile(icon) else exe
+    desktop = WindowsSnapshot.desktop_shortcut().parent / link_name
+    made = [create_shell_link(link, exe, working_directory=install_dir, icon=icon, description=description)
+            for link in (desktop, Path(install_dir) / link_name)]
+    ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)  # SHCNE_ASSOCCHANGED: refresh icons
+    return made
+
+
 class HelperJob:
     """Kill only this helper's process tree when its bounded lifetime ends."""
     def __init__(self):
@@ -240,12 +354,21 @@ def run_powershell(script, *, env=None, timeout=120):
         # The helper cannot start its script (or spawn descendants) before it
         # belongs to the job. Quoting is PowerShell literal-string quoting.
         quoted = str(script).replace("'", "''")
-        gate = ("if ([Console]::ReadLine() -ne 'TLAMATINI_SETUP_READY') { exit 125 }; "
+        # Constrained Language Mode (AppLocker / WDAC computers) forbids the
+        # [Console] calls, so the gate reads the token from $input (stdin, in
+        # every language mode; it blocks until the installer writes it) and in
+        # CLM reports a failure on stdout, which run_powershell also shows.
+        # Never mix in [Console]::ReadLine(): once a -File script mentions
+        # $input, PowerShell hands stdin to $input and ReadLine gets nothing.
+        gate = ("$tlmFull = $ExecutionContext.SessionState.LanguageMode -eq 'FullLanguage'; "
+                "$tlmReady = @($input)[0]; "
+                "if ($tlmReady -ne 'TLAMATINI_SETUP_READY') { exit 125 }; "
                 "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; "
-                "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
+                "if ($tlmFull) { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) }; "
                 "$global:LASTEXITCODE = 0; try { & '" + quoted + "'; "
                 "if (-not $?) { exit 1 }; exit $LASTEXITCODE } catch { "
-                "[Console]::Error.WriteLine($_.Exception.Message); exit 1 }")
+                "if ($tlmFull) { [Console]::Error.WriteLine($_.Exception.Message) } "
+                "else { Write-Output $_.Exception.Message }; exit 1 }")
         # -EncodedCommand serializes Write-Host records as CLIXML on stderr
         # even with -OutputFormat Text. A private -File launcher uses plain text.
         launcher = Path(scratch.name) / "invoke.ps1"

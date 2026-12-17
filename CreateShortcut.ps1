@@ -1,5 +1,16 @@
 # Shortcut Creator for Tlamatini
-# Reads the installation directory from CreateShortcut.json
+# Reads the installation directory from CreateShortcut.json and writes
+# Tlamatini.lnk on the Desktop and in the installation folder.
+#
+# The shortcut opens Tlamatini.exe DIRECTLY, exactly like Explorer's
+# "Create shortcut". It used to open conhost.exe with Tlamatini.exe as an
+# argument: on locked-down computers (security tools, AppLocker, Constrained
+# Language Mode) that wrapper is blocked, so the shortcut did nothing.
+#
+# The installer now writes the shortcuts itself through Windows' Shell Link
+# object (setup_windows.create_app_shortcuts). This script is its fallback and
+# still works on its own. It runs in Constrained Language Mode: it needs only
+# Windows Script Host (cscript), and uses COM only in Full Language mode.
 
 param(
     [switch]$DesktopOnly,
@@ -10,13 +21,24 @@ $ErrorActionPreference = 'Stop'
 
 $scriptDir = $PSScriptRoot
 $configPath = Join-Path $scriptDir "CreateShortcut.json"
+$linkName = "Tlamatini.lnk"
+$description = "Tlamatini Development Server"
+$fullLanguage = $ExecutionContext.SessionState.LanguageMode -eq 'FullLanguage'
 
 Write-Host "Tlamatini Shortcut Creator" -ForegroundColor Cyan
 Write-Host "============================" -ForegroundColor Cyan
 Write-Host ""
 
+if ($DesktopOnly -and $LocalOnly) {
+    Write-Host "Error: choose -DesktopOnly or -LocalOnly, not both." -ForegroundColor Red
+    exit 1
+}
+$mode = "both"
+if ($DesktopOnly) { $mode = "desktop" }
+if ($LocalOnly) { $mode = "local" }
+
 # Read install directory from CreateShortcut.json
-if (-not (Test-Path $configPath)) {
+if (-not (Test-Path -LiteralPath $configPath)) {
     Write-Host "Error: CreateShortcut.json not found at: $configPath" -ForegroundColor Red
     Write-Host "Please create it with content like:" -ForegroundColor Yellow
     Write-Host '  { "InstallDir": "D:\\Tlamatini" }' -ForegroundColor Yellow
@@ -24,7 +46,7 @@ if (-not (Test-Path $configPath)) {
 }
 
 try {
-    $config = Get-Content $configPath -Raw | ConvertFrom-Json
+    $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
 } catch {
     Write-Host "Error: Failed to parse CreateShortcut.json: $_" -ForegroundColor Red
     exit 1
@@ -36,229 +58,130 @@ if (-not $config.InstallDir) {
 }
 
 $installDir = $config.InstallDir
-
-if (-not (Test-Path $installDir)) {
+if (-not (Test-Path -LiteralPath $installDir)) {
     Write-Host "Error: Installation directory not found: $installDir" -ForegroundColor Red
     exit 1
 }
 
-$installDir = (Resolve-Path $installDir).Path
+# A trailing backslash would escape the closing quote of a native argument.
+$installDir = (Resolve-Path -LiteralPath $installDir).Path.TrimEnd('\')
 $exePath = Join-Path $installDir "Tlamatini.exe"
 $iconPath = Join-Path $installDir "Tlamatini.ico"
-$conhostPath = Join-Path $env:SystemRoot "System32\conhost.exe"
 
 Write-Host "Install directory: $installDir" -ForegroundColor White
+Write-Host "Shortcut opens:    $exePath" -ForegroundColor White
 
-# Two launch strategies:
-#   * conhost.exe wrapper -- the shortcut target is conhost.exe and the
-#     argument is Tlamatini.exe.  Forces the legacy Console Host to own the
-#     window even when Windows Terminal is the default host, so WM_SETICON
-#     and the embedded .exe icon take effect on the title bar.
-#   * Direct Tlamatini.exe -- the shortcut targets the .exe straight.  Works
-#     on machines with restrictive Group Policy / AppLocker / WDAC where
-#     conhost.exe is allowed to run but is silently prevented from launching
-#     arbitrary child executables, which made earlier "always wrap" versions
-#     produce shortcuts that did nothing when clicked.
-# We probe end-to-end at install time and pick the right one for THIS host.
-if (-not (Test-Path $exePath)) {
+if (-not (Test-Path -LiteralPath $exePath)) {
     Write-Host "Error: Tlamatini.exe not found at: $exePath" -ForegroundColor Red
     exit 1
 }
-Write-Host "[OK] Tlamatini.exe found: $exePath" -ForegroundColor Green
 
-# Check icon
-if (Test-Path $iconPath) {
-    Write-Host "[OK] Icon found: $iconPath" -ForegroundColor Green
+if (Test-Path -LiteralPath $iconPath) {
+    Write-Host "Icon:              $iconPath" -ForegroundColor White
 } else {
-    Write-Host "[!] Warning: Tlamatini.ico not found at $iconPath" -ForegroundColor Yellow
-    Write-Host "    Shortcut will fall back to the .exe's embedded icon." -ForegroundColor Yellow
+    Write-Host "Warning: Tlamatini.ico not found - the shortcut uses the program's own icon." -ForegroundColor Yellow
+    $iconPath = $exePath
 }
-
-function Test-ConhostWrapperUsable {
-    # Returns $true only when `conhost.exe <child.exe>` can actually launch
-    # its child end-to-end.  On AppLocker / WDAC / restrictive-Group-Policy
-    # machines the conhost binary itself is allowed (it's system-essential)
-    # but the parent->child launch is silently blocked, which is the exact
-    # failure mode that made the unconditional wrapper produce dead
-    # shortcuts.  We exercise the same chain with a benign, fast,
-    # always-available probe: cmd.exe /c exit 0.
-    if (-not (Test-Path $conhostPath)) {
-        Write-Host "[probe] conhost.exe not found; using direct exe target." -ForegroundColor Gray
-        return $false
-    }
-    try {
-        $proc = Start-Process -FilePath $conhostPath `
-            -ArgumentList @('cmd.exe', '/c', 'exit 0') `
-            -PassThru -WindowStyle Hidden -ErrorAction Stop
-        $exited = $proc.WaitForExit(5000)
-        if (-not $exited) {
-            try { $proc.Kill() } catch {}
-            Write-Host "[probe] conhost.exe wrapper probe timed out; treating host as restricted." -ForegroundColor Gray
-            return $false
-        }
-        if ($proc.ExitCode -eq 0) {
-            return $true
-        }
-        Write-Host "[probe] conhost.exe wrapper probe exited with code $($proc.ExitCode); treating host as restricted." -ForegroundColor Gray
-        return $false
-    } catch {
-        Write-Host "[probe] conhost.exe wrapper probe threw: $_" -ForegroundColor Gray
-        return $false
-    }
-}
-
-$useConhost = Test-ConhostWrapperUsable
-if ($useConhost) {
-    Write-Host "[OK] conhost.exe wrapper is usable -- shortcut will force legacy console host (icon shows correctly under Windows Terminal default)." -ForegroundColor Green
-} else {
-    Write-Host "[!] conhost.exe wrapper is NOT usable on this machine -- shortcut will target Tlamatini.exe directly." -ForegroundColor Yellow
-    Write-Host "    Title bar will read 'Tlamatini' but the running-window icon may show the host's default glyph." -ForegroundColor Yellow
-}
-$useConhostFlag = if ($useConhost) { '1' } else { '0' }
-
-Write-Host ""
-Write-Host "Creating shortcuts using VBScript helper..." -ForegroundColor White
 Write-Host ""
 
-# Create a temporary VBScript to create the shortcut
-# Pass installDir as a command-line argument to the VBScript
+# Windows Script Host writes the shortcuts. Every shortcut is deleted first and
+# checked afterwards, so a success can never be an old file left behind.
 $vbsScript = @"
+Option Explicit
+Dim objArgs, objShell, objFSO, strInstallDir, strLinkName, strExe, strIcon
+Dim strDescription, strMode, intFailures
+Set objArgs = WScript.Arguments
+strInstallDir = objArgs(0)
+strLinkName = objArgs(1)
+strExe = objArgs(2)
+strIcon = objArgs(3)
+strDescription = objArgs(4)
+strMode = objArgs(5)
+intFailures = 0
 Set objShell = CreateObject("WScript.Shell")
 Set objFSO = CreateObject("Scripting.FileSystemObject")
 
-' Args: 0 = install directory, 1 = useConhost flag ("1" or "0")
-If WScript.Arguments.Count < 2 Then
-    WScript.Echo "Error: install directory and useConhost flag arguments required."
-    WScript.Quit 1
-End If
-
-strInstallDir = WScript.Arguments(0)
-bUseConhost = (WScript.Arguments(1) = "1")
-strExePath = objFSO.BuildPath(strInstallDir, "Tlamatini.exe")
-strIconPath = objFSO.BuildPath(strInstallDir, "Tlamatini.ico")
-strConhostPath = objShell.ExpandEnvironmentStrings("%SystemRoot%\System32\conhost.exe")
-
-' Two strategies, decided by the PowerShell-side probe:
-'   bUseConhost = True  -> wrap with conhost.exe so the running-window icon
-'                          is the .exe's embedded Tlamatini icon under any
-'                          terminal host (Windows Terminal ignores
-'                          WM_SETICON, so the wrapper is the only way).
-'   bUseConhost = False -> target Tlamatini.exe directly; required on
-'                          AppLocker / WDAC / restrictive-policy machines
-'                          where the wrapper produces dead shortcuts.
-
-Sub CreateShortcut(shortcutPath)
-    Set objShortcut = objShell.CreateShortcut(shortcutPath)
-
-    If bUseConhost Then
-        objShortcut.TargetPath = strConhostPath
-        objShortcut.Arguments = """" & strExePath & """"
+Sub MakeLink(strPath)
+    Dim objLink
+    On Error Resume Next
+    If objFSO.FileExists(strPath) Then objFSO.DeleteFile strPath, True
+    Set objLink = objShell.CreateShortcut(strPath)
+    objLink.TargetPath = strExe
+    objLink.Arguments = ""
+    objLink.WorkingDirectory = strInstallDir
+    objLink.Description = strDescription
+    objLink.WindowStyle = 1
+    objLink.IconLocation = strIcon & ",0"
+    objLink.Save
+    If Err.Number <> 0 Then
+        WScript.Echo "[FAILED] " & strPath & ": " & Err.Description
+        intFailures = intFailures + 1
+        Err.Clear
+    ElseIf Not objFSO.FileExists(strPath) Then
+        WScript.Echo "[FAILED] " & strPath & ": Windows did not save the shortcut."
+        intFailures = intFailures + 1
     Else
-        objShortcut.TargetPath = strExePath
-        objShortcut.Arguments = ""
-    End If
-    objShortcut.WorkingDirectory = strInstallDir
-    objShortcut.Description = "Tlamatini Development Server"
-    objShortcut.WindowStyle = 1
-
-    ' Set icon: prefer the standalone .ico (sharper at all sizes for the
-    ' .lnk file in Explorer/Desktop); fall back to the .exe's embedded icon.
-    ' This is independent of TargetPath -- it controls the .lnk's icon in
-    ' Explorer/Desktop, not the running console-window icon.
-    If objFSO.FileExists(strIconPath) Then
-        objShortcut.IconLocation = strIconPath & ",0"
-    Else
-        objShortcut.IconLocation = strExePath & ",0"
-    End If
-
-    objShortcut.Save
-    If bUseConhost Then
-        WScript.Echo "[OK] Created (via conhost): " & shortcutPath
-    Else
-        WScript.Echo "[OK] Created (direct exe):  " & shortcutPath
+        WScript.Echo "[OK] Created (opens the program directly): " & strPath
     End If
 End Sub
 
-' Create desktop shortcut
-strDesktop = objShell.SpecialFolders("Desktop")
-Call CreateShortcut(objFSO.BuildPath(strDesktop, "Tlamatini.lnk"))
-
-' Create local shortcut in install directory
-Call CreateShortcut(objFSO.BuildPath(strInstallDir, "Tlamatini.lnk"))
-
-WScript.Echo ""
-WScript.Echo "Shortcuts created successfully!"
+If strMode <> "local" Then MakeLink objShell.SpecialFolders("Desktop") & "\" & strLinkName
+If strMode <> "desktop" Then MakeLink strInstallDir & "\" & strLinkName
+WScript.Quit intFailures
 "@
 
-# Save the VBScript to a temporary file
 $vbsPath = Join-Path $scriptDir "CreateShortcut_Temp.vbs"
-$vbsScript | Out-File -FilePath $vbsPath -Encoding ASCII
-
-# Try VBScript first, fall back to pure PowerShell COM if cscript is blocked
-$vbsSuccess = $false
+$created = $false
 try {
-    $output = & cscript.exe //NoLogo $vbsPath "$installDir" "$useConhostFlag" 2>&1
-    if ($LASTEXITCODE -eq 0) {
-        $output | ForEach-Object { Write-Host $_ -ForegroundColor Green }
-        $vbsSuccess = $true
-    }
+    $vbsScript | Out-File -LiteralPath $vbsPath -Encoding ASCII
+    $output = & cscript.exe //NoLogo $vbsPath $installDir $linkName $exePath $iconPath $description $mode 2>&1
+    $output | ForEach-Object { Write-Host $_ }
+    $created = ($LASTEXITCODE -eq 0)
 } catch {
-    Write-Host "[!] cscript.exe failed or is blocked by policy -- using PowerShell fallback." -ForegroundColor Yellow
+    Write-Host "[!] Windows Script Host could not run: $_" -ForegroundColor Yellow
+} finally {
+    Remove-Item -LiteralPath $vbsPath -ErrorAction SilentlyContinue
 }
 
-# Clean up the temporary VBS file regardless
-Remove-Item $vbsPath -ErrorAction SilentlyContinue
-
-# PowerShell COM fallback -- works even when cscript/wscript are blocked by
-# AppLocker / WDAC / Group Policy, because WScript.Shell COM is still
-# accessible from PowerShell running under -ExecutionPolicy Bypass.
-if (-not $vbsSuccess) {
+# Windows Script Host may be switched off or blocked by policy. In Full
+# Language mode PowerShell can still use the same Shell object through COM;
+# Constrained Language Mode forbids COM, so there it is a clear failure.
+if (-not $created) {
+    if (-not $fullLanguage) {
+        Write-Host "Error: Windows Script Host could not write the shortcuts, and this PowerShell runs in Constrained Language Mode, which does not allow the COM fallback." -ForegroundColor Red
+        Write-Host "Right-click Tlamatini.exe in $installDir and choose 'Create shortcut' instead." -ForegroundColor Yellow
+        exit 1
+    }
     Write-Host "Creating shortcuts via PowerShell COM fallback..." -ForegroundColor White
     try {
         $shell = New-Object -ComObject WScript.Shell
-
-        function New-TlamatiniShortcut($lnkPath) {
+        $links = @()
+        if ($mode -ne "local") { $links += Join-Path $shell.SpecialFolders.Item("Desktop") $linkName }
+        if ($mode -ne "desktop") { $links += Join-Path $installDir $linkName }
+        foreach ($lnkPath in $links) {
+            if (Test-Path -LiteralPath $lnkPath) { Remove-Item -LiteralPath $lnkPath -Force }
             $sc = $shell.CreateShortcut($lnkPath)
-            if ($script:useConhost) {
-                $sc.TargetPath = $script:conhostPath
-                $sc.Arguments = "`"$script:exePath`""
-            } else {
-                $sc.TargetPath = $script:exePath
-                $sc.Arguments = ""
-            }
-            $sc.WorkingDirectory = $script:installDir
-            $sc.Description = "Tlamatini Development Server"
+            $sc.TargetPath = $exePath
+            $sc.Arguments = ""
+            $sc.WorkingDirectory = $installDir
+            $sc.Description = $description
             $sc.WindowStyle = 1
-            if (Test-Path $script:iconPath) {
-                $sc.IconLocation = "$script:iconPath,0"
-            } else {
-                $sc.IconLocation = "$script:exePath,0"
-            }
+            $sc.IconLocation = "$iconPath,0"
             $sc.Save()
-            $tag = if ($script:useConhost) { "via conhost" } else { "direct exe" }
-            Write-Host "[OK] Created ($tag): $lnkPath" -ForegroundColor Green
+            if (-not (Test-Path -LiteralPath $lnkPath)) { throw "Windows did not save the shortcut $lnkPath" }
+            Write-Host "[OK] Created (opens the program directly): $lnkPath" -ForegroundColor Green
         }
-
-        # Desktop shortcut
-        $desktopPath = [Environment]::GetFolderPath("Desktop")
-        New-TlamatiniShortcut (Join-Path $desktopPath "Tlamatini.lnk")
-
-        # Local shortcut in install directory
-        New-TlamatiniShortcut (Join-Path $installDir "Tlamatini.lnk")
-
-        Write-Host ""
-        Write-Host "Shortcuts created successfully!" -ForegroundColor Green
     } catch {
-        Write-Error "Error creating shortcuts via PowerShell: $_"
+        Write-Host "Error creating shortcuts via PowerShell: $_" -ForegroundColor Red
         exit 1
     }
 }
 
-# A fallback that succeeded must not inherit cscript's earlier failing exit code.
-$global:LASTEXITCODE = 0
-
+Write-Host ""
+Write-Host "Shortcuts created successfully!" -ForegroundColor Green
 Write-Host ""
 Write-Host "You can now:" -ForegroundColor Cyan
 Write-Host "  1. Double-click the shortcut on your desktop" -ForegroundColor White
 Write-Host "  2. Double-click 'Tlamatini.lnk' in $installDir" -ForegroundColor White
 Write-Host "  3. Pin the shortcut to the taskbar or Start menu" -ForegroundColor White
+exit 0

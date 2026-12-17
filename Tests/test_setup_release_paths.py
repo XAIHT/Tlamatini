@@ -109,7 +109,7 @@ class ReinstallPreservedCatalogTests(unittest.TestCase):
         self.installer.root.after.side_effect = lambda delay, callback, *args: callback(*args)
         for method in ('_set_progress', '_activate_step', '_mark_step',
                        '_copy_uninstaller', '_register_programs_entry',
-                       '_register_companion_discovery', '_run_ps1',
+                       '_register_companion_discovery', '_create_shortcuts', '_run_ps1',
                        '_restart_explorer', '_show_success', '_show_error'):
             setattr(self.installer, method, Mock())
 

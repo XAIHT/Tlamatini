@@ -223,8 +223,8 @@ class TransactionTests(unittest.TestCase):
         app.root = Mock()
         app.root.after.side_effect = lambda delay, callback, *args: callback(*args)
         for method in ("_mark_step", "_copy_uninstaller", "_register_programs_entry",
-                       "_register_companion_discovery", "_run_ps1", "_restart_explorer",
-                       "_show_success", "_show_error"):
+                       "_register_companion_discovery", "_create_shortcuts", "_run_ps1",
+                       "_restart_explorer", "_show_success", "_show_error"):
             setattr(app, method, Mock())
         app._set_progress = Mock()
         app._activate_step = lambda idx: app._check_abort()

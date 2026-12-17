@@ -19,7 +19,7 @@ import traceback
 import uuid
 from setup_wizard import WizardView
 from setup_recovery import Recovery, SetupCancelled, parse_folder, setup_lock
-from setup_windows import run_powershell
+from setup_windows import create_app_shortcuts, run_powershell
 from setup_logging import explain, fatal_message, human_size, outside_user_profiles
 from uninstall_processes import owned_processes
 import tkinter as tk
@@ -33,6 +33,7 @@ PRESERVED_AGENTS_MARKER = "agents/.tlamatini-preserved-agents.json"
 PRODUCT = "Tlamatini"
 APP_EXE = "Tlamatini.exe"
 SHORTCUT_NAME = "Tlamatini.lnk"
+SHORTCUT_DESCRIPTION = "Tlamatini Development Server"
 DEFAULT_FOLDER_NAME = "Tlamatini"
 ARP_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tlamatini"
 
@@ -688,11 +689,11 @@ class FancyInstaller:
         self._set_progress(cumulative)
         self._mark_step(step_idx)
 
-        # ── Step 5: run CreateShortcut.ps1 ───────────────────────
+        # ── Step 5: create the shortcuts ─────────────────────────
         step_idx = 5
         self._activate_step(step_idx)
         self._set_progress(cumulative, "Creating shortcuts…")
-        self._run_ps1("CreateShortcut.ps1", target)
+        self._create_shortcuts(target)
         cumulative += self.STEPS[step_idx][1]
         self._set_progress(cumulative)
         self._mark_step(step_idx)
@@ -751,6 +752,26 @@ class FancyInstaller:
             ]
             clean_env["PATH"] = os.pathsep.join(paths)
         return clean_env
+
+    # ─── Shortcuts ────────────────────────────────────────────────────
+    def _create_shortcuts(self, target_dir: str):
+        """Desktop and install-folder shortcuts that open Tlamatini.exe directly.
+
+        Windows' own Shell Link object writes them, the same way Explorer's
+        "Create shortcut" does: no PowerShell, no Script Host and no
+        conhost.exe wrapper, so locked-down (CLM, AppLocker, security-tool)
+        machines get a shortcut that opens. CreateShortcut.ps1, which also
+        points straight at the program now, is only the fallback.
+        """
+        try:
+            links = create_app_shortcuts(target_dir, APP_EXE, SHORTCUT_NAME, SHORTCUT_DESCRIPTION)
+        except Exception as exc:
+            print(f"[INSTALL] Windows could not write the shortcuts directly ({exc}); "
+                  "trying CreateShortcut.ps1.", flush=True)
+            self._run_ps1("CreateShortcut.ps1", target_dir)
+            return
+        for link in links:
+            print(f"[INSTALL] Shortcut created (opens {APP_EXE} directly): {link}", flush=True)
 
     # ─── PS1 helper ───────────────────────────────────────────────────
     def _run_ps1(self, filename: str, target_dir: str):
