@@ -40,6 +40,13 @@ root, separate from the ZIPs. Each edition has an independent build cache outsid
 user profiles. One failed edition does not discard the other edition's successful
 ZIP; the overall result is nonzero unless both succeed. Old/failed ZIPs are not moved.
 
+For [the English v2.2.0 release](https://github.com/XAIHT/Tlamatini/releases/tag/v2.2.0), use this pair from the same `Tlamatini\Public` run.
+
+- `Tlamatini_Release_v2.2.0_Win11x64.zip`
+- `Tlamatini_Release_v2.2.0_Win11x64.zip.sha256`
+
+The checksum line contains the lowercase SHA-256, two spaces and the exact ZIP name. [Verify the pair](../README.md#installation) after each rebuild. Ángela publishes both files together under the existing tag. The website links to both GitHub assets by name.
+
 The original builders retain their prerequisites, privacy checks and side effects,
 including development database and build-output recreation. Save development work
 before running a real build. Private ZIPs contain private/keyed data and must not

@@ -364,7 +364,23 @@ Follow along with the [English setup video](https://www.youtube.com/watch?v=8bQc
 
 ### 1 · Install Tlamatini
 
-Download the Windows package from **[the latest release](https://github.com/XAIHT/Tlamatini/releases/latest)**. If supplied as an archive, extract it first and keep the installer with its accompanying payload. Run **Installer.exe**, follow the setup window, then launch Tlamatini from its shortcut. The release includes its Python runtime; a separate Python installation is unnecessary.
+Download **`Tlamatini_Release_v2.2.0_Win11x64.zip`** and **`Tlamatini_Release_v2.2.0_Win11x64.zip.sha256`** from [Tlamatini v2.2.0 for Windows 11 x64](https://github.com/XAIHT/Tlamatini/releases/tag/v2.2.0). Open PowerShell in the download folder and check both the file name and the hash.
+
+```powershell
+$zip = 'Tlamatini_Release_v2.2.0_Win11x64.zip'
+$sha = [Security.Cryptography.SHA256]::Create()
+$stream = [IO.File]::OpenRead((Resolve-Path -LiteralPath $zip -ErrorAction Stop).Path)
+try {
+    $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+} finally {
+    $stream.Dispose()
+    $sha.Dispose()
+}
+$record = Get-Content -LiteralPath "$zip.sha256" -Raw -ErrorAction Stop
+if ($record.TrimEnd() -cne "$hash  $zip") { throw 'Checksum or file name mismatch. Stop installation.' } else { 'ZIP verified.' }
+```
+
+After verification, choose **Extract All** on the Windows ZIP. Keep **pkg.zip** beside **Installer.exe**. Run **Installer.exe**, follow the setup window and launch Tlamatini from its shortcut. Python is included.
 
 Open **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)** if your browser does not open automatically. The documented default installer login is **`user` / `changeme`**; change the default password before using the account for your own work. [Installation and recovery guide →](docs/setup-wizards.md)
 
