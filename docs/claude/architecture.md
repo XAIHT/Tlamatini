@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v2.2.1](../changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](../changes/2026-12-19-v2.2.2.md)**.
 
 ## Voice Mode — the sound gate for long requests (v1.105.1)
 
@@ -873,10 +873,10 @@ Windows consoles ship with **QuickEdit Mode ON**. The moment a user clicks or dr
 
 | # | Mechanism | Where | Scope |
 |---|---|---|---|
-| **1** | **`console_quick_edit: false`** — clears `ENABLE_QUICK_EDIT_INPUT` so a click cannot start a selection at all | `manage.py::_apply_console_quick_edit_policy()` | **FROZEN builds only** |
+| **1** | **`console_quick_edit: false`** — clears `ENABLE_QUICK_EDIT_INPUT` and `ENABLE_MOUSE_INPUT` so a click cannot pause the window and Ctrl + wheel still changes its font size | `manage.py::_apply_console_quick_edit_policy()` | **FROZEN builds only** |
 | **2** | **`_ConsoleWriter`** — the console becomes a sink that cannot apply backpressure: chunks go to a **bounded queue** drained by **one daemon thread** | `manage.py::_ConsoleWriter` + `_TeeStream._CONSOLE_WRITER` | **BOTH modes, always** |
 
-Defence 1 is what the user *sees* (the window keeps scrolling). Defence 2 is what actually guarantees correctness, and it covers everything the flag cannot reach: a source run, **Windows Terminal** (which ignores the flag), a piped stdout whose reader stalls, and anyone who sets the knob back to `true` to keep mouse-copy.
+Defence 1 is what the user *sees* (the window keeps scrolling). Defence 2 is what actually guarantees correctness, and it covers everything the flag cannot reach: a source run, **Windows Terminal** (which ignores QuickEdit but obeys the mouse bit), a piped stdout whose reader stalls, and anyone who sets the knob back to `true` to keep mouse-copy.
 
 **Config:**
 
@@ -893,13 +893,13 @@ Defence 1 is what the user *sees* (the window keeps scrolling). Defence 2 is wha
 3. **The queue is BOUNDED (10,000 chunks) and drops the OLDEST**; a drop is **never silent** (reported on screen *and* in `tlamatini.log`). **Console chunks may be dropped; LOG LINES NEVER ARE.**
 4. ⚠️ **Lock ordering is one-way** — nothing may hold `_ConsoleWriter._cond` while taking `_TeeStream._LOG_LOCK`, or vice versa. Nest them and you trade a console freeze for a **deadlock**.
 5. ⚠️ **User tags stay on the CALLER's thread.** `_USER_TAG_HOOK` reads a **ContextVar**; computing the tag on the drain thread would stamp every line with the *drain thread's* identity and turn `[a3]` into garbage (see the section below).
-6. ⚠️ **CTRL+C (`ENABLE_PROCESSED_INPUT`, 0x0001) is FORCED ON, VERIFIED, and ROLLED BACK on doubt.** It is a different bit from QuickEdit but shares the same DWORD, which is how programs silently lose it — and losing it here would also lose the SIGINT that runs `apps.py`'s **Tier-3 orphan reaper** and the pool-directory cleanup. QuickEdit is the **only** bit that function may ever clear. **Fail toward Ctrl+C, always.**
+6. ⚠️ **CTRL+C (`ENABLE_PROCESSED_INPUT`, 0x0001) is FORCED ON, VERIFIED, and ROLLED BACK on doubt.** It is a different bit from QuickEdit but shares the same DWORD, which is how programs silently lose it — and losing it here would also lose the SIGINT that runs `apps.py`'s **Tier-3 orphan reaper** and the pool-directory cleanup. QuickEdit and mouse input (`ENABLE_MOUSE_INPUT`, 0x0010) are the **only** bits that function may ever clear, and they go together: with QuickEdit off and mouse input on, the window gives Ctrl + wheel to the program and its font zoom is lost (fixed in v2.2.2). **Fail toward Ctrl+C, always.**
 7. ⚠️ **Disabling QuickEdit is FROZEN-ONLY and the shield is NOT — do not "make them consistent."** Console mode belongs to the **console**, not the process: from source, that console is the developer's own terminal and **outlives** Tlamatini, so clearing the flag there would leave their shell unable to select text after the server exits. A frozen build owns its window and takes it down with the process. (Save-and-restore was rejected: a hard kill skips `atexit` and leaks anyway.) The shield is ungated because the freeze is **identical** in dev, where log text gets selected most.
 8. **Fail-open everywhere.** Nothing here may raise into a caller.
 
 `close()` is bounded at **2 s**, so a user still holding a selection at exit can never keep the process alive. `flush()` writes the file synchronously and **delegates** the console flush, because flushing a selected console blocks exactly like writing to one.
 
-Coverage: `agent/test_console_shield.py` (**28 tests**). Full audit record: `TlamatiniConsoleShieldByClaude.md` (repo root); dated entry in `docs/claude/recent-fixes.md` (2026-09-10).
+Coverage: `agent/test_console_shield.py` (**30 tests**). Full audit record: `TlamatiniConsoleShieldByClaude.md` (repo root); dated entry in `docs/claude/recent-fixes.md` (2026-09-10).
 
 ### Console colours and the console TYPE (2026-10-08)
 

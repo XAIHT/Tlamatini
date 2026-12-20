@@ -4,7 +4,7 @@ description: NetSpeed-Calculator (agent #88) — COMPLETE and wired across ~30 s
 metadata:
   type: project
 ---
-> Latest released version: **[v2.2.1](../../docs/changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](../../docs/changes/2026-12-19-v2.2.2.md)**.
 
 
 

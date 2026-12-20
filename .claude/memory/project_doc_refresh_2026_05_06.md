@@ -12,7 +12,7 @@ originSessionId: a7ef3d92-e7e0-467f-b90e-d5d919750e38
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v2.2.1](../../docs/changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](../../docs/changes/2026-12-19-v2.2.2.md)**.
 
 
 On 2026-05-06 ran a deep doc-refresh pass mapping all changes since 2026-04-29 into documentation deltas.

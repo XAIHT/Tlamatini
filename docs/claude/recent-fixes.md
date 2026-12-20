@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.2.1](../changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](../changes/2026-12-19-v2.2.2.md)**.
+
+## v2.2.2 — Console font zoom with Ctrl and the mouse wheel
+
+Ctrl + mouse wheel, or Ctrl + two fingers on the touchpad, changes the font size of Tlamatini's console again, including in Windows Terminal. Clicking or selecting text there does not pause the log or the application. [Release notes](../changes/2026-12-19-v2.2.2.md)
 
 ## v2.2.1 — Desktop shortcuts that open Tlamatini directly
 
@@ -144,6 +148,24 @@ transport, but the website handles content; this route is not end-to-end or
 post-quantum encrypted. A physical English-account phone prompt, reload and approval
 display were confirmed; denial and cancellation remain pending. See the
 [usage, limits and evidence](../changes/2026-11-23-hosted-remote-prompts.md).
+
+## 2026-12-19 — The console font zoom, lost in Windows Terminal (v2.2.2)
+
+- **Symptom.** Ctrl + wheel, or Ctrl + two fingers, no longer changed the font size in the installed
+  console. It appeared with v2.2.1, whose shortcuts open the program directly, so Windows 11 shows
+  the console in Windows Terminal instead of the classic window.
+- **Cause, measured with a real wheel.** `_apply_console_quick_edit_policy` cleared QuickEdit (0x0040)
+  and left `ENABLE_MOUSE_INPUT` (0x0010) on. Windows Terminal reads that as "this program wants the
+  mouse" and sends it the wheel. The function now clears both bits.
+- **Kept.** Ctrl+C is still forced on, read back and rolled back on doubt; the change is frozen-only and
+  fail-open; the `_ConsoleWriter` queue still keeps a selection from blocking the program. Do not turn
+  mouse input back on without testing the zoom in Windows Terminal.
+- **Icon.** `_brand_console_window()` sets the icon in the classic console. Windows Terminal ignores it and
+  the shortcut's icon; only a profile in each user's Windows Terminal settings changes the tab, so it was
+  left out on Angela's instruction to skip the icon if it complicated the fix.
+- **Checked.** Real windows in both editions: zoom in Windows Terminal and the classic console, every line
+  printed during click, drag and release, Ctrl+C received. `agent/test_console_shield.py` (30 tests) runs
+  the real function and checks the resulting bits. See [v2.2.2](../changes/2026-12-19-v2.2.2.md).
 
 ## 2026-12-02 to 2026-12-03 — Fixes carried into v1.101.0
 

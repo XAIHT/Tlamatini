@@ -8,7 +8,7 @@
 -->
 # DB / ToLoad
 
-> Latest released version: **[v2.2.1](../../../docs/changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](../../../docs/changes/2026-12-19-v2.2.2.md)**.
 
 
 This directory is the **drop zone** for replacing Tlamatini's live SQLite

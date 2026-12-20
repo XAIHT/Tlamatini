@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Ask which directories are available
 
-> Latest released version: **[v2.2.1](changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](changes/2026-12-19-v2.2.2.md)**.
 
 Ask **“Show me the available directories”** or
 **“Muéstrame los directorios disponibles”**. Tlamatini answers with the roots

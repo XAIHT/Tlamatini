@@ -1,7 +1,7 @@
 <!-- Created by Angela López Mendoza · @angelahack1 — Tlamatini. -->
 # LaTeXer delivery and real-chat verification — 2026-10-07
 
-> Latest released version: **[v2.2.1](2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](2026-12-19-v2.2.2.md)**.
 
 
 The installed Tlamatini chat produced a correct simple PDF through LaTeXer:

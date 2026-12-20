@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Live Editor and Terminater settings
 
-> Latest released version: **[v2.2.1](changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](changes/2026-12-19-v2.2.2.md)**.
 
 Since v1.92.0, the maximum is 250 WPM for each control. Live Editor defaults to 100 WPM and Terminater to 50.
 

@@ -1,6 +1,6 @@
 # Steering — talk to Tlamatini while she works
 
-> Latest released version: **[v2.2.1](changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](changes/2026-12-19-v2.2.2.md)**.
 
 > **Added on 1 December 2026 and released in v1.100.0.** The unit tests pass and the visible
 > suite passed 22 of 22 in both editions. See the [change record](changes/2026-12-01-steering.md).

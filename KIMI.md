@@ -12,7 +12,11 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v2.2.1](docs/changes/2026-12-17-v2.2.1.md)**.
+> Latest released version: **[v2.2.2](docs/changes/2026-12-19-v2.2.2.md)**.
+
+## v2.2.2 — Console font zoom with Ctrl and the mouse wheel
+
+Ctrl + mouse wheel, or Ctrl + two fingers on the touchpad, changes the font size of Tlamatini's console again, including in Windows Terminal. Clicking or selecting text there does not pause the log or the application. [Release notes](docs/changes/2026-12-19-v2.2.2.md)
 
 ## v2.2.1 — Desktop shortcuts that open Tlamatini directly
 
@@ -1401,20 +1405,20 @@ Windows consoles ship with **QuickEdit Mode ON**: a click or drag inside the win
 
 | | Mechanism | Where | Scope |
 |---|---|---|---|
-| 1 | **`console_quick_edit: false`** — clears `ENABLE_QUICK_EDIT_INPUT` so a click cannot start a selection at all | `manage.py::_apply_console_quick_edit_policy()` | **FROZEN only** |
+| 1 | **`console_quick_edit: false`** — clears `ENABLE_QUICK_EDIT_INPUT` and `ENABLE_MOUSE_INPUT` so a click cannot pause the window and Ctrl + wheel still changes its font size | `manage.py::_apply_console_quick_edit_policy()` | **FROZEN only** |
 | 2 | **`_ConsoleWriter`** — the console becomes a sink that cannot apply backpressure: chunks go to a **bounded queue** (10,000) drained by **ONE daemon thread** | `manage.py::_ConsoleWriter` + `_TeeStream._CONSOLE_WRITER` | **BOTH modes** |
 
-Defence 1 is what the user *sees* (the window keeps scrolling); defence 2 is what guarantees correctness and covers everything the flag cannot reach — a source run, **Windows Terminal** (which ignores the flag), a stalled pipe, and anyone who sets the knob back to `true` to keep mouse-copy.
+Defence 1 is what the user *sees* (the window keeps scrolling); defence 2 is what guarantees correctness and covers everything the flag cannot reach — a source run, **Windows Terminal** (which ignores QuickEdit but obeys the mouse bit), a stalled pipe, and anyone who sets the knob back to `true` to keep mouse-copy.
 
 **Contracts (do NOT weaken):** the **log file is written BEFORE the console is queued** (reversing the sink order restores the bug in full) · `submit()` **never blocks and never raises** (hot path of every `print()`) · the queue drops the **OLDEST** chunk and **a drop is never silent** (screen *and* log) — **console chunks may be dropped, LOG LINES NEVER ARE** · ⚠️ **lock ordering is one-way** (`_LOG_LOCK` and `_cond` must never nest, or a console freeze becomes a **deadlock**) · ⚠️ **user tags stay on the CALLER's thread** (`_USER_TAG_HOOK` reads a **ContextVar**, so tagging on the drain thread would turn every `[a3]` into the drain thread's identity) · `close()` is **bounded at 2 s** so a held selection cannot keep the process alive · **fail-open everywhere**.
 
-⚠️⚠️ **CTRL+C (`ENABLE_PROCESSED_INPUT`, 0x0001) is FORCED ON, VERIFIED, and ROLLED BACK on doubt.** It is a different bit from QuickEdit but shares the **same DWORD**, which is exactly how programs silently lose it — and losing it here also loses the SIGINT that runs `21's **Tier-3 orphan reaper** and the pool-directory cleanup. So the bit is OR-ed in explicitly (never merely preserved), the mode is **re-read after the write**, and if Ctrl+C did not survive the **original mode is restored verbatim** and QuickEdit is abandoned. QuickEdit is the **only** bit that function may ever clear. **Fail toward Ctrl+C, always.**
+⚠️⚠️ **CTRL+C (`ENABLE_PROCESSED_INPUT`, 0x0001) is FORCED ON, VERIFIED, and ROLLED BACK on doubt.** It is a different bit from QuickEdit but shares the **same DWORD**, which is exactly how programs silently lose it — and losing it here also loses the SIGINT that runs `21's **Tier-3 orphan reaper** and the pool-directory cleanup. So the bit is OR-ed in explicitly (never merely preserved), the mode is **re-read after the write**, and if Ctrl+C did not survive the **original mode is restored verbatim** and QuickEdit is abandoned. QuickEdit and mouse input (`ENABLE_MOUSE_INPUT`, 0x0010) are the **only** bits that function may ever clear, and they go together: with QuickEdit off and mouse input on, the window gives Ctrl + wheel to the program and its font zoom is lost (fixed in v2.2.2). **Fail toward Ctrl+C, always.**
 
 ⚠️ **The knob is FROZEN-ONLY and the shield is NOT — do not "make them consistent."** Console mode belongs to the **console**, not the process: from source that console is the developer's own terminal and **outlives** Tlamatini, so clearing the flag would leave their shell unable to select text after the server exits (save-and-restore was rejected — a hard kill skips `atexit`). The shield is ungated because the freeze is **identical** in dev, where log text gets selected most.
 
 **`console_quick_edit` SHIPS `false`; the CODE FALLBACK is `true`** — two deliberate defaults. It shipped `true` for one day and produced the exact hang-looking symptom it exists to remove (Angela: *"LOG MUST BE STILL INCREMENTING, I DONT CARE IF THE STUPID USER CANT COPY CONTENT FROM THE CONSOLE WINDOW"*). **Invisible correctness is indistinguishable from a hang.** Copy with **right-click ▸ Mark**. A missing/malformed key makes **no Windows API call at all**, so a broken config can never stop startup.
 
-Coverage: `agent/test_console_shield.py` (**28 tests**). Contract: `docs/claude/architecture.md` → *The CONSOLE SHIELD*; audit record: `TlamatiniConsoleShieldByClaude.md`; dated entry: `docs/claude/recent-fixes.md` (2026-09-10).
+Coverage: `agent/test_console_shield.py` (**30 tests**). Contract: `docs/claude/architecture.md` → *The CONSOLE SHIELD*; audit record: `TlamatiniConsoleShieldByClaude.md`; dated entry: `docs/claude/recent-fixes.md` (2026-09-10).
 
 ---
 

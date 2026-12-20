@@ -1267,9 +1267,19 @@ def _apply_console_quick_edit_policy():
     NOT gated — the freeze is identical in dev, where log text gets selected
     most, so gating it would leave the developer holding the bug.
 
-    Honest limit: this is a **conhost** setting. Windows Terminal does not
-    honour it the same way, and selecting text there can still stall output —
-    which is precisely why the queue shield, not this knob, is the actual fix.
+    ⚠️ THE MOUSE-INPUT BIT GOES OFF TOO, AND THAT IS WHAT KEEPS THE ZOOM
+    (Angela, 2026-12-19). With QuickEdit off and ``ENABLE_MOUSE_INPUT`` (0x0010)
+    still on, Windows reads the pair as "this program wants the mouse": Windows
+    Terminal then hands every mouse event to Tlamatini, who ignores it, and
+    Ctrl + mouse wheel (or Ctrl + two fingers on the touchpad) no longer changes
+    the font size. Measured with a real wheel in Windows Terminal 1.25: bit on,
+    no zoom at all; bit off, zoom works. The classic console zooms either way.
+    Tlamatini reads nothing from the mouse, so clearing it takes nothing away.
+
+    What a drag does now: in the classic console, nothing (QuickEdit is off, so
+    the text cannot be paused). In Windows Terminal it selects text while the
+    lines keep coming; Ctrl+C copies while something is selected and interrupts
+    Tlamatini otherwise. The queue shield stays as the second line of defence.
     This only ever touches the STDIN handle's mode; the console window's title
     and Tlamatini icon (``_brand_console_window``) live on the HWND and are
     completely untouched by it. Fail-open throughout.
@@ -1305,6 +1315,7 @@ def _apply_console_quick_edit_policy():
 
         STD_INPUT_HANDLE = -10
         ENABLE_PROCESSED_INPUT = 0x0001   # ⚠️ THIS BIT IS CTRL+C. Never clear it.
+        ENABLE_MOUSE_INPUT = 0x0010       # on = the host stops zooming on Ctrl+wheel
         ENABLE_QUICK_EDIT_INPUT = 0x0040
         ENABLE_EXTENDED_FLAGS = 0x0080
 
@@ -1337,7 +1348,8 @@ def _apply_console_quick_edit_policy():
         # window; losing Ctrl+C costs the user control of their own machine. When
         # the two conflict, Ctrl+C wins — no exceptions, no "it probably works".
         new_mode = ((mode.value | ENABLE_EXTENDED_FLAGS | ENABLE_PROCESSED_INPUT)
-                    & ~ENABLE_QUICK_EDIT_INPUT)
+                    & ~ENABLE_QUICK_EDIT_INPUT
+                    & ~ENABLE_MOUSE_INPUT)
         ok = bool(kernel32.SetConsoleMode(handle, new_mode))
         if ok:
             check = wintypes.DWORD()
@@ -1352,8 +1364,9 @@ def _apply_console_quick_edit_policy():
                 return
         if ok:
             print("--- [CONSOLE-SHIELD] QuickEdit DISABLED (console_quick_edit=false): "
-                  "mouse selection is off; copy with right-click ▸ Mark. Under Windows "
-                  "Terminal this flag may be ignored — the queue shield still protects you.")
+                  "a click cannot pause this window. Ctrl + mouse wheel (or Ctrl + two "
+                  "fingers on the touchpad) changes the font size. Copy with right-click "
+                  "▸ Mark in the classic console, or by selecting in Windows Terminal.")
         else:
             print("--- [CONSOLE-SHIELD] Could not disable QuickEdit (host refused); "
                   "the queue shield still protects Tlamatini.")

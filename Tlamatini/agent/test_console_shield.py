@@ -41,6 +41,7 @@ Run:
     python -m unittest agent.test_console_shield          # Django-free too
 """
 import ast
+import ctypes
 import json
 import os
 import re
@@ -48,8 +49,10 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import collections
+from unittest import mock
 
 #   <repo>/Tlamatini/agent/test_console_shield.py  ->  <repo>/Tlamatini
 _PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -495,12 +498,72 @@ class ConsoleShieldSourceContractTests(unittest.TestCase):
         policy = self._function_source('_apply_console_quick_edit_policy')
         self.assertNotIn('~ENABLE_PROCESSED_INPUT', policy)
         self.assertNotIn('& ~ENABLE_PROCESSED_INPUT', policy)
-        # ...and the only bit ever cleared is QuickEdit itself.
+        # ...and the only bits ever cleared are QuickEdit and mouse input.
         cleared = re.findall(r'&\s*~\s*(\w+)', policy)
         self.assertEqual(
-            set(cleared), {'ENABLE_QUICK_EDIT_INPUT'},
-            f'this function may clear QuickEdit and nothing else; it clears {cleared}',
+            set(cleared), {'ENABLE_QUICK_EDIT_INPUT', 'ENABLE_MOUSE_INPUT'},
+            f'this function may clear QuickEdit and mouse input, nothing else; it clears {cleared}',
         )
+
+    def _mode_after_the_policy(self, before, config=None, frozen=True):
+        """RUN the real function against a fake console; return the mode it leaves."""
+        console = {'mode': before, 'sets': 0}
+
+        class Call:
+            def __init__(self, work):
+                self.work = work
+                self.restype = None
+
+            def __call__(self, *args):
+                return self.work(*args)
+
+        def get_mode(_handle, pointer):
+            pointer._obj.value = console['mode']
+            return 1
+
+        def set_mode(_handle, value):
+            console['mode'] = value
+            console['sets'] += 1
+            return 1
+
+        fake = types.SimpleNamespace(kernel32=types.SimpleNamespace(
+            GetStdHandle=Call(lambda _which: 3), GetConsoleMode=get_mode, SetConsoleMode=set_mode))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'config.json')
+            with open(path, 'w', encoding='utf-8') as fh:
+                json.dump({'console_quick_edit': False} if config is None else config, fh)
+            space = {
+                'os': os,
+                'sys': types.SimpleNamespace(frozen=frozen),
+                '_resolve_config_path': lambda: path,
+                'print': lambda *_args, **_kwargs: None,
+            }
+            exec(compile(self._function_source('_apply_console_quick_edit_policy'),  # noqa: S102
+                         _MANAGE_PY, 'exec'), space)
+            with mock.patch.object(ctypes, 'windll', fake, create=True):
+                space['_apply_console_quick_edit_policy']()
+        return console['mode'], console['sets']
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows console modes')
+    def test_ctrl_wheel_zoom_is_left_to_the_console_window(self):
+        """Angela, 2026-12-19: Ctrl + wheel must change the font size again.
+
+        QuickEdit off with ENABLE_MOUSE_INPUT on tells Windows "this program
+        wants the mouse", and Windows Terminal then stops zooming. Both bits go
+        off together; every other bit stays, and Ctrl+C is on.
+        """
+        mode, _sets = self._mode_after_the_policy(0x01F7)  # the Windows default
+        self.assertEqual(mode & 0x0040, 0, 'QuickEdit on: a click freezes the text')
+        self.assertEqual(mode & 0x0010, 0, 'mouse input on: no Ctrl + wheel zoom')
+        self.assertEqual(mode & 0x0001, 0x0001, 'Ctrl+C lost')
+        self.assertEqual(mode, 0x01F7 & ~0x0050, 'another console bit was touched')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows console modes')
+    def test_the_mouse_bit_is_not_touched_where_the_policy_does_not_apply(self):
+        """A source run and console_quick_edit=true keep the console as it was."""
+        self.assertEqual(self._mode_after_the_policy(0x01F7, frozen=False), (0x01F7, 0))
+        self.assertEqual(
+            self._mode_after_the_policy(0x01F7, config={'console_quick_edit': True}), (0x01F7, 0))
 
     def test_the_change_is_ROLLED_BACK_if_CTRL_C_did_not_survive(self):
         """FAIL TOWARD CTRL+C. A paused console window is an annoyance; a
