@@ -55,6 +55,35 @@ function rotateTitle() {
         return ((x - r.left) / r.width) * 100;
     };
 
+    // The divider position is kept per account (ui_prefs.js keeps this key on the server).
+    let acpDefaultSeam = 66.6667, acpSeamTimer = null;
+    function acpLayoutKey() {
+        return 'tlamatini.acp.layout.v1.' + ((window.TlmUiPrefs && window.TlmUiPrefs.user) || document.body.dataset.tlmUser || 'anon');
+    }
+    function readAcpLayout() {
+        try {
+            const value = JSON.parse(localStorage.getItem(acpLayoutKey()) || 'null');
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        } catch (_error) {
+            return {};
+        }
+    }
+    function writeAcpLayout(patch) {
+        const next = Object.assign(readAcpLayout(), patch);
+        Object.keys(next).forEach(name => { if (next[name] === null || next[name] === undefined) delete next[name]; });
+        try {
+            if (Object.keys(next).length) localStorage.setItem(acpLayoutKey(), JSON.stringify(next));
+            else localStorage.removeItem(acpLayoutKey());
+        } catch (_error) { /* this tab only */ }
+    }
+    function saveAcpSeam() {
+        clearTimeout(acpSeamTimer);
+        acpSeamTimer = setTimeout(() => {
+            acpSeamTimer = null;
+            if (Number.isFinite(seamPct)) writeAcpLayout({ seam: Math.round(seamPct * 100) / 100 });
+        }, 250);
+    }
+
     const apply = (pSeam) => {
         const left = isCanvasOnLeft();
         const minSeam = left ? 30 : 15;
@@ -77,17 +106,28 @@ function rotateTitle() {
         const left = isCanvasOnLeft();
         const seamX = left ? cr.right : hr.right;
         const pct = clamp(((seamX - r.left) / r.width) * 100, 0, 100);
-        apply(pct || 66.6667);
+        acpDefaultSeam = pct || 66.6667;
+        const savedSeam = Number(readAcpLayout().seam);
+        apply(Number.isFinite(savedSeam) && savedSeam > 0 && savedSeam < 100 ? savedSeam : acpDefaultSeam);
         updateSaveButtonState();
     })();
 
     window.FlowCanvasInteractions.bindDivider({
-        element: divider, value: () => seamPct, atPointer: pctFromXToSeam, apply,
+        element: divider, value: () => seamPct, atPointer: pctFromXToSeam, apply: value => { apply(value); saveAcpSeam(); },
         min: () => isCanvasOnLeft() ? 30 : 15, max: () => isCanvasOnLeft() ? 85 : 70,
         before: () => { ACP.cancelConnection?.(); ACP.cancelMove?.(); }
     });
 
     window.addEventListener('resize', () => apply(seamPct));
+    // View > Reset layout: the default divider, canvas zoom and dot grid; the flow is kept.
+    document.getElementById('acp-reset-layout')?.addEventListener('click', () => {
+        clearTimeout(acpSeamTimer);
+        acpSeamTimer = null;
+        writeAcpLayout({ seam: null });
+        apply(acpDefaultSeam);
+        try { window.TlamatiniTerminals?.resetLayout?.(); } catch (_error) { /* the terminals keep their layout */ }
+        window.dispatchEvent(new CustomEvent('tlm:reset-acp-layout'));
+    });
 
     // ========================================
     // AGENTS LIST & CANVAS INITIALIZATION

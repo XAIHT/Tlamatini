@@ -33,6 +33,34 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
 
     let seamPct;
     let userResized = false;
+    // The divider position is kept per account (ui_prefs.js keeps this key on the server).
+    let seamSaveTimer = null;
+    function chatLayoutKey() {
+        return 'tlamatini.chat.layout.v1.' + (document.body.dataset.layoutUser || 'anon');
+    }
+    function readChatLayout() {
+        try {
+            const value = JSON.parse(localStorage.getItem(chatLayoutKey()) || 'null');
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        } catch (_error) {
+            return {};
+        }
+    }
+    function writeChatLayout(patch) {
+        const next = Object.assign(readChatLayout(), patch);
+        Object.keys(next).forEach(name => { if (next[name] === null || next[name] === undefined) delete next[name]; });
+        try {
+            if (Object.keys(next).length) localStorage.setItem(chatLayoutKey(), JSON.stringify(next));
+            else localStorage.removeItem(chatLayoutKey());
+        } catch (_error) { /* this tab only */ }
+    }
+    function saveSeamSoon() {
+        clearTimeout(seamSaveTimer);
+        seamSaveTimer = setTimeout(() => {
+            seamSaveTimer = null;
+            if (Number.isFinite(seamPct)) writeChatLayout({ seam: Math.round(seamPct * 100) / 100 });
+        }, 250);
+    }
 
     const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
     const rect = () => container.getBoundingClientRect();
@@ -63,6 +91,7 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
         divider.style.left = seamPct + '%';
         window.TlmSplitters.describe(divider, seamPct, minSeam, maxSeam,
             `Chat ${Math.round(chatWidth)}%, canvas ${Math.round(canvasWidth)}%`);
+        if (userResized) saveSeamSoon();
     };
 
     // Empirical guard: on the primary dev display 688px is the
@@ -168,6 +197,11 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
 
     (function init() {
         resetHorizontalLayout();
+        const savedSeam = Number(readChatLayout().seam);
+        if (Number.isFinite(savedSeam) && savedSeam > 0 && savedSeam < 100) {
+            userResized = true;
+            apply(savedSeam);
+        }
         // Re-check after the next paint, when layout / styles have
         // fully settled (catches cases where the synchronous init
         // ran before the body's final width was known).
@@ -192,7 +226,12 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
         apply(pctFromXToSeam(event.clientX));
     });
     window.addEventListener('tlm:chat-layout-changing', stopDrag);
-    window.addEventListener('tlm:reset-chat-layout', resetHorizontalLayout);
+    window.addEventListener('tlm:reset-chat-layout', () => {
+        clearTimeout(seamSaveTimer);
+        seamSaveTimer = null;
+        writeChatLayout({ seam: null });
+        resetHorizontalLayout();
+    });
 
     // Same feel as the vertical divider and the ACP/Prompt Flow dividers:
     // arrows move 1%, Shift+arrows 5%.
@@ -227,6 +266,39 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
     let actualPct = 90;
     let pendingLayout = false;
     let userResized = false;
+    // The message box height is kept per account (ui_prefs.js keeps this key on the server).
+    let composerSaveTimer = null;
+    function composerLayoutKey() {
+        return 'tlamatini.chat.layout.v1.' + (document.body.dataset.layoutUser || 'anon');
+    }
+    function readComposerLayout() {
+        try {
+            const value = JSON.parse(localStorage.getItem(composerLayoutKey()) || 'null');
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        } catch (_error) {
+            return {};
+        }
+    }
+    function writeComposerLayout(patch) {
+        const next = Object.assign(readComposerLayout(), patch);
+        Object.keys(next).forEach(name => { if (next[name] === null || next[name] === undefined) delete next[name]; });
+        try {
+            if (Object.keys(next).length) localStorage.setItem(composerLayoutKey(), JSON.stringify(next));
+            else localStorage.removeItem(composerLayoutKey());
+        } catch (_error) { /* this tab only */ }
+    }
+    function saveComposerSoon() {
+        clearTimeout(composerSaveTimer);
+        composerSaveTimer = setTimeout(() => {
+            composerSaveTimer = null;
+            if (Number.isFinite(dividerPct)) writeComposerLayout({ composer: Math.round(dividerPct * 100) / 100 });
+        }, 250);
+    }
+    function forgetComposer() {
+        clearTimeout(composerSaveTimer);
+        composerSaveTimer = null;
+        writeComposerLayout({ composer: null });
+    }
 
     const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
     const rect = () => subchatContainer.getBoundingClientRect();
@@ -315,6 +387,7 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
         if (pDivider != null) {
             userResized = true;
             dividerPct = clamp(pDivider, 0, 100);
+            saveComposerSoon();
         }
         const total = subchatContainer.clientHeight;
         if (total <= 0) return;
@@ -347,6 +420,11 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
     };
 
     (function initVertical() {
+        const savedComposer = Number(readComposerLayout().composer);
+        if (Number.isFinite(savedComposer) && savedComposer > 0 && savedComposer <= 100) {
+            userResized = true;
+            dividerPct = savedComposer;
+        }
         applyVertical(null);
     })();
 
@@ -372,6 +450,7 @@ function bindDividerPointerDrag(divider, resizingClass, onMove) {
     window.addEventListener('tlm:reset-chat-layout', () => {
         dividerPct = 90;
         userResized = false;
+        forgetComposer();
         applyVertical(null);
     });
 

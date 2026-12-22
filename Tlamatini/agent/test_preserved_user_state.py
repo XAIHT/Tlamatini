@@ -44,7 +44,7 @@ _SHARED = os.path.join(_REPO_ROOT, "preserved_user_state.json")
 # the preserved set; removing one of these is a data-loss regression.
 MUST_PRESERVE = {
     "config.json", "external_mcps.json", "contacts.json", "data.keys", "DB",
-    "Temp", "Templates", "Uninstaller.exe",
+    "Temp", "Templates", "Uninstaller.exe", "installation.json",
 }
 
 

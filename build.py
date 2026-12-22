@@ -2394,6 +2394,9 @@ def main():
                 subprocess.run([sys.executable, str(repo_root / "build_uninstaller.py"),
                                 "--version", tlamatini_version], cwd=repo_root, check=True)
                 shutil.copy2(repo_root / "Uninstaller.exe", dist_manage / "Uninstaller.exe")
+                # The installation identity belongs to ONE installation. The release checks above may
+                # have created one in dist/manage; pkg.zip must never carry it.
+                (dist_manage / "installation.json").unlink(missing_ok=True)
                 prune_regenerable_bytecode(dist_manage)
                 write_runtime_manifest(
                     dist_manage, expected_runtime_assets,

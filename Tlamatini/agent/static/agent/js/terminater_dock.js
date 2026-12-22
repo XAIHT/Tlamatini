@@ -529,9 +529,12 @@
         const ui = m.ui || {};
         // the user's own saved layout wins; push it so the server (and Tlamatini) agree with it
         const stored = storeGet();
-        if (stored.layout && LAYOUTS.includes(stored.layout) && stored.layout !== ui.layout) send({ t: 'layout', layout: stored.layout, show: Boolean(ui.visible) });
-        if (stored.area && AREAS.includes(stored.area) && stored.area !== ui.area) send({ t: 'layout', area: stored.area, show: Boolean(ui.visible) });
-        applyUi({ visible: Boolean(ui.visible), focus: m.active || ui.focus }, m.active);
+        // a restarted Tlamatini starts with the terminals hidden: the account's saved choice wins
+        const wantVisible = Boolean(ui.visible) || stored.visible === true;
+        if (stored.layout && LAYOUTS.includes(stored.layout) && stored.layout !== ui.layout) send({ t: 'layout', layout: stored.layout, show: wantVisible });
+        if (stored.area && AREAS.includes(stored.area) && stored.area !== ui.area) send({ t: 'layout', area: stored.area, show: wantVisible });
+        if (wantVisible && !ui.visible) send({ t: 'layout', show: true });
+        applyUi({ visible: wantVisible, focus: m.active || ui.focus }, m.active);
         renderTabs(); layoutPanes(); updateBar();
         if (S.visible && S.order.length === 0 && !S.autoOpened) {
             Promise.resolve(window.TlamatiniInteractionSettings?.ready).then(() => {
@@ -837,7 +840,7 @@
     function resetLayout() {
         S.userResized = false; S.heightPct = 0; S.layout = 'tabs'; S.area = 'dock';
         storeSet(); syncBodyClasses(); applyHeight(); layoutPanes(); updateBar();
-        send({ t: 'layout', layout: 'tabs', area: 'dock' });
+        send({ t: 'layout', layout: 'tabs', area: 'dock', show: S.visible }); // without "show" the hub would show the area
     }
 
     /* ── wiring ─────────────────────────────────────────────────────────── */

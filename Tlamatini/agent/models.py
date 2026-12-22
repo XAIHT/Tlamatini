@@ -341,3 +341,18 @@ class UsageDaily(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=("user", "day", "model"), name="usage_user_day_model")]
+
+
+class UiPreferences(models.Model):
+    """Everything an account customised in the interface (agent/ui_prefs.py)."""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
+    data = models.JSONField(default=dict)
+    revision = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class UiInstallation(models.Model):
+    """The installation the saved interfaces belong to: a reinstall resets them all."""
+    install_id = models.CharField(max_length=64, default='')
+    adopt_legacy = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)

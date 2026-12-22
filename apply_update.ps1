@@ -42,7 +42,7 @@ try { $Host.UI.RawUI.WindowTitle = "Tlamatini Updater" } catch {}
 $Preserve = @(
     'config.json', 'external_mcps.json', 'contacts.json', 'data.keys', 'DB', 'application', 'applications', 'content_generated',
     'Temp', 'context_files', 'doc_generated', 'documentation', 'Templates',
-    'Uninstaller.exe'
+    'Uninstaller.exe', 'installation.json'
 )
 
 function Write-Log {

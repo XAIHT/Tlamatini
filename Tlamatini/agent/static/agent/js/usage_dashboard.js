@@ -14,7 +14,10 @@
     const money = value => n(value) ? '$' + value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
     const date = value => value ? String(value).slice(0, 10) : '—';
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    // The chosen range is kept per account (ui_prefs.js keeps this key on the server).
+    const rangeKey = 'tlamatini.usage.range.v1.' + ((window.TlmUiPrefs && window.TlmUiPrefs.user) || 'anon');
     let range = '7d', data = null, controller = null, scheduled = null, retry = null;
+    try { const savedRange = localStorage.getItem(rangeKey); if (savedRange === '7d' || savedRange === '30d') range = savedRange; } catch (_error) { /* default range */ }
     let again = false, forceAgain = false, generation = 0, lastFocus = null, oldOverflow = '', inertSiblings = [];
     let sessionInvalid = false;
     let ready = false, lastCheck = 0;
@@ -302,9 +305,11 @@
     $('retry-account').addEventListener('click', () => refresh(true));
     dialog.querySelectorAll('[data-range]').forEach(button => button.addEventListener('click', () => {
         range = button.dataset.range;
+        try { localStorage.setItem(rangeKey, range); } catch (_error) { /* this tab only */ }
         dialog.querySelectorAll('[data-range]').forEach(el => el.setAttribute('aria-pressed', String(el === button)));
         $('status').textContent = 'Loading ' + range + ' usage…'; refresh();
     }));
+    dialog.querySelectorAll('[data-range]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.range === range)));
     function selectTab(button) {
         dialog.querySelectorAll('[data-tab]').forEach(el => { el.setAttribute('aria-selected', String(el === button)); el.tabIndex = el === button ? 0 : -1; });
         dialog.querySelectorAll('[role="tabpanel"]').forEach(el => { el.hidden = el.id !== 'usage-' + button.dataset.tab; });

@@ -32,7 +32,7 @@ Preserved across the swap (everything else is replaced)::
 
     config.json  external_mcps.json  contacts.json  data.keys  DB  application  applications  content_generated
     Temp  context_files  doc_generated  documentation  Templates
-    Uninstaller.exe
+    Uninstaller.exe  installation.json
 
     (The existing Uninstaller.exe survives deletion. The incoming swapper
     replaces it atomically when pkg.zip provides a verified successor.)

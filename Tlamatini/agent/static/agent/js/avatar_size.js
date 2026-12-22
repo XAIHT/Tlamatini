@@ -91,7 +91,7 @@
   function apply(px, persist) {
     if (!dock || applying) { return; }
     applying = true;
-    try { _apply(dockedOnly ? 0 : px, persist); } finally { applying = false; }
+    try { _apply(dockedOnly ? 0 : px, persist && !dockedOnly); } finally { applying = false; }
   }
 
   function _apply(px, persist) {
@@ -269,11 +269,15 @@
     // Chat-only view must never float a portrait over the full-width input.
     // Enforce this in the API as well as the mouse/keyboard handlers.
     setDockedOnly: function (locked) {
+      const wasDockedOnly = dockedOnly;
       dockedOnly = Boolean(locked);
       if (dockedOnly) {
         onUp();
         if (handle && document.activeElement === handle) dock.focus({ preventScroll: true });
-        apply(0, true);
+        // The chat-only view docks her without forgetting the size the account chose.
+        apply(0, false);
+      } else if (wasDockedOnly) {
+        apply(load(), false);
       }
       syncDockedOnlyHandle();
     },

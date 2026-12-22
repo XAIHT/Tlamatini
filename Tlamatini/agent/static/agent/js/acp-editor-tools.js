@@ -65,6 +65,36 @@
         }
     };
 
+    // The canvas zoom is kept per account (ui_prefs.js keeps this key on the server).
+    let acpZoomTimer = null;
+    function acpZoomKey() {
+        return 'tlamatini.acp.layout.v1.' + ((window.TlmUiPrefs && window.TlmUiPrefs.user) || document.body.dataset.tlmUser || 'anon');
+    }
+    function readAcpZoomLayout() {
+        try {
+            const value = JSON.parse(localStorage.getItem(acpZoomKey()) || 'null');
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        } catch (_error) {
+            return {};
+        }
+    }
+    function writeAcpZoom(zoom) {
+        const next = readAcpZoomLayout();
+        if (zoom === null) delete next.zoom;
+        else next.zoom = zoom;
+        try {
+            if (Object.keys(next).length) localStorage.setItem(acpZoomKey(), JSON.stringify(next));
+            else localStorage.removeItem(acpZoomKey());
+        } catch (_error) { /* this tab only */ }
+    }
+    function saveAcpZoom(zoom) {
+        clearTimeout(acpZoomTimer);
+        acpZoomTimer = setTimeout(() => {
+            acpZoomTimer = null;
+            writeAcpZoom(zoom);
+        }, 250);
+    }
+
     function setZoom(value, center = true) {
         ACP.cancelConnection?.();
         const zoom = UI.clampZoom(value);
@@ -78,6 +108,7 @@
             submonitor.scrollLeft = x * zoom - submonitor.clientWidth / 2;
             submonitor.scrollTop = y * zoom - submonitor.clientHeight / 2;
         }
+        saveAcpZoom(zoom);
         ACP.refreshEditor();
     }
 
@@ -215,7 +246,7 @@
             .forEach(value => zoom.append(new Option(Math.round(value * 100) + '%', value)));
         zoom.val(String(ACP.zoom));
         content.append($('<label for="acp-setting-zoom">').append('Canvas zoom', zoom));
-        content.append($('<p class="tlm-dlg-hint">').text('Canvas preferences apply to this browser. Agent settings are saved in the .flw file.'));
+        content.append($('<p class="tlm-dlg-hint">').text('Canvas preferences are saved for your account. Agent settings are saved in the .flw file.'));
         const buttons = nodes().filter(item => ['starter', 'flowcreator', 'flowhypervisor'].includes(item.dataset.agentName.toLowerCase())).map(item => ({
             text: 'Configure ' + item.textContent.trim(), click() {
                 $(this).dialog('close'); locate(item); ACP.performEdit(() => ACP.configureItem(item));
@@ -314,6 +345,16 @@
     new MutationObserver(refresh).observe(byId('monitor-controls'), { subtree: true, attributes: true, attributeFilter: ['disabled'] });
     new ResizeObserver(() => updateCanvasContentSize()).observe(submonitor);
     try { canvasContent.classList.toggle('acp-grid-hidden', localStorage.getItem('acp-canvas-grid') === 'false'); } catch (_error) { /* Use the default dots. */ }
+    const savedAcpZoom = Number(readAcpZoomLayout().zoom);
+    if (Number.isFinite(savedAcpZoom) && savedAcpZoom > 0 && savedAcpZoom !== ACP.zoom) setZoom(savedAcpZoom, false);
+    window.addEventListener('tlm:reset-acp-layout', () => {
+        setZoom(1);
+        clearTimeout(acpZoomTimer);
+        acpZoomTimer = null;
+        writeAcpZoom(null);
+        canvasContent.classList.remove('acp-grid-hidden');
+        try { localStorage.removeItem('acp-canvas-grid'); } catch (_error) { /* nothing to remove */ }
+    });
     updateCanvasContentSize();
     ACP.refreshEditor();
 })();

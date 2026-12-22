@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 
 from . import views, flow_file_views, model_brain_views, usage_views, terminal_views
 from . import canvas_file_views, interaction_settings, torrenter_views, host_voice_views
+from . import ui_prefs
 from . import voice_packs_views
 from . import remote_response_files
 from . import remote_mobile_views
@@ -47,6 +48,8 @@ urlpatterns = [
     path("torrenter/workspace/<str:asset>", torrenter_views.workspace_asset),
     path("torrenter/sources/", torrenter_views.sources, name="torrenter_sources"),
     path('interaction-settings/', secure_get(csrf_protect(interaction_settings.settings_view)), name='interaction_settings'),
+    path('ui-prefs/save/', secure_post(ui_prefs.save_view), name='ui_prefs_save'),
+    path('ui-prefs/reset/', secure_post(ui_prefs.reset_view), name='ui_prefs_reset'),
     path('voice/host/settings/', secure_post(host_voice_views.settings_view), name='host_voice_settings'),
     path('voice/host/speak/', secure_post(host_voice_views.speak_view), name='host_voice_speak'),
     path('voice/host/status/', secure_get(host_voice_views.status_view), name='host_voice_status'),

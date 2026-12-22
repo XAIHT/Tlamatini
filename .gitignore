@@ -463,3 +463,6 @@ Tlamatini/agent/agents/pdfer/_art/
  
 # Runtime artifact: the port the window-test-screen panel is listening on. 
 .claude/skills/tlamatini-daily-chat-test/harness/window-test-screen.port
+
+# Identity of this installation (written by the installer or created on the first start). Never tracked.
+/installation.json

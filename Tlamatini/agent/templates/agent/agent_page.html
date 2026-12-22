@@ -13,6 +13,8 @@
   <script src="{% static 'agent/vendor/frontend/bootstrap/dist/js/bootstrap.bundle.min.js' %}?v={{ STATIC_VERSION }}_offline1"></script>
   <link rel="stylesheet" href="{% static 'agent/vendor/frontend/highlightjs/styles/atom-one-dark.min.css' %}?v={{ STATIC_VERSION }}_offline1">
   <link rel="stylesheet" href="{% static 'agent/css/ui_tokens.css' %}?v={{ STATIC_VERSION }}">
+  {{ ui_prefs_boot|json_script:"tlm-ui-prefs-boot" }}
+  <script src="{% static 'agent/js/ui_prefs.js' %}?v={{ STATIC_VERSION }}"></script>
   <link rel="stylesheet" href="{% static 'agent/css/agent_page.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'agent/css/canvas_tabs.css' %}?v={{ STATIC_VERSION }}_tabs1">
   <link rel="stylesheet" href="{% static 'agent/css/pdf_context_progress.css' %}?v={{ STATIC_VERSION }}">
@@ -124,6 +126,7 @@
               <li><hr class="dropdown-divider"></li>
               <li><button class="dropdown-item menu-entry" type="button" id="views-reset-layout" role="menuitem"
                   title="Restore both panes, their initial sizes and the docked avatar. Keep your chat and document.">Reset layout</button></li>
+              <li><button class="dropdown-item menu-entry" type="button" id="views-reset-all" role="menuitem" data-tlm-ui-reset-all title="Reset every interface setting of your account to the defaults. Chats, files, flows and models are kept.">Reset all interface settings&hellip;</button></li>
             </ul>
           </li>
           <li class="nav-item dropdown">

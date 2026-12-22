@@ -156,7 +156,7 @@ EXCLUDED_EXTENSIONS = {
 # Exact file NAMES skipped wherever they appear.
 EXCLUDED_FILE_NAMES = {
     ".torrenter-receipt", "torrenter-result.json",
-    "db.sqlite3", "data.keys", "key.txt", "cookie.txt", "crumb.json",
+    "db.sqlite3", "data.keys", "installation.json", "key.txt", "cookie.txt", "crumb.json",
     "package-lock.json", "settings.local.json", "_version.py",
     ".build.lock", "Thumbs.db", ".DS_Store",
     # PII / private local state (gitignored) — NEVER snapshot. contacts.private.json
@@ -517,6 +517,7 @@ REQUIRED_SNAPSHOT_FILES = (
     "Tlamatini/agent/migrations/0213_usage_ledger.py",
     "Tlamatini/agent/templates/agent/usage_dialog.html",
     "Tlamatini/agent/static/agent/js/usage_dashboard.js",
+    "Tlamatini/agent/static/agent/js/ui_prefs.js",
     "Tlamatini/agent/static/agent/css/usage_dashboard.css",
     "Tlamatini/agent/context_governor.py",
     "Tlamatini/agent/context_baseline.py",

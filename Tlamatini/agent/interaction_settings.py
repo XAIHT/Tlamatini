@@ -74,6 +74,8 @@ def validate(values):
 def snapshot(user_id):
     """No cache: each action sees the last committed account preferences."""
     from .models import InteractionSettings
+    from . import ui_prefs
+    ui_prefs.reconcile()  # a reinstall resets these settings before they are read
     if not str(user_id or "").isdigit():
         return dict(ACCOUNT_DEFAULTS), 0
     row = InteractionSettings.objects.filter(user_id=int(user_id)).values("preferences", "revision").first()

@@ -9,6 +9,37 @@
     const layer = $id('connections-layer'), nodesLayer = $id('pmt-nodes');
     // Preserve saved drafts across the panel rename.
     const storeKey = `tlamatini.prompting-flow.draft.v1.${document.body.dataset.userId}`;
+    // Panel sizes, Run output and zoom are kept per account (ui_prefs.js keeps this key on the server).
+    let pfpLayoutPatch = null, pfpLayoutTimer = null, pfpLayoutPaused = false;
+    function pfpLayoutKey() { return `tlamatini.prompting-flow.layout.v1.${document.body.dataset.userId}`; }
+    function pfpSavedLayout() {
+        try {
+            const value = JSON.parse(localStorage.getItem(pfpLayoutKey()) || 'null');
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        } catch (_error) { return {}; }
+    }
+    function pfpWriteLayout() {
+        pfpLayoutTimer = null;
+        const next = Object.assign(pfpSavedLayout(), pfpLayoutPatch || {});
+        pfpLayoutPatch = null;
+        Object.keys(next).forEach(name => { if (next[name] === null || next[name] === undefined) delete next[name]; });
+        try {
+            if (Object.keys(next).length) localStorage.setItem(pfpLayoutKey(), JSON.stringify(next));
+            else localStorage.removeItem(pfpLayoutKey());
+        } catch (_error) { /* this tab only */ }
+    }
+    function pfpSaveLayout(patch) {
+        if (pfpLayoutPaused) return;
+        pfpLayoutPatch = Object.assign(pfpLayoutPatch || {}, patch);
+        clearTimeout(pfpLayoutTimer);
+        pfpLayoutTimer = setTimeout(pfpWriteLayout, 150);
+    }
+    function pfpForgetLayout() {
+        clearTimeout(pfpLayoutTimer);
+        pfpLayoutTimer = null;
+        pfpLayoutPatch = null;
+        try { localStorage.removeItem(pfpLayoutKey()); } catch (_error) { /* nothing to remove */ }
+    }
     let flow = M.blank(), filename = 'Untitled.fpmt', clean = JSON.stringify(flow);
     let selected = new Set(), selectedEdge = null;
     const selectedEdges = new Set();
@@ -1051,7 +1082,7 @@
         cancelConnection();
         const centerX = (viewport.scrollLeft + viewport.clientWidth / 2) / zoom, centerY = (viewport.scrollTop + viewport.clientHeight / 2) / zoom;
         zoom = UI.clampZoom(value); extent();
-        viewport.scrollLeft = Math.max(0, centerX * zoom - viewport.clientWidth / 2); viewport.scrollTop = Math.max(0, centerY * zoom - viewport.clientHeight / 2); persist();
+        viewport.scrollLeft = Math.max(0, centerX * zoom - viewport.clientWidth / 2); viewport.scrollTop = Math.max(0, centerY * zoom - viewport.clientHeight / 2); persist(); pfpSaveLayout({ zoom });
     }
     function fit() {
         cancelConnection();
@@ -1059,7 +1090,7 @@
         const minX = Math.min(...flow.nodes.map(n => n.x)), minY = Math.min(...flow.nodes.map(n => n.y));
         const maxX = Math.max(...flow.nodes.map(n => n.x + nodeSize(n).width)), maxY = Math.max(...flow.nodes.map(n => n.y + nodeSize(n).height));
         const view = UI.fitView(viewport, { left: minX, top: minY, right: maxX, bottom: maxY });
-        zoom = view.zoom; extent(); viewport.scrollLeft = view.left; viewport.scrollTop = view.top; persist();
+        zoom = view.zoom; extent(); viewport.scrollLeft = view.left; viewport.scrollTop = view.top; persist(); pfpSaveLayout({ zoom });
     }
     async function action(name) {
         try {
@@ -1172,9 +1203,11 @@
         min: 15, max: 70,
         value: () => $id('main-agents-container').getBoundingClientRect().width / $id('agents-container').clientWidth * 100,
         atPointer: x => (x - $id('agents-container').getBoundingClientRect().left) / $id('agents-container').clientWidth * 100,
-        apply: sizeSidebar
+        apply: value => { sizeSidebar(value); pfpSaveLayout({ sidebar: Math.max(15, Math.min(70, value)) }); }
     });
-    sizeSidebar($id('main-agents-container').getBoundingClientRect().width / $id('agents-container').clientWidth * 100);
+    const pfpDefaultSidebar = $id('main-agents-container').getBoundingClientRect().width / $id('agents-container').clientWidth * 100;
+    const pfpSavedSidebar = Number(pfpSavedLayout().sidebar);
+    sizeSidebar(Number.isFinite(pfpSavedSidebar) && pfpSavedSidebar >= 15 && pfpSavedSidebar <= 70 ? pfpSavedSidebar : pfpDefaultSidebar);
     // Layout is a per-user browser preference, never a flow edit or a zoom operation.
     const workspace = $id('pmt-workspace'), outputPanel = $id('pmt-run-panel'), outputDivider = $id('pmt-output-divider');
     const layoutKey = `tlamatini.prompting-flow.layout.v1.${document.body.dataset.userId}`;
@@ -1202,7 +1235,7 @@
         sizeOutput();
         clearTimeout(layoutTimer);
         layoutTimer = setTimeout(() => {
-            try { localStorage.setItem(layoutKey, JSON.stringify({ outputPercent })); }
+            try { pfpSaveLayout({ outputPercent }); }
             catch (_) { /* Resizing remains available without browser storage. */ }
         }, 150);
     }
@@ -1213,11 +1246,24 @@
         atPointer: y => (workspace.getBoundingClientRect().bottom - y - outputDivider.offsetHeight / 2) / Math.max(1, paneHeight()) * 100,
         apply: setOutputPercent
     });
-    outputPanel.addEventListener('toggle', sizeOutput);
+    outputPanel.addEventListener('toggle', () => { sizeOutput(); pfpSaveLayout({ outputOpen: outputPanel.open }); });
     const paneObserver = new ResizeObserver(sizeOutput);
     paneObserver.observe(workspace);
     paneObserver.observe(workspace.querySelector('.pmt-status-strip'));
+    if (typeof pfpSavedLayout().outputOpen === 'boolean') outputPanel.open = pfpSavedLayout().outputOpen;
     sizeOutput();
+    // View > Reset layout: the default panel sizes, Run output and zoom; the flow is kept.
+    $id('pmt-reset-layout')?.addEventListener('click', () => {
+        pfpLayoutPaused = true;
+        sizeSidebar(pfpDefaultSidebar);
+        outputPanel.open = true;
+        setOutputPercent(20);
+        setZoom(1);
+        clearTimeout(layoutTimer);
+        pfpForgetLayout();
+        setTimeout(() => { pfpLayoutPaused = false; }, 400);
+        try { window.TlamatiniTerminals?.resetLayout?.(); } catch (_error) { /* the terminals keep their layout */ }
+    });
     viewport.addEventListener('wheel', event => { if (event.ctrlKey || event.metaKey) { event.preventDefault(); setZoom(zoom + (event.deltaY < 0 ? .1 : -.1)); } }, { passive: false });
     document.addEventListener('keydown', event => {
         if (commentEditor) {
@@ -1246,6 +1292,13 @@
         if (saved) { flow = M.validate(saved.flow); filename = M.flowFilename(typeof saved.filename === 'string' && saved.filename.trim() ? saved.filename : 'Recovered.fpmt'); zoom = Math.min(2, Math.max(.25, Number(saved.zoom) || 1)); clean = ''; dirty = true; status('Restored your local draft. Save a .fpmt file to keep a portable copy.'); }
     } catch (e) { status(`Local draft could not be restored: ${e.message}`); }
     palette(); render();
+    // The account's saved zoom wins over the draft's. No saved layout at all means a reset or a
+    // reinstall: start at 100%. A layout saved before zoom was remembered adopts the draft's zoom.
+    const pfpLayoutAtStart = pfpSavedLayout();
+    const pfpSavedZoom = Number(pfpLayoutAtStart.zoom);
+    if (Number.isFinite(pfpSavedZoom) && pfpSavedZoom > 0) { if (Math.abs(pfpSavedZoom - zoom) > 0.001) setZoom(pfpSavedZoom); }
+    else if (!Object.keys(pfpLayoutAtStart).length) { if (Math.abs(zoom - 1) > 0.001) setZoom(1); }
+    else pfpSaveLayout({ zoom });
     async function openIncomingFile() {
         const incoming = $id('server-fpmt-data'), error = $id('flow-open-error');
         if (!incoming && !error) return;

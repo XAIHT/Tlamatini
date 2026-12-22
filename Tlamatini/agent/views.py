@@ -49,6 +49,7 @@ from .services.flow_compiler import (
 )
 from .services.flow_spec import normalize_flow_payload, flow_spec_to_legacy_json
 from .path_guard import get_app_temp_root, resolve_temp_path
+from . import ui_prefs
 
 
 def _normalize_agent_purpose_key(value: str) -> str:
@@ -229,6 +230,7 @@ def agent_page(request):
         'initial_messages': initial_messages,
         'ollama_base_url': ollama_base_url,
         'self_modify_available': self_modify_ok,
+        'ui_prefs_boot': ui_prefs.boot_context(request),
     })
 
 def load_canvas_view(request, filename):
@@ -418,6 +420,7 @@ def agentic_control_panel(request):
 
     from .flow_file_views import opening_context
     context.update(opening_context(request, '.flw'))
+    context['ui_prefs_boot'] = ui_prefs.boot_context(request)
 
     return render(request, 'agent/agentic_control_panel.html', context)
 
@@ -425,7 +428,9 @@ def agentic_control_panel(request):
 @login_required
 def prompt_flow_panel(request):
     from .flow_file_views import opening_context
-    return render(request, 'agent/prompt_flow_panel.html', opening_context(request, '.fpmt'))
+    context = opening_context(request, '.fpmt')
+    context['ui_prefs_boot'] = ui_prefs.boot_context(request)
+    return render(request, 'agent/prompt_flow_panel.html', context)
 
 
 @csrf_exempt

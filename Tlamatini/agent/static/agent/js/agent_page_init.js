@@ -770,6 +770,7 @@ window.onload = () => {
     $('#internetEnabled').click(function () {
         const isChecked = this.checked;
         console.log('InternetEnabled is:', isChecked);
+        try { sessionStorage.setItem('internetEnabled', String(isChecked)); } catch (_error) { /* this tab only */ }
         if (isChecked) {
             sendChatSocketMessage(JSON.stringify({
                 'type': 'enable-llm-internet-access',
@@ -782,6 +783,24 @@ window.onload = () => {
             }));
         }
     });
+    // The Internet box is remembered per account (ui_prefs.js keeps this sessionStorage key on the server).
+    (function restoreInternetBox() {
+        const box = document.getElementById('internetEnabled');
+        if (!box) return;
+        let saved;
+        try { saved = sessionStorage.getItem('internetEnabled'); } catch (_error) { saved = null; }
+        if (saved === 'true') box.checked = true;
+        else if (saved === 'false') box.checked = false;
+        const announce = () => {
+            if (!box.checked || typeof isChatSocketOpen !== 'function' || !isChatSocketOpen()) return;
+            sendChatSocketMessage(JSON.stringify({
+                'type': 'enable-llm-internet-access',
+                'message': ''
+            }));
+        };
+        document.addEventListener('tlm:chat-socket-open', announce);
+        announce();
+    })();
     if (multiTurnCheckbox) {
         multiTurnCheckbox.addEventListener('change', function () {
             persistMultiTurnState(!!this.checked);

@@ -508,6 +508,7 @@ class FancyInstaller:
         "application", "applications", "content_generated", "Temp",
         "context_files", "doc_generated", "documentation", "Templates",
         "Uninstaller.exe",
+        "installation.json",
     )
 
     @staticmethod
@@ -665,6 +666,9 @@ class FancyInstaller:
         config_path = os.path.join(target, "CreateShortcut.json")
         with open(config_path, "w", encoding="utf-8") as f:
             json.dump(config_data, f, indent=4)
+        # A new identity on every install: the first start after it resets every account's saved interface.
+        with open(os.path.join(target, "installation.json"), "w", encoding="utf-8") as identity_file:
+            json.dump({"install_id": uuid.uuid4().hex, "origin": "installer"}, identity_file, indent=2)
         cumulative += self.STEPS[step_idx][1]
         self._set_progress(cumulative)
         self._mark_step(step_idx)
@@ -1204,7 +1208,7 @@ class FancyInstaller:
                                     if os.path.exists(os.path.join(target, name))}
         names = [name for name in document["files"] if not self._is_preserved_member(
             name, target, self._existing_preserved)]
-        names += ["runtime-assets.json", "CreateShortcut.json", "Uninstaller.exe", SHORTCUT_NAME,
+        names += ["runtime-assets.json", "CreateShortcut.json", "Uninstaller.exe", "installation.json", SHORTCUT_NAME,
                   "CreateShortcut_Temp.vbs"]
         # Reinstall clears the uninstall-only marker. Include it in recovery so a
         # later failure restores the preserved catalog.

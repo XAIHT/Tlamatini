@@ -43,6 +43,7 @@ REQUIRED_STATIC = (
     "agent/css/ui_tokens.css", "agent/css/ui_shell.css", "agent/css/ui_splitters.css",
     "agent/css/entry_pages.css", "agent/js/ui_splitters.js",
     "agent/js/usage_dashboard.js", "agent/css/usage_dashboard.css",
+    "agent/js/ui_prefs.js",
     "agent/js/chat_dictation.js", "agent/js/mic_settings.js", "agent/css/chat_dictation.css",
     "agent/js/voice_mode.js", "agent/js/voice_mode_capture_worklet.js", "agent/css/voice_mode.css",
     "agent/js/voice_mode_config.js",

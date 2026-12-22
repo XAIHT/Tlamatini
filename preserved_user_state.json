@@ -14,7 +14,8 @@
     "doc_generated",
     "documentation",
     "Templates",
-    "Uninstaller.exe"
+    "Uninstaller.exe",
+    "installation.json"
   ],
   "_notes": {
     "config.json": "every provider key + every setting the user chose",
@@ -23,6 +24,7 @@
     "DB": "chat history and the enable/disable toggles",
     "Temp": "scratch, but also pasted screenshots the user may still be referring to",
     "Templates": "scaffolded project trees - deliverables, not build output",
-    "Uninstaller.exe": "keep the existing client until the verified packaged replacement is available"
+    "Uninstaller.exe": "keep the existing client until the verified packaged replacement is available",
+    "installation.json": "identity of this installation; a reinstall writes a new one and every account's saved interface resets"
   }
 }
