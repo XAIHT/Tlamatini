@@ -1,6 +1,6 @@
 # Installer file-association repair · 30 November 2026
 
-Current version: **2.2.2**.
+Current version: **2.3.0**.
 
 Setup registered .flw and .fpmt, then failed while compiling the temporary
 Add-Type source used to notify Explorer. The supplied log confirms that the .cs

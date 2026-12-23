@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v2.2.2](../../docs/changes/2026-12-19-v2.2.2.md)**.
+> Latest released version: **[v2.3.0](../../docs/changes/2026-12-22-v2.3.0.md)**.
 
 
 When a request hits a **hard platform or architectural constraint** (something that makes the obvious approach structurally impossible, not just hard), STATE the constraint and the real options up front as a decision for the user — do NOT chase it through trial-and-error patches.

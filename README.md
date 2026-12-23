@@ -23,7 +23,7 @@
 > **Setting up Tlamatini for the first time?** [▶ Watch the English setup walkthrough on YouTube](https://www.youtube.com/watch?v=8bQcWyqL9kg) and follow along on your Windows PC. Prefer to read? Jump to the [installation steps](#installation).
 
 <p align="center">
-  <a href="https://github.com/XAIHT/Tlamatini/releases/tag/v2.2.2"><img src="https://img.shields.io/badge/RELEASE-v2.2.2-38BDF8?style=for-the-badge&labelColor=101827" alt="Tlamatini release v2.2.2" /></a>
+  <a href="https://github.com/XAIHT/Tlamatini/releases/tag/v2.3.0"><img src="https://img.shields.io/badge/RELEASE-v2.3.0-38BDF8?style=for-the-badge&labelColor=101827" alt="Tlamatini release v2.3.0" /></a>
   <a href="#installation"><img src="https://img.shields.io/badge/WINDOWS-10%20%7C%2011-14B8A6?style=for-the-badge&labelColor=101827" alt="Windows 10 and 11" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/OPEN%20SOURCE-MIT-E9C46A?style=for-the-badge&labelColor=101827" alt="MIT open source" /></a>
   <a href="https://discord.gg/WFQsrskgc"><img src="https://img.shields.io/badge/DISCORD-JOIN%20US-818CF8?style=for-the-badge&labelColor=101827&logo=discord&logoColor=white" alt="Join the community on Discord" /></a>
@@ -34,7 +34,7 @@
   <a href="https://xaiht.org">Website</a> ·
   <a href="BookOfTlamatini.md">Full guide</a> ·
   <a href="Tlamatini-Architecture.pdf">Architecture atlas</a> ·
-  <a href="docs/changes/2026-12-19-v2.2.2.md">What's new</a>
+  <a href="docs/changes/2026-12-22-v2.3.0.md">What's new</a>
 </p>
 
 > [!IMPORTANT]
@@ -55,7 +55,11 @@
 </p>
 
 
-> Latest released version: **[v2.2.2](docs/changes/2026-12-19-v2.2.2.md)**.
+> Latest released version: **[v2.3.0](docs/changes/2026-12-22-v2.3.0.md)**.
+
+## v2.3.0 — Each account keeps its own interface
+
+Close Tlamatini and open it again: the chat, the Agentic Control Panel and the Prompt Flow Panel look the way each account left them, from the dividers and the avatar to the toolbar boxes and the Live Editor & Terminater settings. The Reset entries in each panel's view menu, or installing Tlamatini again, return them to the defaults. [Release notes](docs/changes/2026-12-22-v2.3.0.md)
 
 ## v2.2.2 — Console font zoom with Ctrl and the mouse wheel
 
@@ -217,7 +221,7 @@ The combined builder predicts both editions’ actual emitted version before bui
 
 ## Edit, learn, run
 
-Release 2.2.2 keeps Tlamatini close to the work itself: **a Canvas with independent document tabs, a tutor that follows your live text, and real terminals you can watch.**
+Release 2.3.0 keeps Tlamatini close to the work itself: **a Canvas with independent document tabs, a tutor that follows your live text, and real terminals you can watch.**
 
 ### ✍️ Edit the file beside the conversation
 
@@ -262,11 +266,11 @@ teaching segment, choose what she says and when, and let speech finish before
 typing. **Standard** and **Guided learning** presets give you a starting point;
 Preview lets you try the draft before saving. [Explore the settings →](docs/interaction-settings.md)
 
-**Release [2.2.2](docs/changes/2026-12-19-v2.2.2.md).** Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint.
+**Release [2.3.0](docs/changes/2026-12-22-v2.3.0.md).** Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint.
 
 **Since [v1.91.0](docs/changes/2026-10-23-v1.91.0.md):** the shared configuration
 dialog controls the real editor and terminal behavior across chat and both control
-panels. These settings are included in release **2.2.2**.
+panels. These settings are included in release **2.3.0**.
 
 **Release trail:** canvas editing arrived with v1.89.0; live editor tutoring headlines [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), alongside the visible terminals introduced in [v1.88.0](docs/changes/2026-10-20-v1.88.0.md). The [1.97.0 release record](docs/changes/2026-11-21-v1.97.0.md) added the multi-document Canvas, the [1.99.0 release record](docs/changes/2026-11-30-v1.99.0.md) added Voice Mode, the [1.100.0 release record](docs/changes/2026-12-01-v1.100.0.md) added steering and spoken answers, the [1.101.0 release record](docs/changes/2026-12-03-v1.101.0.md) added talking over her, the [1.102.0-beta.1 release record](docs/changes/2026-12-05-v1.102.0-beta.1.md) added voice commands and listening on the graphics card, the [1.103.0 release record](docs/changes/2026-12-06-v1.103.0.md) added the Steer button, the [1.105.0 release record](docs/changes/2026-12-07-v1.105.0.md) added Voice Mode and her avatar taking turns and the setup windows that install exactly where you say, and the [1.105.1 release record](docs/changes/2026-12-09-v1.105.1.md) covers longer spoken requests. The [2.0.0 guide](docs/changes/2026-12-12-v2.0.0.md) explains the tool migration. [Version 2.1.0](docs/changes/2026-12-12-v2.1.0.md) identifies voice and text messages.
 
@@ -372,10 +376,10 @@ Follow along with the [English setup video](https://www.youtube.com/watch?v=8bQc
 
 ### 1 · Install Tlamatini
 
-Download **`Tlamatini_Release_v2.2.2_Win11x64.zip`** and **`Tlamatini_Release_v2.2.2_Win11x64.zip.sha256`** from [Tlamatini v2.2.2 for Windows 11 x64](https://github.com/XAIHT/Tlamatini/releases/tag/v2.2.2). Open PowerShell in the download folder and check both the file name and the hash.
+Download **`Tlamatini_Release_v2.3.0_Win11x64.zip`** and **`Tlamatini_Release_v2.3.0_Win11x64.zip.sha256`** from [Tlamatini v2.3.0 for Windows 11 x64](https://github.com/XAIHT/Tlamatini/releases/tag/v2.3.0). Open PowerShell in the download folder and check both the file name and the hash.
 
 ```powershell
-$zip = 'Tlamatini_Release_v2.2.2_Win11x64.zip'
+$zip = 'Tlamatini_Release_v2.3.0_Win11x64.zip'
 $sha = [Security.Cryptography.SHA256]::Create()
 $stream = [IO.File]::OpenRead((Resolve-Path -LiteralPath $zip -ErrorAction Stop).Path)
 try {
@@ -482,6 +486,7 @@ Pick a doorway and go as deep as your project needs.
 | :--- | :--- |
 | [Book of Tlamatini](BookOfTlamatini.md) | The full guide, architecture, workflows and development history. |
 | [Every agent](agents_descriptions.md) | The specialist catalog and each agent's role. |
+| [Release 2.3.0](docs/changes/2026-12-22-v2.3.0.md) | Each account keeps its own interface across restarts, until a Reset or a reinstall. |
 | [Release 2.2.2](docs/changes/2026-12-19-v2.2.2.md) | Console font zoom with Ctrl and the mouse wheel, without pausing the log. |
 | [Release 2.2.1](docs/changes/2026-12-17-v2.2.1.md) | Desktop shortcuts that open Tlamatini directly, also under Constrained Language Mode. |
 | [Release 2.2.0](docs/changes/2026-12-14-v2.2.0.md) | Board profiles, verified uploads and encrypted ESPHome configurations. |

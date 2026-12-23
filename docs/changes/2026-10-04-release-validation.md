@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Release validation and repairs — October 4, 2026
 
-> Latest released version: **[v2.2.2](2026-12-19-v2.2.2.md)**.
+> Latest released version: **[v2.3.0](2026-12-22-v2.3.0.md)**.
 
 
 This is an uncommitted local release campaign against source and Windows frozen

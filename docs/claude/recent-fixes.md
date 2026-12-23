@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.2.2](../changes/2026-12-19-v2.2.2.md)**.
+> Latest released version: **[v2.3.0](../changes/2026-12-22-v2.3.0.md)**.
+
+## v2.3.0 — Each account keeps its own interface
+
+Close Tlamatini and open it again: the chat, the Agentic Control Panel and the Prompt Flow Panel look the way each account left them, from the dividers and the avatar to the toolbar boxes and the Live Editor & Terminater settings. The Reset entries in each panel's view menu, or installing Tlamatini again, return them to the defaults. [Release notes](../changes/2026-12-22-v2.3.0.md)
 
 ## v2.2.2 — Console font zoom with Ctrl and the mouse wheel
 
@@ -148,6 +152,22 @@ transport, but the website handles content; this route is not end-to-end or
 post-quantum encrypted. A physical English-account phone prompt, reload and approval
 display were confirmed; denial and cancellation remain pending. See the
 [usage, limits and evidence](../changes/2026-11-23-hosted-remote-prompts.md).
+
+## 2026-12-22 — Each account keeps its own interface (v2.3.0)
+
+- **Symptom.** Most interface settings lived only in the browser (`localStorage`, `sessionStorage`).
+  A second account in the same browser saw the first one's layout, the toolbar boxes were lost when the
+  browser closed, and a reinstall kept whatever the browser still had.
+- **Fix.** `agent/ui_prefs.py`, `static/agent/js/ui_prefs.js` and migration 0231 keep every interface
+  setting on the server, for each account. The script loads first on the chat, the Agentic Control Panel
+  and the Prompt Flow Panel, and puts the saved values in place before the other scripts read them.
+  `installation.json` names the installation: the Installer writes a new one, so the first page opened
+  after a reinstall resets every account; the in-app update keeps it.
+- **Kept.** Never delete `installation.json`: that resets every account. No reset touches chats, files,
+  flows or models.
+- **Checked.** A real Chrome window in each edition: all 74 checks passed. The 38 tests in
+  `agent/test_ui_prefs.py` cover a new installation, a reinstall and an update. See
+  [v2.3.0](../changes/2026-12-22-v2.3.0.md).
 
 ## 2026-12-19 — The console font zoom, lost in Windows Terminal (v2.2.2)
 

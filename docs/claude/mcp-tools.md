@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Creating a New MCP or Tool
 
-> Latest released version: **[v2.2.2](../changes/2026-12-19-v2.2.2.md)**.
+> Latest released version: **[v2.3.0](../changes/2026-12-22-v2.3.0.md)**.
 
 ## Existing Interactor tool: multiple documents
 

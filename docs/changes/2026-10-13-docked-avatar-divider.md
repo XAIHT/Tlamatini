@@ -2,7 +2,7 @@
      Tlamatini Author Banner — do not remove -->
 # Docked avatar resizing from the composer divider
 
-> Latest released version: **[v2.2.2](2026-12-19-v2.2.2.md)**.
+> Latest released version: **[v2.3.0](2026-12-22-v2.3.0.md)**.
 
 
 Date: 2026-10-13. Commit `63a62cc1`; shipped in `v1.83.0` (2026-10-14).

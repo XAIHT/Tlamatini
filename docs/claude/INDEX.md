@@ -8,7 +8,11 @@
 -->
 # docs/claude/ — Tlamatini AI-Assistant Docs Index
 
-> Latest released version: **[v2.2.2](../changes/2026-12-19-v2.2.2.md)**.
+> Latest released version: **[v2.3.0](../changes/2026-12-22-v2.3.0.md)**.
+
+## v2.3.0 — Each account keeps its own interface
+
+Close Tlamatini and open it again: the chat, the Agentic Control Panel and the Prompt Flow Panel look the way each account left them, from the dividers and the avatar to the toolbar boxes and the Live Editor & Terminater settings. The Reset entries in each panel's view menu, or installing Tlamatini again, return them to the defaults. [Release notes](../changes/2026-12-22-v2.3.0.md)
 
 ## v2.2.2 — Console font zoom with Ctrl and the mouse wheel
 

@@ -1,6 +1,6 @@
 # Combined English and Spanish releases
 
-> Latest released version: **[v2.2.2](changes/2026-12-19-v2.2.2.md)**.
+> Latest released version: **[v2.3.0](changes/2026-12-22-v2.3.0.md)**.
 
 ## Carried from v1.92.4 — Matching builds, explicit release identity and readable Markdown
 
@@ -40,10 +40,10 @@ root, separate from the ZIPs. Each edition has an independent build cache outsid
 user profiles. One failed edition does not discard the other edition's successful
 ZIP; the overall result is nonzero unless both succeed. Old/failed ZIPs are not moved.
 
-For [the English v2.2.2 release](https://github.com/XAIHT/Tlamatini/releases/tag/v2.2.2), use this pair from the same `Tlamatini\Public` run.
+For [the English v2.3.0 release](https://github.com/XAIHT/Tlamatini/releases/tag/v2.3.0), use this pair from the same `Tlamatini\Public` run.
 
-- `Tlamatini_Release_v2.2.2_Win11x64.zip`
-- `Tlamatini_Release_v2.2.2_Win11x64.zip.sha256`
+- `Tlamatini_Release_v2.3.0_Win11x64.zip`
+- `Tlamatini_Release_v2.3.0_Win11x64.zip.sha256`
 
 The checksum line contains the lowercase SHA-256, two spaces and the exact ZIP name. [Verify the pair](../README.md#installation) after each rebuild. Ángela publishes both files together under the existing tag. The website links to both GitHub assets by name.
 
