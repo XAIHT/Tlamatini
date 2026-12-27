@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Multi-Turn Mode, Create Flow, Parametrizer Sections
 
-> Latest released version: **[v2.3.0](../changes/2026-12-22-v2.3.0.md)**.
+> Latest released version: **[v2.3.1](../changes/2026-12-27-v2.3.1.md)**.
+
+## v2.3.1 — Compact mode uses the agents you ticked
+
+In Compact mode, a small model could answer that it can't do something although you had ticked the right agent. Tlamatini now names each ticked agent to the model and, if it still refuses, asks it once more to use the right one. [Release notes](../changes/2026-12-27-v2.3.1.md)
 
 ## v2.3.0 — Each account keeps its own interface
 

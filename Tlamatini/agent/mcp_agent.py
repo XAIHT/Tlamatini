@@ -57,6 +57,7 @@ from .context_fitter import (
     compact_mode_setting,
     compact_prompt,
     compact_tool_rule,
+    false_refusal_nudge,
     fit_history,
     fit_input,
     message_chars as _fit_message_chars,
@@ -1016,6 +1017,32 @@ class MultiTurnToolAgentExecutor:
         self._claim_nudged = True
         messages.append(HumanMessage(content=terminal_guard.nudge_text(problems)))
         return True
+
+    def _false_refusal_nudge(self, response: Any, messages: list) -> bool:
+        """One correction round for "I can't - Compact mode" about an agent that IS on.
+
+        Small models copy the refusal sentence of the COMPACT MODE note even when the tool the
+        user asked for is bound (gemma4:12b, 2026-12-26). True = the correction was appended to
+        ``messages`` and the loop continues. Only in a compact request, only while no tool has
+        run, at most once per request. NEVER raises.
+        """
+        try:
+            if getattr(self, "_refusal_nudged", False) or self.fit_tool_output_cap is None:
+                return False
+            if self._tool_calls_log or self._tool_call_counts:
+                return False
+            nudge = false_refusal_nudge(getattr(response, "content", "") or "",
+                                        getattr(self, "_request_input_text", ""),
+                                        self._bound_tool_names())
+            if not nudge:
+                return False
+            self._refusal_nudged = True
+            print("--- [COMPACT-REFUSAL] the model refused an agent that is switched ON - "
+                  "asking it once to call the tool")
+            messages.append(HumanMessage(content=nudge))
+            return True
+        except Exception:  # noqa: BLE001
+            return False
 
     def _bound_tool_names(self) -> set:
         """Names of the tools bound for this request. NEVER raises.
@@ -2132,6 +2159,7 @@ class MultiTurnToolAgentExecutor:
         self._terminal_ledger = []
         self._claim_nudged = False
         self._claim_problems = []
+        self._refusal_nudged = False        # the false "I can't - Compact mode" (2026-12-26)
         self._request_input_text = str(payload.get("input", "") or "")
         self._tutorial_mode = terminal_guard.observe(
             self._run_user_id, self._request_input_text, payload.get("chat_history"))
@@ -2384,6 +2412,10 @@ class MultiTurnToolAgentExecutor:
                 # the tools REALLY reported in this request: one correction round, then a visible
                 # warning on the answer if the claim still stands.
                 if self._terminal_claim_nudge(response, messages):
+                    continue
+
+                # -- "I can't do that right now - Compact mode" about a tool that IS bound --
+                if self._false_refusal_nudge(response, messages):
                     continue
 
                 answer = getattr(response, "content", "") or ""

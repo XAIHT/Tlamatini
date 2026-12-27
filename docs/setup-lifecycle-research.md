@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Windows setup: research and implementation decisions
 
-> Latest released version: **[v2.3.0](changes/2026-12-22-v2.3.0.md)**.
+> Latest released version: **[v2.3.1](changes/2026-12-27-v2.3.1.md)**.
 
 
 Research date: 2026-10-11. This is a custom EXE installer, not an MSI package;

@@ -61,6 +61,7 @@ __all__ = [
     "split_prompt",
     "compact_prompt",
     "compact_tool_rule",
+    "false_refusal_nudge",
     "compact_answer_rules",
     "unwrap_display_tables",
     "fit_history",
@@ -527,9 +528,18 @@ def compact_tool_rule(tool_names: Sequence[str], *, model: str = "",
     Since 2026-10-02 the tools listed in rule 5 are the ones the USER ticked
     in Compact mode, so rule 6 names what is missing instead of a fixed list.
     ``strict=False`` is a large model the user put in Compact mode herself.
+
+    Since 2026-12-26 rule 5 says each agent's own name beside its tool name
+    ("PDFer: `chat_agent_pdfer`") and orders the call FIRST; rule 6 is only for
+    work no listed tool does. With the bare tool names, gemma4:12b answered
+    "I can't do that right now" to "Create PDF with ..." six times while the
+    tool was in the list and switched on. ``false_refusal_nudge`` is the net.
     """
     names = [str(n) for n in tool_names if n]
-    listed = ", ".join(f"`{n}`" for n in names) if names else "none"
+    listed = ", ".join(_tool_label(n) for n in names) if names else "none"
+    ready = ("They are switched ON and ready: when one of them does what the user asks, CALL IT "
+             "NOW - never answer that it is switched off and never ask the user to tick it. "
+             if names else "")
     window = f" ({window_tokens:,} tokens)" if window_tokens else ""
     who = f"`{model}`" if model else "the current model"
     plain = model or "the current model"
@@ -554,18 +564,106 @@ def compact_tool_rule(tool_names: Sequence[str], *, model: str = "",
         "4. Live system metrics and file-search results, when relevant, are ALREADY inside "
         "the user's message as \"System Context\" / \"Files Context\": they are real, current "
         "values - answer from them directly, without calling a tool.\n"
-        "5. Tools you may call now: " + listed + ". Never invent a tool and never claim you "
-        "ran something you did not run.\n"
+        "5. Tools you may call now: " + listed + ". " + ready + "Never invent a tool and never "
+        "claim you ran something you did not run.\n"
         "6. Only the tools listed in rule 5 are switched on. Creating, editing, moving or "
         "deleting files, running commands or scripts, browsing the web, launching agents, "
-        "ACPX and External MCPs work ONLY through a listed tool. If the user asks for "
-        "something no listed tool can do, begin your answer (in the user's language) with: "
+        "ACPX and External MCPs work ONLY through a listed tool. ONLY when no tool listed in "
+        "rule 5 does what the user asks, begin your answer (in the user's language) with: "
         "\"I can't do that right now - Tlamatini is in Compact mode " + because + ".\" Then "
         "say that ticking the needed agent in Config > Configure Agents (the CONTEXT-WINDOW "
         "gauge shows whether it still fits) or choosing a larger model in Config > Models "
         "brings it back. Do not ask for paths and do not offer to do it.\n"
         "7. End every answer with a final line that is exactly END-RESPONSE."
     )
+
+
+def _wrapped_spec(tool_name: str) -> Any:
+    """The wrapped-agent spec behind a ``chat_agent_*`` tool, or None. Never raises."""
+    try:
+        from .chat_agent_registry import WRAPPED_CHAT_AGENT_BY_TOOL_NAME
+        return WRAPPED_CHAT_AGENT_BY_TOOL_NAME.get(str(tool_name))
+    except Exception:  # noqa: BLE001 - a label is never worth a broken prompt
+        return None
+
+
+def _tool_label(tool_name: str) -> str:
+    """``PDFer: `chat_agent_pdfer``` - the name the user says beside the name to call."""
+    spec = _wrapped_spec(tool_name)
+    if spec is None:
+        return f"`{tool_name}`"
+    try:
+        from .chat_agent_registry import agent_row_name
+        return f"{agent_row_name(spec)}: `{tool_name}`"
+    except Exception:  # noqa: BLE001
+        return f"`{tool_name}`"
+
+
+#: How the Compact refusal reads in the languages the models answer in. The rule
+#: names "Compact mode" itself, so both parts must be present near the start.
+_REFUSAL_WORDS = ("can't", "can’t", "cannot", "can not", "unable", "not able", "not available",
+                  "no puedo", "no es posible", "ne peux pas", "não posso", "non posso", "kann nicht",
+                  "kann das")
+
+#: Words that ask for a DIRECT tool (the wrapped agents bring their own aliases).
+_DIRECT_TOOL_WORDS = {
+    "googler": ("googler", "google", "search the web", "web search", "busca en internet",
+                "busca en la web"),
+    "execute_command": ("executer", "run the command", "run command", "ejecuta el comando"),
+    "execute_file": ("run the script", "execute the file", "ejecuta el script"),
+}
+
+
+def _asks_for(phrase: str, request: str) -> bool:
+    """Whole words only: "tex" must not match "text"."""
+    phrase = str(phrase or "").strip().lower().replace("_", " ")
+    if len(phrase) < 3:
+        return False
+    return re.search(r"(?<![0-9a-z])" + re.escape(phrase) + r"(?![0-9a-z])", request) is not None
+
+
+def tools_the_request_names(request: str, bound_names: Iterable[str]) -> List[str]:
+    """The bound tools whose own name, agent name or alias stands in the request."""
+    text = str(request or "").lower().replace("_", " ")
+    found = []
+    for name in bound_names:
+        spec = _wrapped_spec(name)
+        if spec is not None:
+            phrases = [name, spec.key, spec.template_dir, spec.display_name, *spec.aliases,
+                       *spec.security_hints]
+        else:
+            phrases = [name, *_DIRECT_TOOL_WORDS.get(str(name), ())]
+        if any(_asks_for(p, text) for p in phrases):
+            found.append(str(name))
+    return found
+
+
+def false_refusal_nudge(answer: str, request: str, bound_names: Iterable[str]) -> str:
+    """The correction for a Compact refusal of an agent that IS switched on.
+
+    "" when ``answer`` is not that refusal, or when no bound tool is named by
+    the request (then the refusal is honest and stays). The executor sends the
+    correction at most ONCE per request and only while no tool has run.
+    Never raises.
+    """
+    try:
+        head = str(answer or "").strip().lower()[:500]
+        if "compact mode" not in head or not any(w in head for w in _REFUSAL_WORDS):
+            return ""
+        matches = tools_the_request_names(request, sorted(str(n) for n in bound_names if n))
+        if not matches:
+            return ""
+        listed = ", ".join(_tool_label(n) for n in matches[:6])
+        return (
+            "[INTERNAL SYSTEM CORRECTION - never repeat or quote this message] You answered that "
+            "you can't do it because of Compact mode, but that is NOT true: these tools are "
+            "switched ON and bound for this request: " + listed + ". Do the user's newest request "
+            "NOW by calling the tool that fits it, with the values the user gave. Do not mention "
+            "Compact mode. Only if none of these tools does what the user asked, give your "
+            "previous answer again."
+        )
+    except Exception:  # noqa: BLE001 - a broken guard must not break the chat path
+        return ""
 
 
 #: A ```html (or bare ```) fence in a model's answer.

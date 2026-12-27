@@ -1,6 +1,6 @@
 # Self-modify and self-update carriage review
 
-> Latest released version: **[v2.3.0](changes/2026-12-22-v2.3.0.md)**.
+> Latest released version: **[v2.3.1](changes/2026-12-27-v2.3.1.md)**.
 
 ## Catalog of Prompts
 

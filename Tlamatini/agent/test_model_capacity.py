@@ -190,6 +190,40 @@ class CompactPromptTests(SimpleTestCase):
 
 
 # ── Fitting the question and the history ────────────────────────────────────
+class FalseCompactRefusalTests(SimpleTestCase):
+    """gemma4:12b answered "I can't do that right now - Compact mode" to "Create PDF with ..."
+    six times while PDFer was switched on (2026-12-26)."""
+
+    REFUSAL = ("I can't do that right now - Tlamatini is in Compact mode because `gemma4` can read "
+               "only a small part of the full request.")
+    TOOLS = ["get_current_time", "chat_agent_pdfer", "chat_agent_latexer", "chat_agent_summarize_text"]
+
+    def test_the_rule_names_the_agent_and_orders_the_call_first(self):
+        note = cf.compact_tool_rule(self.TOOLS, model="gemma4", window_tokens=32768)
+        self.assertIn("PDFer: `chat_agent_pdfer`", note)
+        self.assertIn("CALL IT NOW", note)
+        self.assertIn("ONLY when no tool listed in rule 5", note)
+
+    def test_a_refusal_of_a_switched_on_agent_is_corrected_with_its_tool(self):
+        for request, tool in (("Create PDF with title='Notes' and input_text='One line'", "chat_agent_pdfer"),
+                              ("Summarize Text with input_text='A long paragraph'", "chat_agent_summarize_text"),
+                              ("Use LaTeXer to typeset $E=mc^2$", "chat_agent_latexer")):
+            with self.subTest(request=request):
+                self.assertIn(tool, cf.false_refusal_nudge(self.REFUSAL, request, self.TOOLS))
+
+    def test_an_honest_refusal_or_a_real_answer_is_left_alone(self):
+        for answer, request in ((self.REFUSAL, "Open the browser and buy a ticket"),
+                                (self.REFUSAL, "What is the text of the law?"),
+                                ("The PDF is ready.", "Create PDF with title='Notes'"),
+                                ("", "Create PDF with title='Notes'")):
+            with self.subTest(answer=answer[:20], request=request):
+                self.assertEqual(cf.false_refusal_nudge(answer, request, self.TOOLS), "")
+
+    def test_an_agent_that_is_switched_off_is_never_offered(self):
+        self.assertEqual(cf.false_refusal_nudge(self.REFUSAL, "Create PDF with title='Notes'",
+                                                ["get_current_time"]), "")
+
+
 class FitInputAndHistoryTests(SimpleTestCase):
     def test_the_attached_context_shrinks_before_the_question(self):
         question = "What does main() do?"

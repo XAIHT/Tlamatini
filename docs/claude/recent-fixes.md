@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.3.0](../changes/2026-12-22-v2.3.0.md)**.
+> Latest released version: **[v2.3.1](../changes/2026-12-27-v2.3.1.md)**.
+
+## v2.3.1 — Compact mode uses the agents you ticked
+
+In Compact mode, a small model could answer that it can't do something although you had ticked the right agent. Tlamatini now names each ticked agent to the model and, if it still refuses, asks it once more to use the right one. [Release notes](../changes/2026-12-27-v2.3.1.md)
 
 ## v2.3.0 — Each account keeps its own interface
 
@@ -152,6 +156,22 @@ transport, but the website handles content; this route is not end-to-end or
 post-quantum encrypted. A physical English-account phone prompt, reload and approval
 display were confirmed; denial and cancellation remain pending. See the
 [usage, limits and evidence](../changes/2026-11-23-hosted-remote-prompts.md).
+
+## 2026-12-27 — Compact mode refused agents that were switched on (v2.3.1)
+
+- **Symptom.** With `gemma4:12b-it-qat` in Compact mode, "Create PDF with ..." was answered with "I can't do
+  that right now - Tlamatini is in Compact mode" and advice to tick the agent, while PDFer was ticked and bound.
+- **Cause.** The COMPACT MODE note listed only raw tool names (`chat_agent_pdfer`) and gave a small model a
+  ready-made refusal sentence right after them. The model copied the sentence instead of matching the request
+  to the tool.
+- **Fix.** `context_fitter.compact_tool_rule` names each agent beside its tool, says it is switched ON and orders
+  the call; the refusal is only for work no listed tool does. `false_refusal_nudge` (`context_fitter.py`) and
+  `_false_refusal_nudge` (`mcp_agent.py`) send one correction when a refusal is false.
+- **Kept.** The exact refusal sentence stays, because honest refusals still use it. The correction acts only in a
+  compact request, only before any tool has run and at most once per request, and it never raises. Match whole
+  words only: "tex" must not match "text".
+- **Checked.** `FalseCompactRefusalTests` in `agent/test_model_capacity.py` (4 tests, both editions). Not yet
+  repeated in a live chat with the local model. See [v2.3.1](../changes/2026-12-27-v2.3.1.md).
 
 ## 2026-12-22 — Each account keeps its own interface (v2.3.0)
 

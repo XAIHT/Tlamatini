@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v2.3.0](../changes/2026-12-22-v2.3.0.md)**.
+> Latest released version: **[v2.3.1](../changes/2026-12-27-v2.3.1.md)**.
 
 ## Voice Mode — the sound gate for long requests (v1.105.1)
 
@@ -562,6 +562,8 @@ A model whose REAL window cannot hold Tlamatini's complete request (~100K+ token
 **STRICT.** `fit_request` measures everything activated (`_everything_static_chars`: the full system prompt over every built-in tool + all schemas, cached per executor) against the usable window; `everything + 2400 > usable` ⇒ strict. A strict model with the switch OFF switches it ON at once (`enter_compact(auto=True)`, then the surface is re-read so the same request already carries the Compact selection) and the box is locked; `leave_compact` refuses while strict (the server re-checks; a forged frame cannot unlock it). A big model unlocks the box and **keeps Compact ON** until the user unticks it. If the database cannot be written, a strict request falls back to the old defaults (Current-Time only). ⚠️ "Everything activated" is measured WITHOUT the self-knowledge (`_everything_static_chars` builds its prompt with `_build_system_prompt(…, self_knowledge=False)`), so the Self-modify switch can never lock Compact mode ON by itself — see *The Self-modify switch* below.
 
 **Rows apply at once.** `consumers` saves the rows, then `compact_mode.after_toggles_saved(kind, before)`: chains Agent X ↔ Tool `Chat-Agent-X` (and Pythonxer/Executer/Googler → their direct tools; a direct tool ticked ticks its agent), ticks `Chat-Agent-Run-Wait/Status` with the first agent in Compact, copies every row into the same `global_state` keys `setup_llm` sets, and moves `toggles_version`. `CapabilityAwareToolAgentExecutor._refresh_toggle_tool_surface` re-reads `get_mcp_tools()` when the version moved — on the next request or at-rest rebuild; no reconnect, no rebuild. Every tab joins the `tlamatini_compact_mode` Channels group and receives `compact-mode-state` + the REAL rows. `apps.py` preserves each Agent row's flag across the startup rebuild (a NEW agent starts unticked while Compact is ON).
+
+**A ticked agent is not refused (v2.3.1).** Rule 5 of the COMPACT MODE note lists each tool beside its agent's name ("PDFer: `chat_agent_pdfer`") and says it is switched ON; rule 6 (the "I can't do that right now" sentence) is only for work no listed tool does. If a model still refuses, `context_fitter.false_refusal_nudge` checks whether the request names a bound tool, agent or alias, and `MultiTurnToolAgentExecutor._false_refusal_nudge` sends one correction naming it. It acts only in a compact request, only while no tool has run and at most once per request; it logs `--- [COMPACT-REFUSAL]` and never raises. When no bound tool is named, the refusal is honest and stays.
 
 **Cut answers.** A first step Ollama cut is re-fitted and resent (3 attempts); the 4th attempt sets `executor.accept_context_cut` and is answered from what the model read. A live cut of an open answer is recorded on the turn (`context_governor._note_frame_cut` / `turn_cut`; a thrown-away first step clears it) and `consumers.queue_llm_retrieval` prepends `compact_mode.cut_warning_html` — the **CONTEXT-WINDOW exceeded** line — before the answer is saved. A cut frame's ratio is now *sent ÷ read* (`tokens_sent_estimate`, `window_real`), so the gauge can read 300%, not a polite 100%.
 
