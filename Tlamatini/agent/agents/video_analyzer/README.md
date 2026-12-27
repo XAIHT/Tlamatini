@@ -1,6 +1,6 @@
 # Video-Analyzer: robotics, transcription and summaries
 
-> Latest released version: **[v2.4.0](../../../../docs/changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](../../../../docs/changes/2026-12-27-v2.4.1.md)**.
 
 
 Created by Angela López Mendoza · @angelahack1 — Tlamatini.

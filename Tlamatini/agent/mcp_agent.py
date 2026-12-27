@@ -1023,6 +1023,30 @@ class MultiTurnToolAgentExecutor:
         messages.append(HumanMessage(content=terminal_guard.nudge_text(problems)))
         return True
 
+    def _controller_nudge(self, response: Any, messages: list) -> bool:
+        """Send back a reply to a request about her own page that did not use the tool.
+
+        Tlamatini-Controller is bound in every mode, so "I can't, Multi-Turn must be on" and
+        "Done" with nothing run are both wrong. At most twice per request. NEVER raises.
+        """
+        try:
+            from .tlamatini_controller_tool import TOOL_NAME, correction
+            asked = int(getattr(self, "_controller_nudged", 0))
+            if (asked >= 2 or self._tool_calls_log or self._tool_call_counts
+                    or TOOL_NAME not in self._bound_tool_names()):
+                return False
+            nudge = correction(getattr(response, "content", "") or "", getattr(self, "_request_input_text", ""),
+                               asked > 0)
+            if not nudge:
+                return False
+            self._controller_nudged = asked + 1
+            print("--- [CONTROLLER] the model answered a request about the page without the tool - "
+                  "asking it to call it")
+            messages.append(HumanMessage(content=nudge))
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
     def _false_refusal_nudge(self, response: Any, messages: list) -> bool:
         """One correction round for "I can't - Compact mode" about an agent that IS on.
 
@@ -2232,6 +2256,7 @@ class MultiTurnToolAgentExecutor:
         self._terminal_ledger = []
         self._claim_nudged = False
         self._claim_problems = []
+        self._controller_nudged = 0         # "I can't" about her own page (2026-12-27)
         self._refusal_nudged = False        # the false "I can't - Compact mode" (2026-12-26)
         self._request_input_text = str(payload.get("input", "") or "")
         self._tutorial_mode = terminal_guard.observe(
@@ -2489,6 +2514,10 @@ class MultiTurnToolAgentExecutor:
 
                 # -- "I can't do that right now - Compact mode" about a tool that IS bound --
                 if self._false_refusal_nudge(response, messages):
+                    continue
+
+                # -- "I can't / Done" about her own page, with nothing run --
+                if self._controller_nudge(response, messages):
                     continue
 
                 answer = getattr(response, "content", "") or ""

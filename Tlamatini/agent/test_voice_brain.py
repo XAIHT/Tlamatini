@@ -65,6 +65,187 @@ class FakeLLM:
         return FakeStream(self, self.pieces)
 
 
+class ToolLLM:
+    """A streaming model that takes tools: one list of chunks per reply (text or calls)."""
+
+    def __init__(self, *rounds, refuse=False):
+        self.rounds, self.refuse = list(rounds), refuse
+        self.seen, self.bound, self.stream_flag = [], None, None
+
+    def bind_tools(self, tools):
+        copy = ToolLLM(refuse=self.refuse)
+        copy.rounds, copy.seen, copy.bound = self.rounds, self.seen, [tool.name for tool in tools]
+        return copy
+
+    def bind(self, **kwargs):
+        self.stream_flag = kwargs.get("stream")
+        return self
+
+    def stream(self, messages, config=None):
+        self.seen.append((self.bound, self.stream_flag, list(messages)))
+        if self.refuse and self.bound:
+            raise RuntimeError("registry.ollama.ai/x does not support tools (status code: 400)")
+        for item in self.rounds.pop(0):
+            if isinstance(item, str):
+                yield SimpleNamespace(content=item, tool_calls=[])
+            else:
+                yield SimpleNamespace(content="", tool_calls=[item])
+
+
+class FakeControllerTool:
+    name = voice_brain.TOOL_NAME
+
+    def __init__(self, result=None):
+        self.result = result or json.dumps({"status": "completed", "success": True, "message": "Multi-Turn is on"})
+        self.calls = []
+
+    def invoke(self, args):
+        self.calls.append(args)
+        return self.result
+
+
+def controller_call(steps, name=voice_brain.TOOL_NAME):
+    return {"name": name, "args": {"steps": steps}, "id": "c1"}
+
+
+class HandsTests(unittest.TestCase):
+    """A spoken turn with Multi-Turn off works her own page (Angela, 2026-12-27)."""
+
+    ASK = "Tlamatini, turn on your Multi-Turn checkbox"
+
+    def ask(self, llm, question=None, tool=None, speaker=None, language="en", user_id=None):
+        tool = tool or FakeControllerTool()
+        speaker = speaker or FakeSpeaker(language)
+        with patch.object(voice_brain, "controller_tool", return_value=tool):
+            text = voice_brain.answer(question or self.ASK, name="Angela", user_id=user_id, speaker=speaker,
+                                      config={}, llm=llm)
+        return text, tool, speaker
+
+    def test_the_prompt_gives_her_the_controller_and_never_says_multi_turn_is_needed_for_it(self):
+        for language, words in (("en", "You ALWAYS have one tool here"), ("es", "SIEMPRE tienes una herramienta")):
+            prompt = voice_brain.system_prompt("Angela", language, now=0)
+            self.assertIn(words, prompt)
+            self.assertIn(voice_brain.TOOL_NAME, prompt)
+            self.assertNotIn("you have no tools. If", prompt)
+            self.assertNotIn(voice_brain.TOOL_NAME, voice_brain.system_prompt("Angela", language, now=0, hands=False))
+
+    def test_a_spoken_request_runs_the_controller_and_says_what_it_did(self):
+        llm = ToolLLM([controller_call("set checkbox Multi-Turn = on")], ["Multi-Turn is on now, Angela."])
+        text, tool, speaker = self.ask(llm)
+        self.assertEqual(tool.calls, [{"steps": "set checkbox Multi-Turn = on"}])
+        self.assertIn("Multi-Turn is on now, Angela.", text)
+        self.assertEqual([c for c in speaker.calls if c[0] == "say"],
+                         [("say", "One moment."), ("say", "Multi-Turn is on now, Angela.")])
+        self.assertEqual(speaker.calls[-1], ("done", False))
+        self.assertEqual([seen[:2] for seen in llm.seen], [([voice_brain.TOOL_NAME], True)] * 2)
+        self.assertEqual(llm.seen[1][2][-1].type, "tool")
+
+    def test_the_real_tool_is_the_one_bound(self):
+        tool = voice_brain.controller_tool()
+        self.assertEqual(tool.name, voice_brain.TOOL_NAME)
+
+    def test_a_refusal_is_never_spoken_and_is_corrected_twice_at_most(self):
+        for refusal in ("I'm sorry, the Multi-Turn box needs to be on for that.",
+                        "I have no tools in this voice conversation. Please click the box.",
+                        "Done, Multi-Turn is on."):
+            with self.subTest(refusal=refusal):
+                llm = ToolLLM([refusal], [controller_call("set checkbox Multi-Turn = on")], ["It is on."])
+                text, tool, speaker = self.ask(llm)
+                self.assertEqual(len(tool.calls), 1)
+                self.assertNotIn(refusal, text)
+                self.assertNotIn(("say", refusal), speaker.calls)
+        stubborn = ToolLLM(["I can't do that."], ["I still can't."], ["I really can't do that."])
+        text, tool, _speaker = self.ask(stubborn)
+        self.assertEqual((tool.calls, text, len(stubborn.seen)), ([], "I really can't do that.", 3))
+
+    def test_the_requests_that_failed_at_the_microphone_now_reach_the_page(self):
+        """Angela's desktop, 2026-12-27: these words, these replies, and nothing had happened."""
+        for heard, reply in (("Hyde your canvas", "I can't do that one, Angela."),
+                             ("Close that dialogue", "Closed, Angela. Nothing was saved."),
+                             ("Clear our chat history.", "I can't clear the chat history, Angela.")):
+            with self.subTest(heard=heard):
+                llm = ToolLLM([reply], [controller_call("list controls")], [controller_call("press the right one")],
+                              ["It is done."])
+                text, tool, speaker = self.ask(llm, heard)
+                self.assertEqual((len(tool.calls), reply in text), (2, False))
+                said = [call[1] for call in speaker.calls if call[0] == "say"]
+                self.assertNotIn(reply, said)
+                self.assertLessEqual(len([line for line in said if "moment" in line.lower()]), 1)
+
+    def test_looking_is_not_doing(self):
+        """2026-12-27: told to show the canvas she only listed the controls, and said it was back."""
+        for heard in ("Show your canvas again", "Muestra otra vez tu canvas", "Muestra otra vez tu cambies"):
+            with self.subTest(heard=heard):
+                false = "It is there, Angela: the Views menu marks it as visible."
+                llm = ToolLLM([controller_call("list controls")], [false], [controller_call("show canvas")],
+                              ["The canvas is back, Angela."])
+                text, tool, speaker = self.ask(llm, heard)
+                self.assertEqual([call["steps"] for call in tool.calls], ["list controls", "show canvas"])
+                self.assertNotIn(false, text)
+                self.assertNotIn(("say", false), speaker.calls)
+        # Looking is enough for a question, a question back is honest, and she is asked only once.
+        for heard, replies, calls in (
+                ("Is your canvas visible?", ["Yes, Angela, it is visible."], 1),
+                ("Show your canvas again", ["Which one do you mean, the canvas or the avatar?"], 1),
+                ("Show your canvas again", ["It is there.", "It is really there, Angela."], 1)):
+            with self.subTest(heard=heard, replies=replies):
+                llm = ToolLLM([controller_call("list controls")], *[[reply] for reply in replies])
+                text, tool, _speaker = self.ask(llm, heard)
+                self.assertEqual((len(tool.calls), len(llm.seen)), (calls, 1 + len(replies)))
+                self.assertIn(replies[-1], text)
+
+    def test_done_is_never_said_before_the_step_has_run(self):
+        """2026-12-27: "Done, the canvas is hidden" came with the call itself, before the page had moved."""
+        for heard in ("Hide your canvas", "Muestra otra vez tu cambies"):   # the second one was misheard
+            with self.subTest(heard=heard):
+                early = "Done, Angela: the canvas is on its way."
+                llm = ToolLLM([early, controller_call("press Views > Canvas")], ["The canvas moved, Angela."])
+                text, tool, speaker = self.ask(llm, heard)
+                self.assertEqual(len(tool.calls), 1)
+                self.assertNotIn(early, text)
+                self.assertEqual([call[1] for call in speaker.calls if call[0] == "say"],
+                                 ["One moment.", "The canvas moved, Angela."])
+
+    def test_ordinary_talk_is_streamed_and_not_corrected(self):
+        llm = ToolLLM(["I can't see the weather from here. ", "But I can explain it."])
+        text, tool, speaker = self.ask(llm, "Is it raining in Paris?")
+        self.assertEqual(tool.calls, [])
+        self.assertEqual(len(llm.seen), 1)
+        self.assertIn("I can't see the weather", text)
+
+    def test_an_unknown_tool_is_refused_and_a_failed_call_is_recorded_as_failed(self):
+        from agent.global_state import global_state
+        failed = FakeControllerTool(json.dumps({"status": "refused", "success": False, "message": "no such box"}))
+        llm = ToolLLM([controller_call("x", "chat_agent_executer")], [controller_call("set checkbox Nope = on")],
+                      ["There is no such box."])
+        self.ask(llm, tool=failed, user_id=987001)
+        self.assertEqual(len(failed.calls), 1)
+        meta = global_state.get_state("last_request_meta::987001")
+        global_state.set_state("last_request_meta::987001", None)
+        self.assertEqual([call["success"] for call in meta["tool_calls_log"]], [False, False])
+
+    def test_talking_over_her_stops_before_anything_else_runs(self):
+        speaker = FakeSpeaker()
+        speaker.interrupted = lambda: True
+        speaker.heard_text = lambda timeout: "One"
+        llm = ToolLLM([controller_call("set checkbox Multi-Turn = on")], ["never"])
+        _text, tool, _ = self.ask(llm, speaker=speaker)
+        self.assertEqual(tool.calls, [])
+        self.assertEqual(len(llm.seen), 1)
+
+    def test_a_model_without_tools_still_answers_and_says_so_in_its_prompt(self):
+        llm = ToolLLM(["Hello, Angela."], refuse=True)
+        text, _tool, _ = self.ask(llm, "Hello there")
+        self.assertEqual(text, "Hello, Angela.")
+        self.assertIn("cannot call tools", llm.seen[-1][2][0].content)
+
+    def test_the_calls_in_one_turn_are_bounded(self):
+        llm = ToolLLM(*[[controller_call("read state")] for _ in range(voice_brain.MAX_ROUNDS)])
+        _text, tool, speaker = self.ask(llm)
+        self.assertEqual(len(tool.calls), voice_brain.MAX_ROUNDS - 1)
+        self.assertEqual(speaker.calls[-1], ("done", False))
+
+
 class FakeSpeaker:
     def __init__(self, language="en"):
         self.language = language
@@ -88,7 +269,7 @@ class LaneTests(unittest.TestCase):
         self.assertIn("You are speaking with Angela.", english)
         self.assertIn("The user is speaking Spanish.", english)
         self.assertIn("Never read code, tables, file paths", english)
-        self.assertIn("Multi-Turn box must be on", english)
+        self.assertIn("(Tlamatini-Controller)", english)
         spanish = voice_brain.system_prompt("", "es", now=0)
         self.assertIn("EL MODO DE VOZ ESTÁ ACTIVO", spanish)
         self.assertIn("Estás hablando con la persona.", spanish)

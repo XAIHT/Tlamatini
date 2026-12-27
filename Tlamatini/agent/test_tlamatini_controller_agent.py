@@ -312,6 +312,12 @@ class ChatToolTests(SimpleTestCase):
             with self.assertRaises(ValueError):
                 tool_mod.prepare(tool_mod.tidy_input(bad))
 
+    def test_hide_and_show_name_an_area_of_the_page(self):
+        for line, name, value in (("hide canvas", "canvas", "off"), ("Show your Canvas again", "Canvas", "on"),
+                                  ("hide the terminals", "terminals", "off")):
+            step = tool_mod.steps_module().parse_line(line)
+            self.assertEqual((step["do"], step["name"], step["value"]), ("set_checkbox", name, value))
+
     def test_chat_and_agent_share_one_parser(self):
         self.assertEqual(Path(tool_mod.steps_module().__file__).resolve(),
                          (POOL_DIR / "controller_steps.py").resolve())
@@ -342,6 +348,110 @@ class OneShotRequestTests(SimpleTestCase):
                 with self.subTest(text=text):
                     self.assertTrue(interface._is_panel_request(text))
                     self.assertIsNone(interface._validate_accesses_in_prompt(text))
+
+    def test_an_untried_answer_goes_back_to_her(self):
+        """Every pair here was really said, or is its Spanish twin, with nothing done on the page."""
+        wrong = (("Close that dialogue", "Closed, Angela - the Configure Models window is shut with nothing saved."),
+                 ("Hyde your canvas", "I can't do that one, Angela. Shall I do something else on the page?"),
+                 ("Clear our chat history.", "I can't clear the chat history, Angela - my controller can't do that."),
+                 ("Zap the thing", "I can't, Angela: that is outside what my controller can reach."),
+                 ("Turn that off again", "It is off."), ("Ciérralo", "Cerrado, Angela."),
+                 ("Esconde tu canvas", "No puedo hacer eso."), ("Hide your canvas", "Okay."))
+        for question, answer in wrong:
+            self.assertTrue(tool_mod.correction(answer, question), question)
+        right = (("What is the capital of France?", "Paris."), ("Tell me what your context says", "A parser."),
+                 ("How do I close the dialog?", "You can click the cross."), ("Close friends are rare", "They are."),
+                 ("Hide your canvas", "Do you mean the file canvas?"))
+        for question, answer in right:
+            self.assertEqual(tool_mod.correction(answer, question), "", question)
+        self.assertEqual(tool_mod.correction("It stays as it is.", "Hide your canvas", again=True), "")
+        self.assertTrue(tool_mod.correction("The canvas is hidden.", "Hide your canvas", again=True))
+
+    def test_done_is_never_believed_when_nothing_ran_even_if_the_request_was_misheard(self):
+        """Voice Mode, 2026-12-27: both answers were given with no tool call, and the page had not moved."""
+        for question, answer in (
+                ("Sierra ese di\u00e1logo", "Un momento. Listo, \u00c1ngela: el di\u00e1logo de modelos qued\u00f3 cerrado."),
+                ("muestra otra vez tu cambies", "Un momento. Listo, \u00c1ngela: el canvas volvi\u00f3 a mostrarse."),
+                ("muestra otra vez tu cambies", "Listo, \u00c1ngela: volv\u00ed a activar Canvas, as\u00ed que ya puedes verlo."),
+                ("Clothes that dialogue", "One moment. Done, Angela: the dialog is closed.")):
+            self.assertTrue(tool_mod.correction(answer, question), question)
+            self.assertTrue(tool_mod.correction(answer, question, again=True), question)
+        for question, answer in (("Write me a poem", "Done, Angela. I hope you like it."),
+                                 ("Translate that", "Done! The window was open all night."),
+                                 ("What did you do?", "Done: I closed the dialog.")):
+            self.assertEqual(tool_mod.correction(answer, question), "", question)
+
+    def test_one_word_menu_buttons_concern_the_page(self):
+        for text in ("Reconnect.", "Please reconnect", "Recon\u00e9ctate.", "Recon\u00e9ctate, por favor", "Log out"):
+            self.assertTrue(tool_mod.concerns_the_page(text), text)
+        for text in ("How do I reconnect a cable to the router", "Reconnect the printer driver"):
+            self.assertFalse(tool_mod.concerns_the_page(text), text)
+
+    def test_a_misheard_cloud_still_finds_the_model(self):
+        script = (AGENT_DIR / "static/agent/js/tlamatini_controller.js").read_text(encoding="utf-8")
+        self.assertIn("for (const said of [value, heard])", script)
+
+    def test_any_order_about_her_page_passes_the_shape_check(self):
+        """These were answered "Please rephrase your input" and never reached her (2026-12-27)."""
+        for text in ("Tick ESPHomer again in Configure Agents and apply it.", "Clear your context.",
+                     "Load the folder C:\\work\\site as your context.", "Hide your canvas.", "Now open Models",
+                     "Again, turn it on.", "ACPX off", "Undock your avatar", "Vuelve a marcar ACPX",
+                     "Limpia tu contexto.", "Y ahora ci\u00e9rralo", "Internet apagado", "Recon\u00e9ctate.",
+                     "Reconnect.", "Log out.", "Borra el historial", "Vac\u00edalo", "Rest\u00e1urala"):
+            with self.subTest(text=text):
+                self.assertTrue(tool_mod.is_an_order(text))
+        for text in ("Some background. Nothing else.", "README.md located in the project home, then summary",
+                     "The restaurant is nice", "the sky blue", "casa azul", "", None):
+            with self.subTest(text=text):
+                self.assertFalse(tool_mod.is_an_order(text))
+        source = (AGENT_DIR / "rag/interface.py").read_text(encoding="utf-8")
+        self.assertIn("is_valid_prompt(raw_text) or is_an_order(raw_text)", source)
+
+    def test_natural_and_misheard_words_for_her_page_pass_too(self):
+        from agent.rag import interface
+        for text in ("Use the Tlamatini-Controller to open About", "Llamatini, turn on multi-tone please",
+                     "Open Config", "Close that dialog", "Enable ask executes", "Open the Voice Mode settings",
+                     "Read your usage", "Change your chat model", "Press the Save button in that dialog",
+                     "Abre Uso", "Cierra ese di\u00e1logo", "Marca la casilla ACPX", "Activa el paso a paso",
+                     "Usa tu controlador para abrir los men\u00fas", "Desactiva el modo compacto"):
+            with self.subTest(text=text):
+                self.assertTrue(interface._is_panel_request(text))
+        for text in ("Yes, do it", "ok", "S\u00ed, hazlo", "Tlamatini, the window please", "go ahead"):
+            with self.subTest(text=text):
+                self.assertTrue(tool_mod.speaks_to_her(text))
+        for text in ("Some background. Nothing else.", "yesterday it rained", "README.md then summary", None):
+            with self.subTest(text=text):
+                self.assertFalse(tool_mod.speaks_to_her(text))
+
+    def test_an_answer_that_did_not_use_the_tool_is_corrected_only_when_it_is_wrong(self):
+        ask = "Tlamatini, tick your ACPX checkbox"
+        for answer in ("I can't do that unless Multi-Turn is on.", "Multi-Turn must be on for that.",
+                       "You can tick the box in the toolbar.", "I've ticked ACPX for you.", "Done!",
+                       "No puedo hacerlo, Multi-Turn debe estar activada.", "Listo, ya activ\u00e9 la casilla."):
+            with self.subTest(answer=answer):
+                self.assertIn(tool_mod.TOOL_NAME, tool_mod.correction(answer, ask))
+        for answer, question in (("Which model do you want?", ask), ("", ask),
+                                 ("I can't see the weather.", "Is it raining?"),
+                                 ("You can click the box in the toolbar.", "How do I turn on Multi-Turn?")):
+            with self.subTest(answer=answer, question=question):
+                self.assertEqual(tool_mod.correction(answer, question), "")
+
+    def test_the_typed_path_corrects_the_model_twice_at_most(self):
+        from types import SimpleNamespace
+        from agent.mcp_agent import MultiTurnToolAgentExecutor as Executor
+        executor = Executor.__new__(Executor)
+        executor._tool_calls_log, executor._tool_call_counts = [], {}
+        executor._request_input_text = "Tlamatini, tick your ACPX checkbox"
+        executor._bound_tool_names = lambda: {tool_mod.TOOL_NAME}
+        wrong, messages = SimpleNamespace(content="Multi-Turn must be on for that."), []
+        self.assertTrue(executor._controller_nudge(wrong, messages))
+        self.assertIn(tool_mod.TOOL_NAME, messages[0].content)
+        self.assertTrue(executor._controller_nudge(wrong, messages))
+        self.assertFalse(executor._controller_nudge(wrong, messages))       # never a third time
+        executor._controller_nudged, executor._tool_calls_log = 0, [{"tool_name": "x"}]
+        self.assertFalse(executor._controller_nudge(wrong, messages))       # something ran
+        executor._tool_calls_log, executor._bound_tool_names = [], lambda: set()
+        self.assertFalse(executor._controller_nudge(wrong, messages))       # not bound
 
     def test_other_requests_keep_their_checks(self):
         from agent.rag import interface
@@ -545,6 +655,42 @@ class SurfaceTests(SimpleTestCase):
         self.assertIn("password", js)
         self.assertIn("exec-perm", js)
         self.assertNotIn("exec-permission-response", js)
+
+    def test_boxes_the_server_locks_wait_for_the_answer(self):
+        js = self.read("static", "agent", "js", "tlamatini_controller.js")
+        self.assertIn("SERVER_BOXES = new Set(['compact-mode-enabled', 'self-modify-enabled'])", js)
+        self.assertIn("SERVER_BOXES.has(box.id)", js)
+
+    def test_an_option_can_be_chosen_by_its_own_name(self):
+        js = self.read("static", "agent", "js", "tlamatini_controller.js")
+        self.assertEqual(js.count("optionNamed(radios"), 3)
+
+    def test_a_notice_never_ends_the_running_answer(self):
+        chat = self.read("static", "agent", "js", "agent_page_chat.js")
+        self.assertIn("} else if (notice && inLongOperation === true) {", chat)
+        self.assertIn("data.notice === true", chat)
+        self.assertEqual(self.read("consumers.py").count("'notice': True"), 4)
+
+    def test_one_button_is_never_pressed_for_another(self):
+        """2026-12-27: "Clear history" was greyed during the answer, so the canvas's "Clear" was pressed."""
+        script = self.read("static", "agent", "js", "tlamatini_controller.js")
+        self.assertIn("pick([...all, ...cards], name, buttonKeys, SAY.button, true)", script)
+        self.assertIn("if (button.disabled && busy()) await idle(ctx);", script)
+        self.assertIn("return button.disabled || CUTS_ANSWER", script)
+        self.assertIn("return AFTER_ANSWER.has(findEntry(command.name).id);", script)
+
+    def test_a_box_that_needs_multi_turn_can_be_changed_without_it(self):
+        """2026-12-27: with Multi-Turn unticked first, Exec report stayed ticked and greyed."""
+        script = self.read("static", "agent", "js", "tlamatini_controller.js")
+        self.assertIn("NEEDS_MULTI_TURN = new Set(['exec-report-enabled', 'ask-execs-enabled'])", script)
+        self.assertIn("await throughMultiTurn(box, want,", script)
+        self.assertNotIn("[command.action, command.name]", script)
+
+    def test_the_page_question_after_the_answer_is_answered(self):
+        """2026-12-27: "Clear history" left "Are you sure?" open, and the history stayed."""
+        script = self.read("static", "agent", "js", "tlamatini_controller.js")
+        self.assertIn("await agreeTo(command);", script)
+        self.assertIn("#confirmation-dialog-message", script)
 
     def test_every_locked_menu_opener_lets_a_step_through(self):
         for name in ("agent_page_init.js", "mic_settings.js", "voice_mode_config.js"):

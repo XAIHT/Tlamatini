@@ -946,13 +946,14 @@ class Ear:
                 if kind == "warm":
                     # A cold model is many times slower: decode one second of silence first.
                     self.recognizer.transcribe(np.zeros(vms.SAMPLE_RATE, dtype=np.float32),
-                                               self.language or vms.EDITION_LANGUAGE, self.hint)
+                                               self.language or vms.EDITION_LANGUAGE,
+                                               vms.turn_hint(self.language, self.hint))
                     print(f"VOICE-EAR warm in {time.monotonic() - started:.2f}s", flush=True)
                     continue
                 if seq != self.turn_seq:
                     continue
                 audio = np.concatenate(windows).astype(np.float32)
-                hint = self.hint
+                hint = vms.turn_hint(self.language, self.hint)
                 heard = audio
                 if kind == "barge":    # a short sound over her answer: most often "okay" or "yeah"
                     hint = vms.BACKCHANNEL_HINT.get(self.language) or vms.BACKCHANNEL_HINT[vms.EDITION_LANGUAGE]

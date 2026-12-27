@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Frontend Architecture
 
-> Latest released version: **[v2.4.0](../changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](../changes/2026-12-27-v2.4.1.md)**.
 
 ## Voice Mode — one owner for the speakers (v1.105.0)
 
@@ -571,7 +571,7 @@ If you add a new canvas-level feature (layout grid, minimap, overlay HUD, etc.),
 
 ## `tlamatini_controller.js` — Tlamatini-Controller works the chat page (2026-12-27)
 
-The page side of the agent. It keeps one WebSocket to `ws/tlamatini-controller/`, receives one step at a time, clicks the real control and answers with the state the page shows afterwards. Loaded only on the chat page. It exports `window.TlamatiniController` (`hasPass()`, `connected`, `waiting`). The menu openers call `hasPass()` so that a step may open a dialog while a request runs; a user click is still blocked as before. All sentences for the user are in the `SAY` object. See the [guide](../tlamatini-controller.md).
+The page side of the agent. It keeps one WebSocket to `ws/tlamatini-controller/`, receives one step at a time, clicks the real control and answers with the state the page shows afterwards. Loaded only on the chat page. It exports `window.TlamatiniController` (`hasPass()`, `connected`, `waiting`). The menu openers call `hasPass()` so that a step may open a dialog while a request runs; a user click is still blocked as before. All sentences for the user are in the `SAY` object. Since v2.4.1 the control list gives the real state of each box and area; a menu's ✓ is never read as the state. Notices from the server carry `notice: true` and never release the Cancel button while an answer runs. See the [guide](../tlamatini-controller.md).
 
 ## Terminals area — `terminater_dock.js` (1 module, 2026-10-19, shipped in `v1.88.0`)
 

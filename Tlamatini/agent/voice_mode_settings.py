@@ -198,6 +198,36 @@ def clean_hint(value):
     return re.sub(r"\s+", " ", text).strip()[:120]
 
 
+# The names on her own page, given to the recognizer with every turn: without them "canvas" was
+# written down as "cambez" and "Abre Modelos" as "Abremos de los", so she could not do what was
+# asked (measured 2026-12-27, Whisper base: Spanish 12 of 34 commands right without them, 29 with).
+PAGE_NAMES = {
+    "en": ("Tlamatini", "canvas", "Views", "Config", "Models", "Usage", "checkbox", "Multi-Turn", "ACPX",
+           "Exec report", "Ask Execs", "Compact mode", "Agentic Control Panel", "Prompt Flow Panel"),
+    "es": ("Tlamatini", "canvas", "Vistas", "Config", "Modelos", "Uso", "casilla", "Multi-Turn", "ACPX",
+           "Exec report", "Ask Execs", "Compact mode", "Agentic Control Panel", "Prompt Flow Panel"),
+}
+
+
+def turn_hint(language, hint=""):
+    """The words to expect in the user's own turn: the names on her page, then the page's own hint."""
+    names = PAGE_NAMES.get(language) or PAGE_NAMES[EDITION_LANGUAGE]
+    return ", ".join(names + tuple(p for p in (part.strip() for part in str(hint or "").split(","))
+                                   if p and p not in names))
+
+
+def _echoes_the_hint(words):
+    """Two or more of the names in the very order of the hint: Whisper reads it back on a hum."""
+    joined = " ".join(words)
+    for names in PAGE_NAMES.values():
+        plain = [" ".join(normalize(name)) for name in names]
+        for first in range(len(plain)):
+            for last in range(first + 2, len(plain) + 1):
+                if joined == " ".join(plain[first:last]):
+                    return True
+    return False
+
+
 # --------------------------------------------------------------- word rules
 def normalize(text):
     text = unicodedata.normalize("NFKD", str(text or "").lower())
@@ -261,6 +291,9 @@ def phantom_reason(text, stats=()):
         return "phantom"
     stats = list(stats or ())
     if stats:
+        if (_echoes_the_hint(words)
+                and all(float(s.get("no_speech_prob", 0) or 0) > PADDED_NO_SPEECH for s in stats)):
+            return "hint"
         if any(float(s.get("compression_ratio", 0) or 0) > 2.4 for s in stats):
             return "repetition"
         if all(float(s.get("no_speech_prob", 0) or 0) > (PADDED_NO_SPEECH if s.get("padded") else 0.6)

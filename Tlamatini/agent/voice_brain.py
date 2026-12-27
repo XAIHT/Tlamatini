@@ -10,6 +10,10 @@ releases each finished sentence to the Voice Mode session, which has it spoken w
 the next one is still being written. The whole written answer is returned, so the chat
 saves and shows it like any other answer.
 
+This lane has ONE tool, Tlamatini-Controller: she works her own page (checkboxes, menus,
+Usage, models, dialogs, context) in every mode (Angela, 2026-12-27). A request about the page
+that the model answers without the tool is held back and corrected once before it is spoken.
+
 With the Multi-Turn box on, the turn goes through the ordinary operator chain instead
 (Phase 3 adds the spoken summary there).
 
@@ -21,6 +25,7 @@ import time
 
 from . import voice_speakable as vs
 from .input_origin import model_note
+from .tlamatini_controller_tool import TOOL_NAME, concerns_the_page, correction, look_correction, only_looks
 
 log = logging.getLogger(__name__)
 
@@ -51,9 +56,7 @@ PROMPTS = {
         "5. Say numbers, dates and units the way a person says them.\n"
         "6. A speech transcript can contain mistakes. If something is "
         "unclear or important (a file name, a destructive action), ask one short question first.\n"
-        "7. In this spoken conversation you have no tools. If the user asks you to act on the computer "
-        "(files, commands, agents, the web), say in one short sentence that the Multi-Turn box must "
-        "be on for that.\n"
+        "7. {hands}\n"
         "8. If the user cut your last answer short, a note at the end says what they heard; do not "
         "repeat it unless they ask.\n"
         "9. Reply in the language of the user's message. {speaking}"
@@ -75,14 +78,48 @@ PROMPTS = {
         "6. Una transcripción de voz puede contener errores. Si algo "
         "no está claro o es importante (un nombre de archivo, una acción destructiva), primero haz una "
         "pregunta corta.\n"
-        "7. En esta conversación hablada no tienes herramientas. Si la persona te pide actuar en la "
-        "computadora (archivos, comandos, agentes, la web), di en una oración corta que para eso debe "
-        "estar activada la casilla Multi-Turn.\n"
+        "7. {hands}\n"
         "8. Si la persona cortó tu última respuesta, una nota al final dice qué alcanzó a escuchar; "
         "no lo repitas, salvo que te lo pida.\n"
         "9. Responde en el idioma del mensaje de la persona. {speaking}"
     ),
 }
+# Rule 7: what she can do in a spoken turn with Multi-Turn off. Tlamatini-Controller works her own
+# page in every mode (Angela, 2026-12-27: "under any situation"); the other agents need Multi-Turn.
+HANDS = {
+    "en": ("You ALWAYS have one tool here: " + TOOL_NAME + " (Tlamatini-Controller). With it you work your own "
+           "page yourself: every checkbox of the toolbar, every menu entry, the Usage credits, the models, the "
+           "open dialogs, their fields and buttons, the context, your canvas, your avatar and your terminals. When the user asks for any of that, call the "
+           "tool AT ONCE with the whole job in 'steps'; never say you cannot, never say Multi-Turn must be on for "
+           "it, and never ask the user to click. After it, say in one short sentence only what its result says. "
+           "If an earlier message of yours says you had no tools or could not reach the controller, that was a "
+           "mistake: ignore it. The transcript often mishears names: \"multi-tone\" or \"multi-term\" is "
+           "Multi-Turn, \"Hyde\" is hide, \"take the ... checkbox\" is tick it, \"Llamatini\" is Tlamatini, \"ask exacts\" is Ask Execs. For work outside your page "
+           "(files, commands, other agents, the web) the Multi-Turn box must be on: offer to turn it on yourself "
+           "with this tool, and once it is on ask the user to say the request again."),
+    "es": ("SIEMPRE tienes una herramienta aquí: " + TOOL_NAME + " (Tlamatini-Controller). Con ella manejas tú "
+           "misma tu propia página: todas las casillas de la barra, todas las opciones de los menús, los créditos "
+           "de Uso, los modelos, los diálogos abiertos, sus campos y botones, el contexto, tu canvas, tu avatar y tus terminales. Cuando la persona "
+           "pida algo de eso, llama a la herramienta DE INMEDIATO con todo el trabajo en 'steps'; nunca digas que "
+           "no puedes, nunca digas que para eso Multi-Turn debe estar activada y nunca le pidas que haga clic. "
+           "Después di en una oración corta solo lo que dice su resultado. Si un mensaje anterior tuyo dice que "
+           "no tenías herramientas o que no podías usar el controlador, fue un error: ignóralo. La transcripción "
+           "suele equivocarse con los nombres: \"multiturno\" o \"multi tono\" es Multi-Turn, \"Llamatini\" es "
+           "Tlamatini, \"cambies\" o \"cambez\" es canvas, \"Abremos de los\" es Abre Modelos. Para trabajo fuera de tu página (archivos, comandos, otros agentes, la web) la casilla "
+           "Multi-Turn debe estar activada: ofrece activarla tú con esta herramienta y, cuando esté activada, "
+           "pídele que repita su petición."),
+}
+NO_HANDS = {
+    "en": ("The model in use cannot call tools, so you cannot act in this turn. If the user asks you to act, say in "
+           "one short sentence that a model that can use tools must be chosen in Config, Models."),
+    "es": ("El modelo en uso no puede llamar herramientas, así que no puedes actuar en este turno. Si la persona te "
+           "pide actuar, di en una oración corta que hay que elegir en Config, Modelos, uno que use herramientas."),
+}
+WORKING = {"en": "One moment.", "es": "Un momento."}
+MAX_ROUNDS = 5              # model calls in one spoken turn: a few tool calls and the answer
+HOLD_SENTENCES = 3          # a request about her page: this much is read before it is spoken
+RESULT_CHARS = 6000
+
 WHO = {"en": ("You are speaking with {name}.", "You are speaking with the user."),
        "es": ("Estás hablando con {name}.", "Estás hablando con la persona.")}
 SPEAKING = {"en": {"en": "The user is speaking English.", "es": "The user is speaking Spanish."},
@@ -117,14 +154,15 @@ def _now(language, now=None):
 
 
 def system_prompt(name="", language=vs.EDITION_LANGUAGE, passages=(), heard=None, now=None, cut=None,
-                  input_origins=(True,)):
+                  input_origins=(True,), hands=True):
     """The lean voice prompt: who she is, the spoken-style contract, the loaded context and,
     when the user cut her last answer short, what they heard of it (``cut``)."""
     lang = vs.language_of(language)
     with_name, without = WHO[lang]
     who = with_name.format(name=name) if name else without
     speaking = SPEAKING[lang][vs.language_of(heard or lang)] if input_origins and all(input_origins) else ""
-    text = PROMPTS[lang].format(who=who, now=_now(lang, now), speaking=speaking).rstrip()
+    text = PROMPTS[lang].format(who=who, now=_now(lang, now), speaking=speaking,
+                                hands=(HANDS if hands else NO_HANDS)[lang]).rstrip()
     text += model_note(input_origins, lang)
     if passages:
         lines = "\n".join("[%d] %s%s" % (index, ("%s: " % source) if source else "", body)
@@ -165,7 +203,7 @@ def _without_mark(text):
 
 
 def build_messages(question, *, name="", language=vs.EDITION_LANGUAGE, history=(), passages=(),
-                   heard=None, now=None, input_origins=(True,)):
+                   heard=None, now=None, input_origins=(True,), hands=True):
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
     question = str(question or "").strip()[:QUESTION_CHARS]
     earlier = list(history or [])
@@ -181,7 +219,8 @@ def build_messages(question, *, name="", language=vs.EDITION_LANGUAGE, history=(
                 turns.append(AIMessage(content=content[:HISTORY_CHARS]))
         elif content:
             turns.append(HumanMessage(content=content[:HISTORY_CHARS]))
-    prompt = system_prompt(name, language, passages, heard, now, cut=cut, input_origins=input_origins)
+    prompt = system_prompt(name, language, passages, heard, now, cut=cut, input_origins=input_origins,
+                           hands=hands)
     return [SystemMessage(content=prompt), *turns, HumanMessage(content=question)]
 
 
@@ -332,6 +371,66 @@ def _tell(speaker, method, *args):
         log.warning("[VOICE-BRAIN] The voice session could not take '%s': %s", method, exc)
 
 
+def controller_tool():
+    """Tlamatini-Controller, the one tool of a spoken turn; None when it cannot be built."""
+    try:
+        from .chat_agent_registry import WRAPPED_CHAT_AGENT_BY_TOOL_NAME
+        from .tools import _build_wrapped_chat_agent_tool
+        return _build_wrapped_chat_agent_tool(WRAPPED_CHAT_AGENT_BY_TOOL_NAME[TOOL_NAME])
+    except Exception as exc:  # noqa: BLE001 - she can still talk
+        log.error("[VOICE-BRAIN] Tlamatini-Controller is not available: %s", exc)
+        return None
+
+
+def _with_hands(llm, tool):
+    """The model with the controller bound, still streaming; None when it takes no tools."""
+    if tool is None or not hasattr(llm, "bind_tools"):
+        return None
+    try:
+        return llm.bind_tools([tool]).bind(stream=True)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("[VOICE-BRAIN] This model takes no tools: %s", exc)
+        return None
+
+
+def _refuses_tools(exc):
+    text = str(exc).lower()
+    return "tool" in text and ("support" in text or "400" in text)
+
+
+def _use_tool(tool, call):
+    """Run one call; returns (what the model reads, whether it worked)."""
+    name, args = str(call.get("name") or ""), call.get("args") or {}
+    if "controller" not in name.lower():
+        return ('{"status": "refused", "message": "Only %s exists in this turn. Nothing was done."}' % TOOL_NAME), False
+    started = time.monotonic()
+    try:
+        result = str(tool.invoke(args))
+    except Exception as exc:  # noqa: BLE001 - the model tells the user what happened
+        log.error("[VOICE-BRAIN] The controller call failed: %s", exc, exc_info=True)
+        return '{"status": "error", "message": "The controller failed: %s"}' % str(exc)[:300].replace('"', "'"), False
+    try:
+        from .mcp_agent import MultiTurnToolAgentExecutor
+        failed = MultiTurnToolAgentExecutor._result_is_failure(result)[0]
+    except Exception:  # noqa: BLE001
+        failed = False
+    log.info("[VOICE-BRAIN] Tlamatini-Controller %s in %.1f s: %s", "FAILED" if failed else "finished",
+             time.monotonic() - started, str(args)[:400])
+    return result[:RESULT_CHARS], not failed
+
+
+def _remember_calls(user_id, calls):
+    """The request's record of what ran, in the slot the chat consumer reads."""
+    if not calls or user_id is None:
+        return
+    try:
+        from .global_state import global_state
+        global_state.set_state("last_request_meta::%s" % user_id,
+                               {"tool_calls_log": calls, "multi_turn_used": False})
+    except Exception as exc:  # noqa: BLE001
+        log.warning("[VOICE-BRAIN] The calls could not be recorded: %s", exc)
+
+
 def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, speaker=None,
            rag_chain=None, config=None, llm=None, input_origins=(True,)):
     """Stream the answer; hand each finished sentence to ``speaker``; return the written text."""
@@ -344,36 +443,67 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
     model, think = "", None
     if llm is None:
         llm, model, think = chat_model(config)
+    tool = controller_tool() if hasattr(llm, "bind_tools") else None
+    bound = _with_hands(llm, tool)
     passages = passages_from(rag_chain, question)
-    messages = build_messages(question, name=name, language=language, history=chat_history,
-                              passages=passages, heard=language, input_origins=input_origins)
-    chunker = vs.SpeechChunker(language)
-    parts, sentences = [], 0
+
+    def _messages():
+        return build_messages(question, name=name, language=language, history=chat_history, passages=passages,
+                              heard=language, input_origins=input_origins, hands=bound is not None)
+
+    messages = _messages()
+    parts, sentences, calls_log = [], 0, []
     started = time.monotonic()
     first_token = first_sentence = None
-    stopped = False
-    _tell(speaker, "start")
-    try:
-        stream = llm.stream(messages, config={"callbacks": [Callbacks({"label": "voice answer"}, main=True)]})
+    stopped, corrected = False, 0
+    acted = looked_again = False        # acted: a step that can change the page has run
+    about_page = concerns_the_page(question)
+
+    def _cancelled():
+        # Cancel, or the user talked over her: stop writing and start nothing else.
+        return (run_epoch is not None and is_run_cancelled(user_id, run_epoch)) or _interrupted(speaker)
+
+    def _untrue(said):
+        """What to tell her when this answer says more than has really happened; "" = it is fine."""
+        if calls_log:                       # she only looked so far: asked once more, not twice
+            return "" if looked_again else look_correction(said, question)
+        return correction(said, question, corrected > 0)
+
+    def _speak(sentence):
+        nonlocal sentences, first_sentence
+        sentences += 1
+        if first_sentence is None:
+            first_sentence = time.monotonic() - started
+        _tell(speaker, "say", sentence)
+
+    def _one_round(model_now, hold):
+        """Stream one reply; returns (its text, its tool calls, the sentences not spoken yet)."""
+        nonlocal first_token, stopped
+        written, calls, waiting = [], [], []
+        chunker = vs.SpeechChunker(language)
+
+        def _take(found):
+            for sentence in found:
+                waiting.append(sentence)
+            said = "".join(written)
+            if acted or (not hold or len(waiting) >= HOLD_SENTENCES) and not _untrue(said):
+                while waiting:
+                    _speak(waiting.pop(0))
+
+        stream = model_now.stream(messages, config={"callbacks": [Callbacks({"label": "voice answer"}, main=True)]})
         try:
             for chunk in stream:
-                if run_epoch is not None and is_run_cancelled(user_id, run_epoch):
+                if _cancelled():
                     stopped = True
                     break
-                if _interrupted(speaker):
-                    stopped = True         # the user talked over her: stop writing
-                    break
+                calls.extend(getattr(chunk, "tool_calls", None) or [])
                 piece = _text_of(chunk)
                 if not piece:
                     continue
                 if first_token is None:
                     first_token = time.monotonic() - started
-                parts.append(piece)
-                for sentence in chunker.feed(piece):
-                    sentences += 1
-                    if first_sentence is None:
-                        first_sentence = time.monotonic() - started
-                    _tell(speaker, "say", sentence)
+                written.append(piece)
+                _take(chunker.feed(piece))
         except GenerationCancelledException:
             stopped = True
         finally:
@@ -381,12 +511,60 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
             if callable(close):
                 close()
         if not stopped:
-            for sentence in chunker.finish():
-                sentences += 1
-                if first_sentence is None:
-                    first_sentence = time.monotonic() - started
-                _tell(speaker, "say", sentence)
-        text = "".join(parts).strip()
+            _take(chunker.finish())
+        return "".join(written), calls, waiting
+
+    _tell(speaker, "start")
+    try:
+        from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+        for round_no in range(1, MAX_ROUNDS + 1):
+            hands = bound if round_no < MAX_ROUNDS else None
+            try:
+                text, calls, waiting = _one_round(hands or llm, hold=bool(hands and about_page and not acted))
+            except Exception as exc:  # noqa: BLE001
+                if hands is None or not _refuses_tools(exc):
+                    raise
+                log.warning("[VOICE-BRAIN] Model %s refused tools (%s); answering without them.", model, exc)
+                bound = None
+                messages = _messages()
+                continue
+            wrong = ""
+            if hands and corrected < 2 and not (calls or acted or stopped):
+                wrong = _untrue(text)
+                looked_again = looked_again or bool(calls_log)
+            if wrong:
+                corrected += 1              # nothing of this reply was spoken: it was held
+                log.info("[VOICE-BRAIN] The model did not use the controller (%r); asking it to.", text[:160])
+                messages += [AIMessage(content=text), HumanMessage(content=wrong)]
+                continue
+            if not stopped:
+                # Say it once, not at every step - and never "Done" before the step has run.
+                if calls and hands and calls_log and not acted and look_correction(text, question):
+                    text, waiting = "", []
+                elif calls and hands and not calls_log and (not text.strip() or correction(text, question)):
+                    text = WORKING[language]
+                    waiting = [vs.Sentence(text, vs.pronounce(text, language))]
+                for sentence in waiting:
+                    _speak(sentence)
+            if text.strip():
+                parts.append(text.strip())
+            if stopped or not (calls and hands):
+                break
+            messages.append(AIMessage(content=text, tool_calls=calls))
+            for call in calls:
+                if _cancelled():
+                    stopped = True
+                    break
+                result, worked = _use_tool(tool, call)
+                acted = acted or not only_looks(call.get("args"))
+                calls_log.append({"tool_name": TOOL_NAME, "args": dict(call.get("args") or {}), "success": worked,
+                                  "agent_display_name": "Tlamatini-Controller"})
+                messages.append(ToolMessage(content=result, tool_call_id=str(call.get("id") or "call"), name=TOOL_NAME))
+            if stopped or _cancelled():
+                stopped = True
+                break
+        _remember_calls(user_id, calls_log)
+        text = " ".join(parts).strip()
         interrupted = _interrupted(speaker)
         if interrupted:
             stopped = True
@@ -396,12 +574,12 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
             if not stopped:
                 _tell(speaker, "say", vs.Sentence(text, vs.pronounce(text, language)))
         log.info("[VOICE-BRAIN] Answer%s: model %s, thinking %s, %d passages, first word %s, first sentence %s, "
-                 "%d sentences, %d characters in %.1f s.",
+                 "%d sentences, %d characters, %d controller calls in %.1f s.",
                  " (interrupted)" if interrupted else " (stopped)" if stopped else "", model or "given", think,
                  len(passages),
                  "%.2f s" % first_token if first_token is not None else "-",
                  "%.2f s" % first_sentence if first_sentence is not None else "-",
-                 sentences, len(text), time.monotonic() - started)
+                 sentences, len(text), len(calls_log), time.monotonic() - started)
         return text
     finally:
         _tell(speaker, "done", stopped)

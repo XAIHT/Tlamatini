@@ -1,6 +1,6 @@
 # Voice Mode — talk with Tlamatini hands-free
 
-> Latest released version: **[v2.4.0](changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](changes/2026-12-27-v2.4.1.md)**.
 
 > **The Ear on the graphics card (2026-12-05), in v1.102.0-beta.1.** With
 > an NVIDIA card and her voice files, the Ear writes your words down on the card: 78 ms
@@ -62,6 +62,18 @@ while she works. Asking for a spoken reply is a separate choice. The source
 stays out of the saved conversation, document searches and web searches.
 
 Chat sends `voice_input` for the source and `voice_mode` for playback. `agent/input_origin.py` builds the note the model receives.
+
+## Ask her to work her own page by voice (v2.4.1)
+
+With Multi-Turn off, Tlamatini can work her own chat page while you talk to her. Say "Tick Multi-Turn", "Open Models in
+the Config menu" or "Hide your canvas". She uses Tlamatini-Controller, waits for the page to confirm the change and then
+tells you the result. The [Tlamatini-Controller guide](tlamatini-controller.md) lists what she can do there.
+
+- For work outside her page, such as files, commands or other agents, she offers to turn Multi-Turn on. Then say your
+  request again.
+- The model you chose must be able to use tools. If it cannot, she tells you to choose another one in **Config → Models**.
+- The Ear knows the names on the page, so words such as "Multi-Turn", "canvas" and "ACPX" are heard better. A name can
+  still be misheard; if she heard the wrong one, say it again.
 
 ## Spoken answers, sentence by sentence (v1.100.0)
 

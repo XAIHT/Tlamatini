@@ -189,7 +189,7 @@ function buildAutomatedMessageElement(message, addedContent = null) {
     return automatedMessage;
 }
 
-function appendChatMessage(username, message, addedContent = null, timestampStr = null, toolCallsLog = null, multiTurnUsed = false, messageId = null) {
+function appendChatMessage(username, message, addedContent = null, timestampStr = null, toolCallsLog = null, multiTurnUsed = false, messageId = null, notice = false) {
     const messageDiv = document.createElement('div');
     const messageContentDiv = document.createElement('div');
     const usernameDiv = document.createElement('div');
@@ -295,6 +295,10 @@ function appendChatMessage(username, message, addedContent = null, timestampStr 
         disableControlsDuringOperation();
         window.TlamatiniSteering?.openComposer();
         console.log("--- Self-healing status line - keeping controls disabled; the run is still in progress.");
+    } else if (notice && inLongOperation === true) {
+        // A notice (a saved Configure dialog, Compact mode, Self-modify, omissions) that
+        // arrives while an answer is being written. It is not that answer: Cancel stays.
+        console.log("--- Notice during a running answer - controls untouched.");
     } else {
         enableControlsAfterOperation();
     }
@@ -2835,7 +2839,7 @@ chatSocket.onmessage = function (e) {
     }
     appendChatMessage(data.username, data.message, filesAnchorElement, null,
         data.tool_calls_log || null, data.multi_turn_used || false,
-        data.message_id || null);
+        data.message_id || null, data.notice === true);
     chatLog.scrollTop = chatLog.scrollHeight;
 };
 

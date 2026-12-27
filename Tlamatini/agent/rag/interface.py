@@ -19,6 +19,7 @@ from ..models import LLMProgram
 from ..chat_agent_registry import get_wrapped_agent_security_hints
 from .. import inet_determiner
 from .. import web_search_llm
+from ..tlamatini_controller_tool import is_an_order, is_panel_request, touches_only_the_panel
 from ..path_guard import is_path_allowed, REJECTION_MESSAGE
 from .utils import _approx_tokens
 from .directory_listing import available_directories_reply
@@ -564,47 +565,11 @@ def _is_literal_reply_request(question: str) -> bool:
     ))
 
 
-# Requests about Tlamatini's own chat page: her checkboxes, menus, Usage and models.
-# Tlamatini-Controller carries them out with Multi-Turn off too, so the checks of a
-# one-shot request must let them through (2026-12-27).
-_PANEL_ACTION = re.compile(
-    r"\b(?:(?:de|re)?activat\w*|(?:en|dis)able\w*|(?:un)?tick|(?:un)?check|turn|switch|toggle|set|put|open|show|"
-    r"close|click|press|push|select|choose|pick|change|use|read|look|see|get|tell|reload|reset|"
-    r"(?:des)?act[ií]va\w*|(?:des)?m[aá]rca\w*|enciende\w*|apaga\w*|pon\w*|abr[ei]\w*|cierra\w*|pulsa\w*|"
-    r"presiona\w*|haz|elige\w*|escoge\w*|selecciona\w*|cambia\w*|usa\w*|lee\w*|mira\w*|revisa\w*|"
-    r"consulta\w*|muestra\w*|dime|recarga\w*|restablece\w*)\b", re.IGNORECASE)
-_PANEL_PLACE = re.compile(
-    r"\b(?:check\s?box(?:es)?|tool\s?bar|menus?|multi[- ]?turn|exec(?:ution)?\s+report|ask\s+execs?|"
-    r"compact\s+mode|self-modify|live\s+editor|usage\s+(?:credits?|dialog|window)|chained\s+reasoning|"
-    r"your\s+(?:usage|credits?|models?|settings?|config\w*)|"
-    r"casillas?|barra\s+de\s+herramientas|modo\s+compacto|editor\s+en\s+vivo|razonamiento\s+encadenado|"
-    r"tus?\s+(?:uso|cr[eé]ditos?|modelos?|ajustes|config\w*))\b|\bmen[uú](?:s|es)?\b|"
-    r"\b(?:activate|deactivate|enable|disable|(?:un)?tick|(?:un)?check|(?:turn|switch)\s+(?:on|off)|"
-    r"(?:des)?activa|(?:des)?marca|enciende|apaga)\s+(?:\w+\s+){0,3}"
-    r"(?:acpx|step[- ]by[- ]step|paso\s+a\s+paso|internet)\b", re.IGNORECASE)
-# Entries of her menus whose own names mention a file, and model names with a slash.
-_PANEL_NAMES = re.compile(
-    r"\bset\s+(?:directory|file)\s+as\s+context\b|\bview\s+context\s+director\w+(?:\s+in\s+canvas)?|"
-    r"\b(?:set\s+)?file\s+type\s+omissions\b|"
-    r"\b(?:directorio|carpeta|archivo)\s+como\s+contexto\b|\bver\s+(?:el\s+)?directorio\s+de\s+contexto\b|"
-    r"\bomisiones?\s+(?:de|por)\s+tipos?\s+de\s+archivo\b|"
-    r"\b[\w.-]{2,}(?:/[\w.-]+)?:[\w.-]+", re.IGNORECASE)
-_BEYOND_PANEL = re.compile(
-    r"[\\/]|\.[a-z][a-z0-9]{1,4}\b|"
-    r"\b(?:files?|folders?|director(?:y|ies)|paths?|disks?|drives?|logs?|documents?|downloads?|desktop|"
-    r"scripts?|commands?|delete|remove|erase|execute|run|install|"
-    r"archivos?|ficheros?|carpetas?|directorios?|rutas?|discos?|documentos?|descargas?|escritorio|registros?|"
-    r"comandos?|borra\w*|elimina\w*|ejecuta\w*|corre|instala\w*)\b", re.IGNORECASE)
-
-
-def _is_panel_request(question) -> bool:
-    """Recognize a request about the controls of Tlamatini's own chat page."""
-    return isinstance(question, str) and bool(_PANEL_ACTION.search(question) and _PANEL_PLACE.search(question))
-
-
-def _touches_only_the_panel(question) -> bool:
-    """True when a panel request names nothing outside the chat page, such as a file or a command."""
-    return _is_panel_request(question) and not _BEYOND_PANEL.search(_PANEL_NAMES.sub(' ', question))
+# Requests about Tlamatini's own chat page (her checkboxes, menus, Usage and models) are carried
+# out by Tlamatini-Controller with Multi-Turn off too, so the checks of a one-shot request let
+# them through. The words are defined once, in tlamatini_controller_tool.py.
+_is_panel_request = is_panel_request
+_touches_only_the_panel = touches_only_the_panel
 
 
 def _validate_accesses_in_prompt(question: str):
@@ -881,7 +846,9 @@ def _ask_rag_impl(rag_chain, question, chat_history=None, inet_enabled=False):
     # mentioning paths the operator-style flow needs to reference.
     bypass_prompt_validation = bool(multi_turn_enabled) or bool(acpx_enabled) or bool(step_by_step_enabled)
 
-    if not bypass_prompt_validation and not (is_valid_prompt(raw_text) or _is_panel_request(raw_text)):
+    if not bypass_prompt_validation and not (
+            is_valid_prompt(raw_text) or is_an_order(raw_text)
+    ):
         response = ('Please rephrase your input as a clear question or command. '
                    'Examples: "How do I...?", "What is...?", "Show me...", "Create a...", or "Explain..."')
         global_state.set_state('rag_chain_ready', True)

@@ -1,6 +1,6 @@
 # PPTXer presentation styles
 
-> Latest released version: **[v2.4.0](../../../../docs/changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](../../../../docs/changes/2026-12-27-v2.4.1.md)**.
 
 
 PPTXer provides 36 named treatments: the original 24 content treatments and 12 additional visual styles.

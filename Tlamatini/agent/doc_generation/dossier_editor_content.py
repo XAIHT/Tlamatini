@@ -282,6 +282,21 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release241", f"RELEASED · v{facts['version']}", "She works her own page in every mode",
+                "Talk or type, with every checkbox off: Tlamatini can still work her own chat page.",
+                body=[
+                    "In Voice Mode with Multi-Turn off, she now has Tlamatini-Controller. Say what you want on the "
+                    "page, and she does it and tells you the result. In the typed chat, short orders such as "
+                    "\"Tick ESPHomer again\" are understood too.",
+                    "If she says that she cannot, or that something is done before it is, Tlamatini notices it and "
+                    "makes her use the controller. For files, commands and other agents she offers to turn "
+                    "Multi-Turn on.",
+                ], deck_points=[
+                    ("By voice", "She works her page while you talk to her."),
+                    ("No box needed", "It works with every checkbox off."),
+                    ("Honest", "She corrects a claim that is not true yet."),
+                    ("Better hearing", "The Ear knows the names on the page."),
+                ]),
         section("release240", f"RELEASED · v{facts['version']}", "Tlamatini-Controller works the chat page",
                 "Ask Tlamatini in your own words, and she works her own page for you.",
                 body=[

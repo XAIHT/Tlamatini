@@ -594,7 +594,7 @@ class ShortSoundHintTests(unittest.TestCase):
             fake.decodes.put(job)
         with contextlib.redirect_stdout(io.StringIO()):
             ear.Ear._decode_loop(fake)
-        self.assertEqual(hints, [vms.BACKCHANNEL_HINT[LANG], "Angela"])
+        self.assertEqual(hints, [vms.BACKCHANNEL_HINT[LANG], vms.turn_hint(None, "Angela")])
         self.assertEqual(fake.work.qsize(), 2)
 
     def test_a_short_turn_is_written_down_with_silence_around_it(self):
@@ -643,6 +643,30 @@ class TalkingOverHerWiringTests(unittest.TestCase):
 
     def test_a_spoken_answer_without_tools_skips_the_process_sweep(self):
         source = read(AGENT / "consumers.py")
-        self.assertIn("spoken_without_tools = voice_speaker is not None and not tool_calls_log "
-                      "and not tier1_orphans", source)
+        # Tlamatini-Controller is the one tool of a spoken turn; it leaves nothing to sweep.
+        self.assertIn("spoken_without_tools = (voice_speaker is not None and not tier1_orphans and all(", source)
+        self.assertIn('== "chat_agent_tlamatini_controller"', source)
         self.assertIn("if canvas_explanation is None and not spoken_without_tools:", source)
+
+
+class PageNamesTests(unittest.TestCase):
+    """The recognizer knows the names on her page (2026-12-27: "canvas" was heard as "cambez")."""
+
+    def test_every_turn_carries_the_names_and_the_users_name(self):
+        for language in ("en", "es", None):
+            hint = vms.turn_hint(language, "Tlamatini, angela")
+            self.assertEqual(hint.count("Tlamatini"), 1)
+            for name in ("canvas", "Multi-Turn", "ACPX", "angela"):
+                self.assertIn(name, hint)
+        self.assertIn("Modelos", vms.turn_hint("es"))
+        source = open(os.path.join(os.path.dirname(os.path.abspath(vms.__file__)), "agents", "whisperer",
+                                   "voice_ear_worker.py"), encoding="utf-8").read()
+        self.assertIn("hint = vms.turn_hint(self.language, self.hint)", source)
+
+    def test_the_names_read_back_on_a_hum_are_dropped_and_real_words_are_kept(self):
+        hum = [{"no_speech_prob": 0.68, "avg_logprob": -0.95, "compression_ratio": 1.0, "padded": True}]
+        voice = [dict(hum[0], no_speech_prob=0.05, avg_logprob=-0.4)]
+        self.assertEqual(vms.phantom_reason("Vistas, Config, Modelos,", hum), "hint")
+        self.assertIsNone(vms.phantom_reason("Vistas, Config, Modelos,", voice))
+        self.assertIsNone(vms.phantom_reason("Compact mode.", hum))
+        self.assertIsNone(vms.phantom_reason("Oculta tu canvas.", hum))

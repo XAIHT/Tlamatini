@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Multi-Turn Mode, Create Flow, Parametrizer Sections
 
-> Latest released version: **[v2.4.0](../changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](../changes/2026-12-27-v2.4.1.md)**.
+
+## v2.4.1 — She works her own page in every mode
+
+Tlamatini can now work her own chat page with every checkbox off, also when you talk to her in Voice Mode. She no longer says that she needs Multi-Turn for it, and she corrects herself if she says that something is done before it is. [Release notes](../changes/2026-12-27-v2.4.1.md)
 
 ## v2.4.0 — Tlamatini-Controller works the chat page
 

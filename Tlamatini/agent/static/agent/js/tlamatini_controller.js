@@ -47,7 +47,14 @@
         changed: (label, state) => `${label} is now ${state}.`,
         nextMessage: ' It counts from the next message.',
         isState: (label, state) => `${label} is ${state}.`,
-        boxDisabled: (label) => `${label} cannot be changed right now. Exec report, Ask Execs and similar boxes need Multi-Turn first.`,
+        boxDisabled: (label) => `${label} cannot be changed right now.`,
+        withMulti: ' I ticked Multi-Turn too, because that box only works with it.',
+        deeds: {
+            send_message: 'send the message', set_context: 'load the context', read_usage: 'read Usage',
+            read_dialog: 'read the window', close_dialog: 'close the window', list_controls: 'read the controls',
+            get_state: 'read the state of the page', wait_idle: 'wait',
+        },
+        buttonDisabled: (label) => `The button ${label} is greyed out: the page does not allow it right now.`,
         boxLocked: (label) => `${label} is locked for the model in use, so it did not change.`,
         boxStuck: (label) => `I clicked ${label}, but it did not change.`,
         boxHidden: (label) => `The checkbox "${label}" is in a window that is not open. Open that window first.`,
@@ -56,7 +63,7 @@
         opened: (label, title) => `I opened ${label}: "${title}".`,
         clicked: (label) => `I clicked ${label}.`,
         didNotOpen: (label) => `I clicked ${label}, but its window did not open.`,
-        opensPage: (label) => `${label} opens in its own page.`,
+        opensPage: (label) => `${label} was opened in a new browser tab. This chat page stays as it was, so there is nothing to close here.`,
         outsidePage: 'That link leaves Tlamatini, so a person has to open it.',
         needsPerson: (label) => `${label} opens a file picker, and the browser lets only a person open one. Click it yourself.`,
         windowsDialog: (label) => `${label} opened a Windows dialog on this computer. Choose there.`,
@@ -90,6 +97,7 @@
         gaveUp: 'I did not do the steps that were waiting: the answer never finished.',
         fields: 'Fields',
         buttons: 'Buttons',
+        goOn: 'Continue',
         boxes: 'Checkboxes',
         menus: 'Menu entries',
         models: 'Model settings',
@@ -125,12 +133,15 @@
         'backup-database', 'set-database', 'about-button', 'usage-button', 'check-updates-button',
     ]);
     // Entries that would cut or disturb the answer being written.
+    const NEEDS_MULTI_TURN = new Set(['exec-report-enabled', 'ask-execs-enabled']);
     const AFTER_ANSWER = new Set([
         're-connect-button', 'logout-button', 'set-dir-context', 'set-file-context', 'clear-context',
         'view-context-dir-in-canvas', 'views-reset-all',
     ]);
     const NEEDS_PERSON = new Set(['open-button', 'set-file-context']);
     const WINDOWS_DIALOG = new Set(['save-as-button', 'set-dir-context']);
+    // The server refuses to change these two while it writes an answer.
+    const SERVER_BOXES = new Set(['compact-mode-enabled', 'self-modify-enabled']);
     const CUTS_ANSWER = /clean|reconnect|logout|drop-btn|reset-all/i;
     const READS = new Set(['get_checkbox', 'get_model', 'read_usage', 'read_dialog', 'get_state', 'list_controls']);
     const SECRET = /pass(word|code|phrase)|contrase|secret|credential|credencial|api.?key|access.?key|clave|token(?!s)/i;
@@ -176,15 +187,18 @@
         return [...new Set([squash(name), squash(short)])].filter((word) => word.length > 1);
     }
 
-    /** One item for a name: the exact label first, then a beginning, then a part. */
-    function pick(items, name, keysOf, kind) {
+    const isNamed = (keys, name) => keys.some((key) => key && variants(name).includes(squash(key)));
+
+    /** One item for a name: the exact label first, then a beginning, then a part.
+     *  With `whole`, a shorter label never answers a longer name ("Clear" is not "Clear history"). */
+    function pick(items, name, keysOf, kind, whole = false) {
         const rows = items.map((item) => {
             const labels = keysOf(item).filter(Boolean);
             return { item, label: labels[0], keys: labels.map(squash).filter(Boolean) };
         });
         const tests = [
             (key, word) => key === word,
-            (key, word) => key.startsWith(word) || (key.length > 3 && word.startsWith(key)),
+            (key, word) => key.startsWith(word) || (!whole && key.length > 3 && word.startsWith(key)),
             (key, word) => key.includes(word),
         ];
         let several = null;
@@ -320,6 +334,9 @@
 
     const BUTTONS = 'button, [role="button"], [role="tab"], a[href], summary, input[type="submit"], input[type="button"]';
     const buttonsOf = (scope) => [...scope.querySelectorAll(BUTTONS)].filter((button) => visible(button) && !button.disabled);
+    // Buttons of the page itself, greyed ones too; not the menus and not the cards of the chat.
+    const pageButtons = () => [...document.querySelectorAll(BUTTONS)]
+        .filter((button) => visible(button) && !button.closest('nav, #chat-log'));
     const buttonKeys = (button) => [
         words(button) || button.value, button.getAttribute('aria-label'), button.title, button.id];
 
@@ -387,6 +404,31 @@
         return { ok: true, name: labelOf(box) || words(box), value: state, variables, message };
     }
 
+    /** Exec report and Ask Execs are greyed while Multi-Turn is off. To change one, tick Multi-Turn first,
+     *  and untick it again when the box only had to be switched off. Returns null when that is not the reason. */
+    async function throughMultiTurn(box, want, command, ctx) {
+        const multi = document.getElementById('multi-turn-enabled');
+        if (!NEEDS_MULTI_TURN.has(box.id) || !multi || multi.checked || multi.disabled) return null;
+        const flip = async () => {
+            flash(multi.closest('label') || multi);
+            await sleep(250);
+            multi.click();
+            await sleep(300);
+        };
+        await flip();
+        if (box.disabled) {
+            await flip();
+            return null;
+        }
+        try {
+            const receipt = await setCheckbox(command, ctx);
+            if (want) receipt.message += SAY.withMulti;
+            return receipt;
+        } finally {
+            if (!want && multi.checked) await flip();
+        }
+    }
+
     async function setCheckbox(command, ctx) {
         let box = findBox(command.name);
         const label = labelOf(box) || words(box);
@@ -396,6 +438,8 @@
         if (stateOf(box) === want) return boxReceipt(box, command.name, SAY.already(label, state));
         guardPermission(topDialog());
         if (box.disabled || box.getAttribute('aria-disabled') === 'true') {
+            const receipt = await throughMultiTurn(box, want, { ...command, value: want ? 'on' : 'off' }, ctx);
+            if (receipt) return receipt;
             const locked = box.closest('.compact-locked');
             throw new Stop('refused', locked ? SAY.boxLocked(label) : SAY.boxDisabled(label));
         }
@@ -567,8 +611,15 @@
     function findButton(name) {
         const dialog = topDialog();
         guardPermission(dialog);
-        const all = buttonsOf(dialog || document).filter((button) => dialog || !button.closest('nav'));
-        return pick(all, name, buttonKeys, SAY.button);
+        if (dialog) return pick(buttonsOf(dialog), name, buttonKeys, SAY.button);
+        const all = pageButtons();
+        // "Canvas" is the entry of the Views menu, not one of the buttons whose tips mention the canvas.
+        if (!all.some((button) => isNamed(buttonKeys(button), name))
+            && entries().some((entry) => !entry.isMenu && isNamed(entryKeys(entry), name))) {
+            throw new Stop('not_found', SAY.notFound(SAY.button, name, list(all.map((button) => buttonKeys(button).find(Boolean)))));
+        }
+        const cards = buttonsOf(document).filter((button) => button.closest('#chat-log'));
+        return pick([...all, ...cards], name, buttonKeys, SAY.button, true);
     }
 
     async function press(command, ctx) {
@@ -576,11 +627,17 @@
         try {
             button = findButton(command.name);
         } catch (error) {
-            if (topDialog() || error.code !== 'not_found') throw error;
-            return openMenu(command, ctx);
+            if (error.code !== 'not_found') throw error;
+            const dialog = topDialog();
+            if (!dialog) return openMenu(command, ctx);
+            const radios = [...dialog.querySelectorAll('input[type="radio"]')].filter((item) => !item.disabled);
+            if (!optionNamed(radios, command.name, 'on')) throw error;
+            return setField({ ...command, value: 'on' });
         }
         const label = buttonKeys(button).find(Boolean);
         if (button.id === 'chat-message-submit' && busy()) throw new Stop('refused', SAY.useSend);
+        if (button.disabled && busy()) await idle(ctx);
+        if (button.disabled) throw new Stop('refused', SAY.buttonDisabled(label));
         if (button.matches('a[target="_blank"]')) {
             return { ok: true, name: label, message: SAY.opensPage(label), open_url: pageOf(button) };
         }
@@ -604,6 +661,16 @@
         field.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
+    /** "Patient = on" names the option itself, not the group that it belongs to. */
+    function optionNamed(radios, name, value) {
+        if (!['', 'on', 'true', 'yes', 'si', plain(name)].includes(plain(value))) return null;
+        try {
+            return pick(radios, name, (item) => [labelOf(item), item.value], SAY.option);
+        } catch {
+            return null;
+        }
+    }
+
     async function setField(command) {
         const dialog = topDialog();
         guardPermission(dialog);
@@ -620,7 +687,8 @@
         } catch (error) {
             const radios = every.filter((item) => item.type === 'radio');
             if (error.code !== 'not_found' || !radios.length) throw error;
-            const radio = pick(radios, value, (item) => [labelOf(item), item.value], SAY.option);
+            const radio = optionNamed(radios, command.name, value)
+                || pick(radios, value, (item) => [labelOf(item), item.value], SAY.option);
             flash(radio.closest('label') || radio);
             radio.click();
             return { ok: true, name: labelOf(radio), value: radio.value, message: SAY.fieldSet(command.name, labelOf(radio)) };
@@ -682,6 +750,13 @@
         const hit = names.find((name) => name.toLowerCase() === wanted)
             || names.find((name) => name.toLowerCase() === `${wanted}:latest`);
         if (hit) return hit;
+        // A spoken name has no colon, dash or dot: "Gemma 4 Cloud" is gemma4:cloud.
+        // Speech recognition also writes the last word "cloud" as "Cloth", "Claude" or "crowd".
+        const heard = value.replace(/[\s:.-]*\b(?:cloth|clothes|clouds|clout|claude|clod|clown|crowd|loud|nube)\W*$/i, ' cloud');
+        for (const said of [value, heard]) {
+            const spoken = names.filter((name) => [squash(said), `${squash(said)}latest`].includes(squash(name)));
+            if (spoken.length === 1) return spoken[0];
+        }
         const stem = wanted.split(/[:\-.]/)[0];
         const near = names.filter((name) => name.toLowerCase().includes(stem));
         throw new Stop('not_found', SAY.modelMissing(value, list((near.length ? near : names).slice(0, 12))));
@@ -831,6 +906,11 @@
             variables[`checkbox.${BOXES[box.id][0]}`] = wordOf(stateOf(box));
             return SAY.isState(labelOf(box), stateOf(box) ? SAY.on : SAY.off);
         });
+        document.querySelectorAll('nav [role="menuitemcheckbox"]').forEach((area) => {
+            const label = (labelOf(area) || words(area)).replace(/^[^\p{L}]+/u, '');
+            variables[`checkbox.${slug(label)}`] = wordOf(stateOf(area));
+            lines.push(SAY.isState(label, stateOf(area) ? SAY.on : SAY.off));
+        });
         const dialog = topDialog();
         variables['panel.busy'] = wordOf(busy());
         variables['panel.window'] = dialog ? titleOf(dialog) : '';
@@ -842,15 +922,26 @@
     }
 
     async function listControls() {
-        const menus = entries().filter((entry) => !entry.isMenu).map((entry) => (
-            entry.toggle ? `${words(entry.toggle)} > ${entry.label}` : entry.label));
-        const boxes = boxesHere().usable.map((box) => labelOf(box) || words(box));
+        // The tick drawn in front of "Canvas" is always in the text, also while the area is hidden: read
+        // as part of the name it says "shown".  So the name goes without it and the real state is said.
+        const named = (name, box) => {
+            const plain = String(name).replace(/^[^\p{L}\p{N}]+/u, '');
+            return box ? SAY.isState(plain, stateOf(box) ? SAY.on : SAY.off).replace(/\.$/, '') : plain;
+        };
+        const boxed = (element) => (element.matches('[role="menuitemcheckbox"]') ? element : null);
+        const menus = entries().filter((entry) => !entry.isMenu).map((entry) => {
+            const label = named(entry.label, boxed(entry.element));
+            return entry.toggle ? `${words(entry.toggle)} > ${label}` : label;
+        });
+        const boxes = boxesHere().usable.map((box) => named(labelOf(box) || words(box), box));
+        const buttons = pageButtons().map((button) => buttonKeys(button).find(Boolean));
         let models = [];
         try {
             await _loadConfigSectionValues('models');
             models = _modelSettingsFields.map((item) => item.label);
         } catch { /* The rest of the list is still useful. */ }
         const detail = [`${SAY.boxes}: ${boxes.join(', ')}`, `${SAY.menus}: ${menus.join(', ')}`,
+            `${SAY.buttons}: ${list(buttons)}`,
             `${SAY.models}: ${models.join(', ')}`].join('\n');
         return { ok: true, message: SAY.menus, detail: cut(detail, MAX_TEXT) };
     }
@@ -879,7 +970,12 @@
     let draining = false;
     const deferred = [];
 
-    const what = (command) => [command.action, command.name].filter(Boolean).join(' ');
+    /** A step in the person's words: "Exec report: off", never the name of an action. */
+    const what = (command) => {
+        const state = { on: SAY.on, off: SAY.off }[plain(command.value)] || '';
+        const named = command.action === 'set_checkbox' && state ? `${command.name}: ${state}` : command.name;
+        return named || SAY.deeds[command.action] || 'Tlamatini-Controller';
+    };
 
     async function perform(command, ctx) {
         const action = Object.hasOwn(ACTIONS, command.action) ? ACTIONS[command.action] : null;
@@ -902,11 +998,22 @@
         try {
             if (command.action === 'open_menu') return AFTER_ANSWER.has(findEntry(command.name).id);
             if (command.action === 'press') {
-                const button = findButton(command.name);
-                return CUTS_ANSWER.test(`${button.id} ${button.className} ${button.getAttribute('onclick') || ''}`);
+                let button;
+                try {
+                    button = findButton(command.name);
+                } catch (error) {
+                    if (error.code !== 'not_found' || topDialog()) throw error;
+                    return AFTER_ANSWER.has(findEntry(command.name).id);
+                }
+                return button.disabled || CUTS_ANSWER.test(`${button.id} ${button.className} ${button.getAttribute('onclick') || ''}`);
             }
             if (command.action === 'set_checkbox') {
-                return findBox(command.name).id === 'ask-execs-enabled' && plain(command.value) !== 'on';
+                const box = findBox(command.name);
+                if (SERVER_BOXES.has(box.id)) {
+                    const asked = plain(command.value);
+                    return !box.disabled && (asked === 'toggle' || stateOf(box) !== (asked === 'on'));
+                }
+                return box.id === 'ask-execs-enabled' && plain(command.value) !== 'on';
             }
         } catch { /* perform() reports the reason. */ }
         return false;
@@ -928,6 +1035,21 @@
         return lane;
     };
 
+    /** "Clear history" and "Drop" ask the page's own "Are you sure?". The person already asked for it in
+     *  the chat, and the answer that sent the step is over, so nobody is left to press Continue. */
+    async function agreeTo(command) {
+        const dialog = command.action === 'press' ? topDialog() : null;
+        if (!dialog) return;
+        const own = dialog.matches('#confirmation-dialog-message') || dialog.querySelector('#confirmation-dialog-message');
+        const yes = own ? pick(buttonsOf(dialog), SAY.goOn, buttonKeys, SAY.button) : dialog.querySelector('.tlmpop-btn-danger');
+        if (!yes) return;
+        flash(yes);
+        await sleep(600);
+        yes.click();
+        while (deferred[1]?.action === 'press' && [SAY.goOn, words(yes), 'continue', 'ok', 'yes', 'si']
+            .some((word) => squash(word) === squash(deferred[1].name))) deferred.splice(1, 1);
+    }
+
     async function drain() {
         if (draining) return;
         draining = true;
@@ -943,8 +1065,11 @@
                 }
                 await sleep(900);
                 try {
-                    await inLane(() => perform({ ...command, from_chat: false },
-                        { deadline: performance.now() + 120000, alerts: [], chat: false }));
+                    await inLane(async () => {
+                        await perform({ ...command, from_chat: false },
+                            { deadline: performance.now() + 120000, alerts: [], chat: false });
+                        await agreeTo(command);
+                    });
                 } catch (error) {
                     window.tlmAlert?.(SAY.deferredFailed(what(command), error.message), 'Tlamatini-Controller');
                 }

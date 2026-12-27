@@ -802,7 +802,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
         if message:
             await self.channel_layer.group_send(   # type: ignore
                 self.room_group_name,
-                {'type': 'agent_message', 'message': message, 'username': 'Tlamatini'}
+                {'type': 'agent_message', 'message': message, 'username': 'Tlamatini', 'notice': True}
             )
         self._schedule_context_gauge_refresh("compact mode " + ("on" if enabled else "off"))
 
@@ -834,7 +834,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
         if message:
             await self.channel_layer.group_send(   # type: ignore
                 self.room_group_name,
-                {'type': 'agent_message', 'message': message, 'username': 'Tlamatini'}
+                {'type': 'agent_message', 'message': message, 'username': 'Tlamatini', 'notice': True}
             )
         self._schedule_context_gauge_refresh("self-modify " + ("on" if enabled else "off"))
 
@@ -871,7 +871,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 self.room_group_name,
                 {'type': 'agent_message',
                  'message': text + extra + self._say(constants.MSG_TOGGLES_APPLY),
-                 'username': 'Tlamatini'}
+                 'username': 'Tlamatini', 'notice': True}
             )
         self._schedule_context_gauge_refresh(f"{kind} rows changed")
 
@@ -1499,11 +1499,14 @@ class AgentConsumer(AsyncWebsocketConsumer):
             # AFTER process_llm_response so the main answer reaches
             # the browser without being held up by the sweep (~100ms
             # on a busy host).
-            # A spoken answer from Voice Mode's conversation lane runs no tools, so this
-            # turn left nothing to clean up. The sweep (a scan of every process) is skipped
+            # A spoken answer from Voice Mode's conversation lane runs no tools, or only
+            # Tlamatini-Controller, which starts no console and ends by itself: this turn
+            # left nothing to clean up. The sweep (a scan of every process) is skipped
             # there: on a 4-core computer it kept the server from reading the microphone
             # for over 12 s while she was still speaking (measured 2026-12-02).
-            spoken_without_tools = voice_speaker is not None and not tool_calls_log and not tier1_orphans
+            spoken_without_tools = (voice_speaker is not None and not tier1_orphans and all(
+                str(call.get("tool_name") or "") == "chat_agent_tlamatini_controller"
+                for call in (tool_calls_log or [])))
             try:
                 if canvas_explanation is None and not spoken_without_tools:
                     await self._tier2_orphan_sweep(tier1_orphans)
@@ -2382,7 +2385,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
                 self.omissions = omissions
                 await self.channel_layer.group_send(   # type: ignore
                     self.room_group_name,
-                    {'type': 'agent_message', 'message': self._say(constants.MSG_OMISSIONS_SAVED).replace('{omissions}', omissions), 'username': 'Tlamatini'}
+                    {'type': 'agent_message', 'message': self._say(constants.MSG_OMISSIONS_SAVED).replace('{omissions}', omissions), 'username': 'Tlamatini', 'notice': True}
                 )
                 print("--- Bot message broadcast to room.")
                 return
@@ -2609,6 +2612,9 @@ class AgentConsumer(AsyncWebsocketConsumer):
         # Live status lines carry none: they were never in the history.
         if event.get('message_id'):
             ws_payload['message_id'] = event['message_id']
+        # A notice is never the answer: the page keeps Cancel while an answer runs.
+        if event.get('notice'):
+            ws_payload['notice'] = True
         await self.send(text_data=json.dumps(ws_payload))
 
     async def message_dropped(self, event):

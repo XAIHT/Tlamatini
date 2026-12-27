@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v2.4.0](../changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](../changes/2026-12-27-v2.4.1.md)**.
 
 ## Voice Mode — the sound gate for long requests (v1.105.1)
 
@@ -46,7 +46,7 @@ the browser voice the turns stay half-duplex. See [Voice Mode](../voice-mode.md)
 
 | Piece | Where | Role |
 |---|---|---|
-| Lane | `voice_brain.py` | With Multi-Turn off, a spoken turn streams the model's answer (BrainChatOllama, the last 8 history messages and optional context passages) instead of running the full chain |
+| Lane | `voice_brain.py` | With Multi-Turn off, a spoken turn streams the model's answer (BrainChatOllama, the last 8 history messages and optional context passages) instead of running the full chain. Since v2.4.1 it has one tool, Tlamatini-Controller, for her own page |
 | Speakable | `voice_speakable.py` | Cuts the stream into sentences and removes what should not be read (code, tables, links, markup); list items end like sentences |
 | Mouth | `agents/talker/voice_mouth_worker.py` | Resident worker: Kokoro (fp16) on the graphics card, else Supertonic on the processor; female voices only (Bella, Dora); 24 kHz PCM per sentence |
 | Runtime | `voice_mode_runtime.py` | Starts the Mouth beside the Ear; a source checkout uses the Phase 0 voice environment, an installed build Tlamatini's Python and `%LOCALAPPDATA%\Tlamatini\voice_models` |

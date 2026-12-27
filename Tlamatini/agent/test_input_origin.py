@@ -99,7 +99,7 @@ class InputOriginTests(TestCase):
     def test_live_speaker_knows_input_independently_of_playback(self):
         self.chat._voice_speaker.return_value = SimpleNamespace(language=input_origin.EDITION_LANGUAGE)
         self.chat.rag_chain.vector_store.similarity_search.return_value = []
-        llm = Mock()
+        llm = Mock(spec=["stream"])        # a model that takes no tools
         llm.stream.return_value = ["OK."]
         with patch.object(voice_brain, "chat_model", return_value=(llm, "mock", None)):
             for spoken in (True, False):

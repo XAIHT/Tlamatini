@@ -16,7 +16,8 @@ set model Chained reasoning = Kimi-k3.1:cloud if credits > 100
 
 | Place | How |
 | --- | --- |
-| Chat | Tlamatini calls it by herself (`chat_agent_tlamatini_controller`). It works with Multi-turn on or off, and in Compact mode |
+| Chat | Tlamatini calls it by herself (`chat_agent_tlamatini_controller`). It works with every checkbox off, with Multi-turn on or off, and in Compact mode |
+| Voice Mode | Say it: "Tick Multi-Turn" or "Hide your canvas". She works her page by voice too, with Multi-turn on or off |
 | Agentic Control Panel | Drag **Tlamatini-Controller** onto the canvas and write your steps in its dialog |
 | Flow Pills (Tlachihuani) | Not available. The agent only works while Tlamatini is running |
 

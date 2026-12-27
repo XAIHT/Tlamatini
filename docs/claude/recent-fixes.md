@@ -8,7 +8,22 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.4.0](../changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](../changes/2026-12-27-v2.4.1.md)**.
+
+## 2026-12-27 — She works her own page in every mode (v2.4.1)
+
+In 2.4.0 Tlamatini said in Voice Mode that she had no tools. With Multi-Turn off, a spoken turn takes the conversation lane, and that lane never bound Tlamatini-Controller. In the typed chat, an order such as "Tick ESPHomer again" could be refused as an invalid question.
+
+**Keep these rules:**
+
+1. `voice_brain.py` binds Tlamatini-Controller, and only it, in every spoken turn with Multi-Turn off. Rule 7 of its prompt (`HANDS`) says that she always has it.
+2. `tlamatini_controller_tool.py` is the one definition of a page request. The voice lane, the one-shot question check (`rag/interface.py`) and `mcp_agent._controller_nudge` all use it. Do not add a second word list.
+3. An answer that says "I can't" or "Done" when no step ran is held back or sent back to the model. `only_looks()` finds a run that only read the page. It reads the key `do` of each step; with another key it never finds one.
+4. The Ear receives the names on the page as a hint. When it heard only noise, a text made of those names is dropped.
+5. The control list gives the real state of each box and area. A ✓ in a label once made her say "the canvas is shown" while it was hidden.
+6. Server notices carry `notice: true` and never turn Cancel back into Send while an answer runs.
+
+Tests: `test_voice_brain`, `test_voice_mode_barge`, `test_tlamatini_controller_agent`, `test_input_origin`, and the visible `scripts/tlamatini_self_control_visible.py`, which speaks and types with every checkbox off.
 
 ## 2026-12-27 — Tlamatini-Controller works the chat page
 
@@ -28,6 +43,10 @@ New agent and chat tool that work Tlamatini's own chat page: checkboxes, menus, 
 Checks: `agent/test_tlamatini_controller_agent.py`, `python manage.py check_tlamatini_controller` (also run inside every frozen build), and `scripts/tlamatini_controller_visible.py` in a visible Chrome.
 
 **With Parametrizer (same day).** A text from another agent could turn into extra steps (a line break or `;`), a marker could overwrite the agent's own `{{variable}}`, `model` carried the slot name too, and a page text with a section mark cut the result short. Now `parametrizer.controller_text()` sends such text as `{{~base64url}}`, which `controller_steps.substitute()` reads back as plain text; `_apply_controller_marker()` skips `{{variable}}`; `plain()` and `_OnlyMySections` keep section marks out of the log. A marker alone on its line is the only way to insert whole steps. The mapping dialog offers no `ticket` and no `{{variable}}`. Other target agents keep the old rules. For every source agent, `\r\r\n` in a Windows log now counts as one line break; before, each line break of a Windows file came out twice. The controller also waits up to 15 s for a menu entry that is still switched off, such as Usage right after the page loads. Tests: `ParametrizerTests` in `agent/test_tlamatini_controller_agent.py`.
+
+## v2.4.1 — She works her own page in every mode
+
+Tlamatini can now work her own chat page with every checkbox off, also when you talk to her in Voice Mode. She no longer says that she needs Multi-Turn for it, and she corrects herself if she says that something is done before it is. [Release notes](../changes/2026-12-27-v2.4.1.md)
 
 ## v2.4.0 — Tlamatini-Controller works the chat page
 

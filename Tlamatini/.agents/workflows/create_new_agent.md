@@ -4,7 +4,7 @@ description: How to create a new Tlamatini agent
 
 # Creating a New Agent in Tlamatini
 
-> Latest released version: **[v2.4.0](../../../docs/changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](../../../docs/changes/2026-12-27-v2.4.1.md)**.
 
 
 Step-by-step guide for a new workflow agent. Follow all 9 steps in order. Replace `<agent_name>` (lowercase, underscored, e.g. `shoter`) and `<AgentName>` (PascalCase, e.g. `Shoter`) throughout.

@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza -->
 # Markdown in the chat canvas
 
-> Latest released version: **[v2.4.0](changes/2026-12-27-v2.4.0.md)**.
+> Latest released version: **[v2.4.1](changes/2026-12-27-v2.4.1.md)**.
 
 ## Readable files with occasional controls — 1.92.4
 
