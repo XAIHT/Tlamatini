@@ -72,7 +72,7 @@ from .global_execution_planner import (
 from .global_state import get_request_state, global_state, scoped_request_state
 from .orphan_reaper import reap_orphans
 # Import the MCP tools defined in the same package
-from .tools import get_mcp_tools
+from .tools import get_mcp_tools, look_at_chat_agent_run
 from .llm_timing import llm_timing_callbacks
 from .self_healing import ModelStepUnrecoverable, SelfHealingInvoker, recovery_preamble
 
@@ -897,6 +897,9 @@ class MultiTurnToolAgentExecutor:
         # when the user toggled the Exec report checkbox on.
         self._exec_report_enabled: bool = False
         self._exec_report_entries: list[Dict[str, Any]] = []
+        self._gave_up_looks: Dict[str, int] = {}
+        # run_id -> its rows in the two lists above, settled when the run ends.
+        self._run_rows: Dict[str, list] = {}
         # Ask-Execs (per-tool permission prompt) per-invocation state. Set
         # fresh at the top of invoke() because executor instances are cached
         # and reused across requests (see CapabilityAwareToolAgentExecutor).
@@ -1419,11 +1422,14 @@ class MultiTurnToolAgentExecutor:
         # Roblox MCP's "false | Unable to cast double to Vector3"). (2026-07-17)
         failed, _fail_err = self._result_is_failure(result_str)
         call_success = not failed
+        if tool_name in _MANAGEMENT_TOOLS:
+            self._count_gave_up_look(result_str)
         # The record the final answer is audited against (terminal_guard.py).
         _evidence = terminal_guard.evidence_from(tool_name, tool_input, result_str, call_success)
         if _evidence is not None:
             self._terminal_ledger.append(_evidence)
 
+        run_rows: list = []
         display_name = _tool_name_to_agent_display(tool_name)
         if display_name is not None:
             # Only actual successful structured tool output can authorize a
@@ -1447,6 +1453,7 @@ class MultiTurnToolAgentExecutor:
                 "agent_display_name": display_name,
                 "response_files": response_files,
             })
+            run_rows.append(self._tool_calls_log[-1])
 
         # ── Exec report capture ──
         # Always record entries for any tool in _EXEC_REPORT_TOOLS, regardless
@@ -1468,6 +1475,10 @@ class MultiTurnToolAgentExecutor:
                 ),
                 "success": call_success,
             })
+            run_rows.append(self._exec_report_entries[-1])
+
+        if is_chat_agent_tool:
+            self._settle_run_rows(result_str, new_rows=run_rows)
 
         # Tier-1 reap: tool returned cleanly. Sweep any console-host
         # orphans left behind by the child process tree (only a no-op
@@ -1593,6 +1604,61 @@ class MultiTurnToolAgentExecutor:
                 return None
         return None
 
+    def _settle_run_rows(self, result, new_rows=None) -> None:
+        """Make the rows of a run say how the run stands NOW. Never raises.
+
+        An agent that outlives its launch call used to keep the green row it got
+        for having STARTED, even when it failed a minute later. The launch
+        registers its rows here, and every later look at the same run_id (wait,
+        status, log, stop, and the end of the request) settles them again.
+        """
+        try:
+            payload = json.loads(result) if isinstance(result, str) else result
+            run_id = str((payload or {}).get("run_id") or "")
+            if not run_id:
+                return
+            if new_rows:
+                self._run_rows[run_id] = list(new_rows)
+            rows = self._run_rows.get(run_id)
+            if not rows:
+                return
+            outcome = str(payload.get("verdict") or "").lower()
+            unfinished = outcome in agent_verdict.UNFINISHED_VERDICTS
+            if outcome == "stopped" and not all(row.get("success") for row in rows):
+                return      # it was stuck before somebody stopped it: stays red
+            failed = False if unfinished else self._result_is_failure(json.dumps(payload))[0]
+            for row in rows:
+                row["success"] = not failed
+                if unfinished:
+                    row["outcome"] = outcome
+                else:
+                    row.pop("outcome", None)
+        except Exception as exc:  # noqa: BLE001 - the report must never break the answer
+            logger.warning("[EXEC-REPORT] could not settle the row of a run: %s", exc)
+
+    def _settle_open_runs(self) -> None:
+        """Look once more at the runs nobody saw ending, before the report is built."""
+        for run_id, rows in list((getattr(self, "_run_rows", None) or {}).items()):
+            if all(row.get("success") and not row.get("outcome") for row in rows):
+                continue
+            try:
+                payload = look_at_chat_agent_run(run_id)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("[EXEC-REPORT] could not look at run %s: %s", run_id, exc)
+                continue
+            if payload:
+                self._settle_run_rows(payload)
+
+    def _count_gave_up_look(self, result_str) -> None:
+        """Count this look when the run it asked about has already given up."""
+        try:
+            payload = json.loads(result_str)
+            if payload.get("wait_ended") in ("no_sign_of_life", "total_limit"):
+                run_id = str(payload.get("run_id") or "")
+                self._gave_up_looks[run_id] = self._gave_up_looks.get(run_id, 0) + 1
+        except (AttributeError, TypeError, ValueError):
+            return
+
     @classmethod
     def _result_is_failure(cls, result_str):
         """Return (failed: bool, short_error: str) for ANY tool-result shape.
@@ -1620,6 +1686,8 @@ class MultiTurnToolAgentExecutor:
             # what made the `_DIAGNOSTIC_COMPLETED_STATUSES` branch below
             # unreachable dead code. (Angela, LaTeXer STEP 4, 2026-08-06.)
             verdict = agent_verdict.classify_payload(parsed)
+            if verdict.rule.startswith("R0.") and verdict.ok:
+                return (False, "")      # still running or stopped: nothing to judge
             if verdict.source == "agent":
                 if verdict.ok:
                     return (False, "")
@@ -2132,6 +2200,9 @@ class MultiTurnToolAgentExecutor:
         self._exec_report_entries = []
         # Reset per-tool call counters for this request.
         self._tool_call_counts = {}
+        # Looks at a run that already gave up (stuck, or the longest total wait), per run.
+        self._gave_up_looks = {}
+        self._run_rows = {}
         # Per (tool+args) FAILURE memory (2026-07-17): escalate corrective
         # feedback from the 2nd identical failure, then BLOCK the call after
         # _FAIL_BLOCK_LIMIT so no surface (agent/MCP/ext-MCP/ACPX) loops forever.
@@ -2478,7 +2549,11 @@ class MultiTurnToolAgentExecutor:
             # repetition check entirely for that turn — polling a running
             # child is the whole point of those tools.
             sig = self._call_signature(tool_calls)
-            if sig == "":
+            if sig == "" and max(self._gave_up_looks.values(), default=0) >= self._REPEAT_LIMIT:
+                # Looking again and again at an agent that is stuck is not polling: it would
+                # keep the chat busy forever. Wrap up with what is known. (2026-12-27)
+                repeat_count = self._REPEAT_LIMIT
+            elif sig == "":
                 # Reset the counter so a real tool call coming after a
                 # polling burst can still be detected as repeating.
                 last_signature = None
@@ -2830,6 +2905,7 @@ class MultiTurnToolAgentExecutor:
         the entries unconditionally prevents a whitelist-style bug from ever
         silently hiding the data again.
         """
+        self._settle_open_runs()
         # Fold a deferred deliverable (stashed before the completion-notification
         # nudge) back into the FINAL answer on EVERY terminal exit path — not just
         # the clean-finish return, which was the only path that restored it.
@@ -3050,7 +3126,8 @@ You have access to the following tools. Use them proactively whenever the user's
 - **Jenkins jobs** → `chat_agent_jenkinser`
 - **Monitor a log file** → `chat_agent_monitor_log` (long-running)
 - **Monitor network** → `chat_agent_monitor_netstat` (long-running)
-- **Check running agents** → `chat_agent_run_list`, `chat_agent_run_status`, `chat_agent_run_log`
+- **Wait for a running agent** → `chat_agent_run_wait` (one call, it returns when the agent finishes)
+- **Look at running agents without waiting** → `chat_agent_run_list`, `chat_agent_run_status`, `chat_agent_run_log`
 - **Stop an agent** → `chat_agent_run_stop` (with run_id='...')
 - **Get current time** → `get_current_time`
 - **View network connections** → `execute_netstat`
@@ -3090,13 +3167,13 @@ For example, to install software: clone repo → run build commands → verify i
 6. **NEVER TRUNCATE** tool output content. This application handles huge amounts of data (>>TBs).
 7. **SMART LOOPING**: Do not repeat the same tool call with identical parameters unless the output explicitly indicates a retryable state.
 8. **WRAPPED CHAT AGENT LIFECYCLE**: Tools named `chat_agent_*` launch isolated subprocess agents. When they return a `run_id`:
-   - `status="running"` → call `chat_agent_run_status` or `chat_agent_run_log` to monitor progress
+   - `status="running"` → call `chat_agent_run_wait` with its `run_id` ONCE; it returns when the agent finishes. Do NOT pass `max_seconds` unless the user named a time limit. If it returns while the run is still `running`, do what its `message` says
    - `status="completed"` → read `log_excerpt` for the final result
    - `status="failed"` → read `log_excerpt` for the error, adjust parameters, retry if appropriate
-9. **RUN_ID FORMAT**: When calling `chat_agent_run_status`, `chat_agent_run_log`, or `chat_agent_run_stop`, you may use either the **full run_id** (e.g. `0a6e7936751e44eca9f74e7069aab137`) or the **short prefix** (e.g. `0a6e7936`). Both are accepted. Always use the run_id exactly as returned by the launch tool.
+9. **RUN_ID FORMAT**: When calling `chat_agent_run_wait`, `chat_agent_run_status`, `chat_agent_run_log`, or `chat_agent_run_stop`, you may use either the **full run_id** (e.g. `0a6e7936751e44eca9f74e7069aab137`) or the **short prefix** (e.g. `0a6e7936`). Both are accepted. Always use the run_id exactly as returned by the launch tool.
 10. **POLLING IS ALLOWED**: Calling status/log tools multiple times for the SAME `run_id` while monitoring is valid. This is NOT a bad loop.
 11. **DO NOT CLAIM SUCCESS EARLY**: If a run is still `running`, say so. Only report completion when the runtime state or log proves it.
-12. **DO NOT SPAWN REDUNDANT AGENTS**: If you already launched a tool and it is still `running`, do NOT launch the same tool again with similar parameters. Wait for the first one to complete by polling its status/log. Only retry after a confirmed failure.
+12. **DO NOT SPAWN REDUNDANT AGENTS**: If you already launched a tool and it is still `running`, do NOT launch the same tool again with similar parameters. Wait for the first one with `chat_agent_run_wait`. Only retry after a confirmed failure.
 13. **TRUSTED WRAPPED AGENTS**: They manage their own isolated runtime directories and may operate outside normal path restrictions.
 14. **PARAMETER FORMAT FOR chat_agent_* TOOLS**: Pass parameters as `key='value'` pairs in the request string. For nested config, use dotted notation: `llm.model='gpt-4'`, `smtp.username='user@example.com'`. Include ALL required parameters.
 
@@ -3135,7 +3212,7 @@ _CORE_ALWAYS_BOUND_TOOLS = frozenset({
     "chat_agent_globber", "chat_agent_file_extractor", "chat_agent_file_interpreter",
     "chat_agent_executer", "chat_agent_pythonxer",
     "execute_command", "execute_file",
-    "chat_agent_run_status", "chat_agent_run_log", "chat_agent_run_list",
+    "chat_agent_run_wait", "chat_agent_run_status", "chat_agent_run_log", "chat_agent_run_list",
     "chat_agent_run_stop", "get_current_time", "window_present",
 })
 
@@ -3151,6 +3228,7 @@ _EMERGENCY_CORE_TOOL_ORDER = (
     "chat_agent_globber",
     "chat_agent_file_extractor",
     "chat_agent_file_interpreter",
+    "chat_agent_run_wait",
     "chat_agent_run_status",
     "chat_agent_run_log",
     "chat_agent_run_list",

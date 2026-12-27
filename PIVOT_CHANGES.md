@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Change Pivot / Rollback Log
 
-> Latest released version: **[v2.3.1](docs/changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](docs/changes/2026-12-27-v2.3.2.md)**.
+
+## v2.3.2 — She waits until the agent finishes
+
+Tlamatini now waits for an agent until it finishes. If the agent shows no sign of life for three minutes, she stops waiting and tells you; you can change that limit in `config.json`. A green row in the Exec Report now means the work was done, and an agent that has not ended reads RUNNING or STOPPED. [Release notes](docs/changes/2026-12-27-v2.3.2.md)
 
 ## v2.3.1 — Compact mode uses the agents you ticked
 

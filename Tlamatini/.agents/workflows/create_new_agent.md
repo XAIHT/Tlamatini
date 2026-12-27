@@ -4,7 +4,7 @@ description: How to create a new Tlamatini agent
 
 # Creating a New Agent in Tlamatini
 
-> Latest released version: **[v2.3.1](../../../docs/changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](../../../docs/changes/2026-12-27-v2.3.2.md)**.
 
 
 Step-by-step guide for a new workflow agent. Follow all 9 steps in order. Replace `<agent_name>` (lowercase, underscored, e.g. `shoter`) and `<AgentName>` (PascalCase, e.g. `Shoter`) throughout.
@@ -159,6 +159,7 @@ Rules:
 4. No blank line = no body (KV only).
 5. **Single atomic `logging.info()` call per section** — never split, concurrent writes can interleave and corrupt.
 5b. **⚠️ `status:` IS LOAD-BEARING — it decides the Exec-Report colour.** `agent/agent_verdict.py` parses this block and **the value you write here OUTRANKS the process exit code**. The vocabulary is CLOSED: select exactly one literal already present in `DIAGNOSTIC_COMPLETED_STATUSES`, `WORK_COMPLETED_STATUSES`, `WORK_DEGRADED_STATUSES`, `WORK_NOT_DONE_STATUSES`, or `AGENT_ERROR_STATUSES`; if a genuinely new semantic token is required, add it to exactly one shared set and extend the guard test. Diagnostics that completed (`invalid`, `findings`, `no_matches`, `listed`) and intact work (`ok`, `created`, `sent`) are green; compromised deliverables (`compiled_with_errors`, `tokens_only`, `partial`), work not done (`refused`, `not_found`, `timeout`), and malfunctions (`error`, `failed`) are red. **Never place a numeric return code in `status:`** — emit `returncode: <int>`, `success: <bool>`, and a semantic status token. A read-only agent must exit **0** even when it finds problems; only an action that failed to deliver may exit non-zero. `agent/test_status_vocabulary.py` rejects unknown literals and numeric-status interpolation. Full rule order: `docs/claude/exec-report.md` → *Success/failure classification*.
+5c. **⚠️ Nothing done? Say `NOTHING DONE: <reason>` (v2.3.2).** An agent that exits 0 without doing the work must log one line with those words, or the cause as an ERROR; without a `status:` its row would be green. Log as an ERROR only what made the work fail: an attempt that a later one repairs is a WARNING.
 6. N results = N separate sections.
 
 ```python
@@ -477,6 +478,8 @@ ChatWrappedAgentSpec(
     security_hints=("myagent", "keyword"),
     # poll_window_seconds=3,                       # optional, default 8
     # long_running=True,                           # for watch-loop agents
+    # runs_until_stopped=True,                     # it watches and never finishes by itself (Monitor-Log)
+    # quiet_while_waiting=True,                    # doing nothing is its job (Sleeper, Asker)
 ),
 ```
 
@@ -517,7 +520,7 @@ ChatWrappedAgentSpec(
 
 Verification: `python manage.py test agent.tests.ExecReportCaptureTests` is generic (incl. the all-agents audit); no per-agent test needed.
 
-**⚠️ The row's SUCCESS/FAILED colour comes from your agent's semantic `status:`, not from its exit code.** `agent/agent_verdict.py` gives the `INI_SECTION` self-report precedence, so emit one token from its five-set closed vocabulary, make a completed read-only diagnostic exit 0 even when it finds problems, and keep degraded outputs distinct from intact completion. If a row is wrong, fix the emitted token or its membership in the ONE shared vocabulary — never add a special case to `mcp_agent.py`, re-inline a set, or write `status: <numeric return code>`. Contract: `docs/claude/exec-report.md`.
+**⚠️ The row's SUCCESS/FAILED colour comes from your agent's semantic `status:`, not from its exit code.** `agent/agent_verdict.py` gives the `INI_SECTION` self-report precedence, so emit one token from its five-set closed vocabulary, make a completed read-only diagnostic exit 0 even when it finds problems, and keep degraded outputs distinct from intact completion. If a row is wrong, fix the emitted token or its membership in the ONE shared vocabulary — never add a special case to `mcp_agent.py`, re-inline a set, or write `status: <numeric return code>`. Contract: `docs/claude/exec-report.md`. Since v2.3.2 the row follows the run to the end, and a logged ERROR or `NOTHING DONE: ` line turns a row without a `status:` red.
 
 > **⚠️ Ask Execs is NOT automatic — it is an ALLOWLIST (corrected 2026-07-14).** Your new wrapped tool will **NOT** be gated by the "Ask Execs" toggle unless you **add its tool name to `_ASK_EXECS_REQUIRED_TOOLS` in `mcp_agent.py`**. (This guide used to claim gating was automatic. It was wrong, and the gap was real: Deleter could wipe a glob of files and Whatsapper could message a real human with no prompt.) **ADD YOUR TOOL if it: DESTROYS/OVERWRITES data (tier A), REACHES A REMOTE SYSTEM / the network (tier D), or RUNS A COMMAND/SCRIPT.** **Do NOT add a MESSAGING agent (tier B — Emailer/Whatsapper/Telegrammer/Instant-Messaging-Doctor):** that tier was gated on 2026-07-14 and **REVERSED on 2026-07-26** — *"Messages must be able to be sent without asking, it depends only on AI desisicion."* Sending is the LLM's own judgement call. *(Worked example — PDFer, 2026-07-26: it only WRITES a new file, yet it joined tier A because `output_dir` + `filename` are free-form, so it can clobber an existing file exactly like File-Creator. Contrast the media agents (Shoter/Camcorder/Recorder), which stay UNGATED because they only ever write collision-proof names into ONE fixed known-folder. The question is not "does it write?" but "can it overwrite something the user cares about?")* *(Second worked example — LaTeXer, 2026-08-05: it lands in tier A on BOTH counts at once, because it writes and EDITS `.tex` sources plus a PDF at free-form paths AND it RUNS A REAL COMPILER over source that can itself execute shell commands — which is exactly why `shell_escape` defaults to OFF. When an agent qualifies under more than one heading, it still just goes in `_ASK_EXECS_REQUIRED_TOOLS` once.)* **Do NOT add it** if it is a desktop-UI or hardware agent (tier C — Keyboarder/Mouser/Windower/Playwrighter/STM32er/ESP32er/Arduiner/ESPHomer/Blenderer/Unrealer: Angela keeps these ungated for SPEED, because the operation is *visible while it happens*), or if it is read-only / observational / a management-polling helper. Pinned in both directions by `agent/test_ask_execs_allowlist.py` — that test will FAIL if you get it wrong. The permission dialog's "shell" line comes from `_infer_execution_shell(tool_name, args)` — add a branch there if your tool runs through an unusual shell/interpreter (else it falls back to the platform shell). See `docs/claude/multi-turn.md` → *Ask Execs*.
 
@@ -660,6 +663,9 @@ the updater preserve lists stay coherent, and new migrations reach users. Full r
         intact completion => green; degraded/not-done/error => red. Never place a
         numeric return code in status; emit returncode + success separately, and run
         agent.test_status_vocabulary
+    [ ] Nothing done => one `NOTHING DONE: <reason>` line or an ERROR line; a repaired
+        attempt => WARNING. Watches forever or waits on purpose => runs_until_stopped /
+        quiet_while_waiting in its ChatWrappedAgentSpec (Step 7.5)
 [ ] 2. update_<agent_name>_connection_view in views.py + URL in urls.py
 [ ] 3. Migration → `python manage.py migrate`
     [ ] Decide single-word vs multi-word display name (drives all name forms)

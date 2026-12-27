@@ -483,7 +483,9 @@ def main():
 
         # Check expected status
         if expected_status and result['status_code'] != expected_status:
-            logging.warning(f"⚠️ Status mismatch: expected {expected_status}, got {result['status_code']}")
+            # 201 instead of 200 is still a good answer; 404 or 500 is not.
+            log_mismatch = logging.warning if result['success'] else logging.error
+            log_mismatch(f"{'⚠️' if result['success'] else '❌'} Status mismatch: expected {expected_status}, got {result['status_code']}")
         elif result['success']:
             logging.info(f"✅ Status matches expected: {expected_status}")
 

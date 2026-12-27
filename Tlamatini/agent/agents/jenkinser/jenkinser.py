@@ -387,7 +387,7 @@ def trigger_jenkins_build(config: dict) -> dict:
         except Exception:
             pass
 
-        logging.warning(f"⚠️ HTTP Error: {e.code} {e.reason} ({elapsed}ms)")
+        logging.error(f"❌ HTTP Error: {e.code} {e.reason} ({elapsed}ms)")
         if error_body:
             preview = error_body[:500]
             logging.warning(f"📄 Error body: {preview}")

@@ -6,7 +6,7 @@ description: Validate a real Tlamatini Windows release through clean installatio
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Tlamatini release validation
 
-> Latest released version: **[v2.3.1](../../../docs/changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](../../../docs/changes/2026-12-27-v2.3.2.md)**.
 
 
 Test the deliverable the user will run. A source test, registry helper test,

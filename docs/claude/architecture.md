@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v2.3.1](../changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](../changes/2026-12-27-v2.3.2.md)**.
 
 ## Voice Mode — the sound gate for long requests (v1.105.1)
 
@@ -380,6 +380,8 @@ Key settings:
 - `console_colors`: paints the console WINDOW by log level (ships `true`; `tlamatini.log` always stays plain text). See *Console colours and the console TYPE* below.
 - `context_sidecar_llm_timeout_seconds`: Time limit (default **60 s**) on each Ollama call the Files-Search and System-Metrics sidecars make before the main answer (routing, file-search planning). At the limit, or on the user's Cancel, the sidecar skips its context, logs `[CONTEXT-SIDECAR]`, and the answer goes ahead. See `agent/context_sidecar_timeout.py` and `recent-fixes.md` (2026-10-05).
 - `chat_agent_limit_runs`: Wrapped-run listing limit
+- `chat_agent_run_wait_hang_seconds`: How long a running agent may show no sign of life before `chat_agent_run_wait` stops waiting (default **180**; `0` turns the check off). See `docs/claude/multi-turn.md` → *Waiting for an agent*.
+- `chat_agent_run_wait_max_seconds`: Longest total wait for one agent in one request (default **1800**).
 - `binary_context_detection`: **Master switch for the binary-content guard on the context loader** (default `true`). See *Binary-content guard* below.
 - `binary_detection_sample_bytes` / `binary_detection_control_ratio` / `binary_detection_log_each_file` / `binary_detection_extra_binary_extensions` / `binary_detection_force_text_extensions`: Binary-guard tuning knobs (8192 / 0.30 / true / [] / []).
 - `stm32_mcp_server_script` / `stm32_mcp_repo_url` / `stm32_mcp_install_dir`: STM32er template-MCP globals (seeded by `tools._seed_global_agent_defaults`). `stm32_mcp_server_script` now defaults to `""` — empty means the STM32er agent **self-provisions** the STM32 Template Project MCP on first use (zero-config auto-bootstrap: shallow `git clone`, GitHub-zip fallback when git is absent, into `%LOCALAPPDATA%/Tlamatini/STM32TemplateProjectMCP`), so the user installs only STM32CubeIDE + Tlamatini. **Since Phase 1, STM32er is DUAL-backend (Blue Pill → F7/G/L/H7/U5/WB): `stm32_backend`=`auto` also routes to a PlatformIO `ststm32` backend that SHARES ESP32er's `pio_executable` / `pio_core_dir` globals (one PlatformIO install for both firmware agents).** See `docs/claude/agents.md` (STM32er entry).
@@ -485,7 +487,7 @@ Angela: *"MAKE IT DYNAMIC BY MODEL IN TLAMATINI brain … do not hardwire code i
 2. **An explicit value always wins** (`model_brain_overrides`), and `model_brain: off` restores the legacy fixed set exactly (*Ollama sampler settings* above).
 3. **Fail-open.** A planning error, an unreachable Ollama or a broken profile keeps the legacy set and logs why; the brain never blocks a chain, and a broken dialog never blocks saving the models.
 4. **Reasoning is kept only inside the current tool loop** and dropped across user turns (`model_brain_keep_reasoning`), as Z.ai interleaved thinking, OpenAI harmony, DeepSeek, Moonshot and Gemma 4 require. The context gauge counts it (the estimate stayed within +1.3 % .. +5.9 % of Ollama's `prompt_eval_count` over 9 steps).
-5. **No stall clocks.** `llm_liveness.py` and the "write long files in pieces" prompt rule were erased: measured with Ollama's own numbers, reading the prompt is not the bottleneck on Ollama cloud (a 169K-token prompt reached its first byte in 5.5 s on glm-5.2 and 11.2 s cold on glm-5.3, ~1 s cached); the time is the GENERATED reasoning, and a clock cannot tell a dead call from a slow one. The self-healing watchdog (`unified_agent_llm_step_timeout_seconds`) and `llm_client_timeout_seconds` are separate, long bounds and stay.
+5. **No stall clocks.** `llm_liveness.py` and the "write long files in pieces" prompt rule were erased: measured with Ollama's own numbers, reading the prompt is not the bottleneck on Ollama cloud (a 169K-token prompt reached its first byte in 5.5 s on glm-5.2 and 11.2 s cold on glm-5.3, ~1 s cached); the time is the GENERATED reasoning, and a clock cannot tell a dead call from a slow one. The self-healing watchdog (`unified_agent_llm_step_timeout_seconds`) and `llm_client_timeout_seconds` are separate, long bounds and stay. The hang check for a waiting agent (`chat_agent_run_wait_hang_seconds`, v2.3.2) is another thing: it looks at the agent's process, cancels nothing and repeats nothing.
 
 Carriage: `build.py` names `agent.model_brain`, `agent.model_brain_chat` and `agent.model_brain_views` in `_FROZEN_REQUIRED_AGENT_MODULES` and as hidden imports, and ships `model_profiles.json` with `--add-data` into `agent` (read beside the module when frozen). Proof: unit `agent/test_model_brain.py`; visible `model_brain_visible.py` (25/25 in dev, 2026-10-08). Story: `recent-fixes.md` (2026-10-08).
 

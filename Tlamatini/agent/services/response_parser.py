@@ -401,6 +401,10 @@ def _render_exec_report_html(exec_report_entries):
             success = bool(row.get("success"))
             status_cls = "exec-report-success" if success else "exec-report-failure"
             status_txt = "SUCCESS" if success else "FAILURE"
+            # A run without a result yet is neither: never paint it green.
+            outcome = str(row.get("outcome") or "")
+            if success and outcome in ("running", "stopped"):
+                status_cls, status_txt = "exec-report-unfinished", outcome.upper()
             parts.append(
                 '<tr>'
                 '<td class="exec-report-col-cmd"><pre class="exec-report-cmd">'

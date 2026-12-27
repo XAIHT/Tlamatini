@@ -13,7 +13,7 @@ description: The authoritative, exhaustive end-to-end runbook for creating a BRA
 
 # Tlamatini — Complete New-Agent Creation Runbook (700+ steps)
 
-> Latest released version: **[v2.3.1](../../../docs/changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](../../../docs/changes/2026-12-27-v2.3.2.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. VISIBLE FOREGROUND EXECUTION ONLY.** Every command, automated test, diagnostic, script, build, agent and browser must run in a visible foreground window on Angela's real desktop. Use forked CMD/PowerShell windows, `execute_forked_window: true`, and `headless: false`. Monitor live; if visibility cannot be confirmed, do not run. Read the [mandatory execution policy](../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).
@@ -500,6 +500,8 @@ Run `agent.test_pqc_integration` and `agent.test_pqc_surface_documentation`. Che
 259. Set `security_hints=(...)` with keywords that help capability scoring select it.
 260. Set `poll_window_seconds=N` only if the default 8 is wrong (short agents can lower it).
 261. Set `long_running=True` only for watch-loop agents.
+261b. Set `runs_until_stopped=True` for an agent that watches and never finishes by itself, and `quiet_while_waiting=True` for one whose job is to wait. Otherwise `chat_agent_run_wait` calls it stuck after three minutes without a sign of life (v2.3.2).
+261c. If the agent can end without doing the work, make it log `NOTHING DONE: <reason>` or an ERROR line; without a `status:` its Exec Report row would be green. Log a repaired attempt as a WARNING.
 262. Confirm the spec is picked up via `WRAPPED_CHAT_AGENT_BY_TOOL_NAME` — no edits needed in `mcp_agent.py`/`tools.py` for the launcher itself.
 263. Seed `Tool` in the agent migration or a dependent migration. Apply the wrapper gate and preserve existing preferences.
 264. In that migration, set the Tool's description to `Chat-Agent-<Display>` consistently with the spec.

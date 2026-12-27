@@ -175,6 +175,8 @@ def main():
             except Exception as e:
                 logging.error(f"Error executing script: {e}")
                 logging.error(traceback.format_exc())
+        else:
+            logging.warning("⚠️ NOTHING DONE: no 'script' configured, so nothing was run.")
         
         client.close()
 

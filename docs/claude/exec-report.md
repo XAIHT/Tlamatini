@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Exec Report (Per-Agent Execution Tables on the Final Answer)
 
-> Latest released version: **[v2.3.1](../changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](../changes/2026-12-27-v2.3.2.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 
@@ -210,11 +210,11 @@ The ONLY tools never captured: the management/polling helpers in `_MANAGEMENT_TO
 
 1. **Capture** — `MultiTurnToolAgentExecutor._invoke_tool()` checks `_EXEC_REPORT_TOOLS.get(tool_name)` after every tool invocation. If the tool is in the map, it appends `{tool_name, agent_key, agent_display, command, success}` to `self._exec_report_entries`. Capture is **unconditional** (ignores the per-request flag) — this prevents a future whitelist-style bug from silently hiding data. **Capture also fires on the `tool.invoke(...)` exception path** with `success=False`, so ACPX/Skill rows still appear when the underlying CLI is missing on PATH, the harness raised, or the args were malformed (exactly the cases the user most needs to see). `_extract_exec_report_command(tool_input, tool_name)` is tool-name-aware: ACPX `acp_spawn` renders as `[<agent_id>] <task>`, `acp_send` as `[<session_id>] <text>`, `acp_kill` as `kill <session_id>`, and `invoke_skill` as `<skill_name>(<args>)`.
 2. **Flag** — `self._exec_report_enabled` is set from `payload["exec_report_enabled"]` at the start of `invoke()`. It only gates whether the entries are surfaced in the return dict under the `exec_report_enabled` key, not whether they are captured.
-3. **Return** — `_build_result_dict()` always emits `exec_report_entries` (list) and `exec_report_enabled` (bool) alongside `output` and `tool_calls_log`.
+3. **Return** — `_build_result_dict()` always emits `exec_report_entries` (list) and `exec_report_enabled` (bool) alongside `output` and `tool_calls_log`. Since v2.3.2 it first calls `_settle_open_runs()`, one last look at every run that is still open, so a row shows how its run really ended.
 4. **Chain forward** — `UnifiedAgentChain.invoke()` (and `UnifiedAgentRAGChain.invoke()`) pick up `exec_report_entries` from the executor's result and only add it to their own `result_dict` when the incoming payload had `exec_report_enabled=True`. **Note: `exec_report_enabled` is in `UnifiedAgentChain.invoke`'s payload-rebuild whitelist — removing it silently breaks the whole feature** (see `docs/claude/recent-fixes.md`).
 5. **Global state handoff** — `ask_rag()` in `rag/interface.py` stores `last_exec_report_enabled` and `last_exec_report_entries` in `global_state` after the chain returns.
 6. **Consumer** — `AgentConsumer.queue_llm_retrieval()` reads from `global_state`, clears immediately (to prevent leakage into the next request), and passes both to `process_llm_response`.
-7. **Render** — `_render_exec_report_html(entries)` in `services/response_parser.py` groups entries by `agent_key` in **first-appearance order** (not alphabetical) and emits one `<table class="exec-report-table exec-report-<agent_key>">` per unique agent, with caption `List of <agent_display> Operations`. Empty input returns `""`.
+7. **Render** — `_render_exec_report_html(entries)` in `services/response_parser.py` groups entries by `agent_key` in **first-appearance order** (not alphabetical) and emits one `<table class="exec-report-table exec-report-<agent_key>">` per unique agent, with caption `List of <agent_display> Operations`. Empty input returns `""`. The status cell reads SUCCESS or FAILURE, or RUNNING / STOPPED (class `exec-report-unfinished`, amber) for a run that has not ended by itself.
 8. **Append (boundary-isolated)** — `process_llm_response()` joins the exec-report HTML onto `llm_response` **only when `exec_report_enabled=True`**, but it does NOT bare-concatenate: it prefixes the system section (exec tables + any denial banner) with the `EXEC_REPORT_BOUNDARY` sentinel (`<!--TLAMATINI_EXEC_REPORT_BOUNDARY-->`). The frontend (`agent_page_chat.js::buildAutomatedMessageElement`) splits on that marker and parses each half in its **own `innerHTML`**, so a malformed/unclosed HTML answer table can never foster-parent the exec tables into itself. **Keep the `EXEC_REPORT_BOUNDARY` constant byte-identical in `response_parser.py` and `agent_page_chat.js`.** See `docs/claude/recent-fixes.md` (2026-06-05).
 9. **Persist (strict ordering contract)** — `save_message(bot_user, llm_response, ...)` **must run AFTER the exec-report HTML has been appended to `llm_response`**, not before. This is the only reason reloading the chat history restores the per-agent tables verbatim. The ordering inside `process_llm_response()` is therefore: (a) strip `END-RESPONSE` and artifacts, (b) append exec-report HTML, (b2) append the **Ask-Execs denial banner** if `exec_report_denied` is present (see below), (c) **then** `save_message`, (d) broadcast over WebSocket. *(An earlier revision ran an LLM SUCCESS/FAILURE classification of the prose answer here; that step and its classifier `answer_analizer.py` were removed 2026-07-06.)* Moving `save_message` back above step (b) — as an earlier revision of the file did — silently breaks exec-report persistence across chat reloads while leaving the live-broadcast path working, which makes the regression invisible in manual testing until the user reloads the page. Do not reorder these steps. Since 2026-09-30 `save_message` also RETURNS the saved row's id and step (d) broadcasts it as `message_id`, so the answer card can offer **Drop**; the broadcast therefore depends on the save, which is one more reason the order is fixed. Because the tables and the denial banner are part of that ONE saved row, dropping an answer card removes its Exec Report tables with it — the tool runs themselves are not undone.
 
@@ -247,6 +247,7 @@ A lexer/parser turns the self-report into a typed AST (`SectionNode` → `KVNode
 | rule | fires on | verdict |
 |---|---|---|
 | R1 | no self-report at all | the exit code |
+| R1.logged_error | no self-report, exit code 0 or unknown, but the agent's own log holds an ERROR line or a `NOTHING DONE: ` line | **FAILED** |
 | R2 | the agent declares `error` / `failed` (`AGENT_ERROR_STATUSES`) | **FAILED** |
 | R3 | `refused` / `not_found` / `not_unique` / `engine_unavailable` … (`WORK_NOT_DONE_STATUSES`) — the work did NOT happen | **FAILED** |
 | R3b | the output is degraded/compromised — `tokens_only`, `compiled_with_errors`, `operator_required` … (`WORK_DEGRADED_STATUSES`) | **FAILED** |
@@ -261,10 +262,23 @@ A lexer/parser turns the self-report into a typed AST (`SectionNode` → `KVNode
 | R6 | a non-zero `errors:` count (`"0"` is **not** a failure) | **FAILED** |
 | R7 | nothing decisive + non-zero exit | **FAILED** |
 | R7b | the agent names an intact completion — `ok`, `completed`, `sent`, `created` … (`WORK_COMPLETED_STATUSES`) | **SUCCESS** |
+| R7c.logged_error | a self-report without any `status:`, exit code 0, and an error in the agent's own log | **FAILED** |
 | R8b | a non-empty `status:` token belongs to no vocabulary | fail-open **SUCCESS**, with the unknown token named in the rule evidence |
 | R8 | no failure signal found | **SUCCESS** |
+| R0.still_running | the run has not ended | neither: the row reads **RUNNING** |
+| R0.stopped | the run was stopped before it ended | neither: the row reads **STOPPED** |
+| R0.no_sign_of_life | the run has not ended and shows no sign of life | **FAILED** |
 
 **R4 MUST outrank R5 and R6.** A linter that worked perfectly reports `status: invalid` **and** `success: False` **and** `errors: 2` in the same breath — the last two describe the **document**, not the agent. Testing them before R4 is precisely the bug this engine was written to kill.
+
+### A run that has not ended, and work that was only logged (v2.3.2, 2026-12-27)
+
+Two kinds of false green rows existed until v2.3.2:
+
+1. **A launch that was still running was green.** The launch call returns after a few seconds with `status="running"`, and the row was judged at that moment and never again. Now `mcp_agent._run_rows` remembers which rows belong to which `run_id`; every later look (`chat_agent_run_wait`, `_status`, `_log`, `_stop`) settles them through `_settle_run_rows()`; and `_settle_open_runs()` takes one last look before the report leaves. A run that is still going reads **RUNNING** and one that was stopped reads **STOPPED**. A run that was stuck when it was stopped stays red.
+2. **An agent that did nothing, or only logged its error, exited 0 and was green.** `read_own_log()` reads the agent's own log (up to 20 MB, else its excerpt) and `scan_log()` looks for an ERROR line, or for `NOTHING DONE: ` at any level.
+
+The agent's own `status:`, `success:` and `errors:` still decide first. A logged error counts only where the self-report says nothing (R1 and R7c). These lines never count: text inside a section body (a fetched page may hold the word ERROR), errors marked `⚠`, rulers, housekeeping lines (`PID file`, `Failed to start agent`, `Agent script not found`, `WAITING FOR AGENTS`, `Failed to remove status file`), and CRITICAL, which the monitors and Notifier use for a detection.
 
 ### Contract (do NOT weaken)
 
@@ -279,10 +293,13 @@ A lexer/parser turns the self-report into a typed AST (`SectionNode` → `KVNode
 - The status vocabulary has **exactly ONE definition**: five pairwise-disjoint sets in `agent_verdict.py`, united as `KNOWN_STATUSES`. `mcp_agent` aliases the shared definitions. Two copies would drift, and a drifted copy silently mis-colours rows. Do **NOT** re-inline it.
 - `agent/test_status_vocabulary.py` statically scans every shipping pool-agent source, extracts literal status tokens, rejects unknown/malformed/duplicated classifications, and rejects numeric exit-code variables interpolated into `status:`. Kuberneter is the canonical corrected shape: `returncode: <number>`, `success: true|false`, `status: ok|failed`.
 - Stdlib only, and it imports nothing from `agent.*` — so it can never create an import cycle between `tools.py` and `mcp_agent.py` (both import it), and behaves identically frozen and from source.
+- **A row follows its run to the end (v2.3.2).** Never judge a row only when the agent is launched, and never paint an unfinished run green: RUNNING and STOPPED are neither success nor failure.
 
-Pinned by `agent/test_agent_verdict.py`, `agent/test_exec_report_verdict.py`, and `agent/test_status_vocabulary.py` (vocabulary shape, repository-wide token extraction, degraded results, completed results, unknown-token provenance, rule neutrality, and Kuberneter's numeric-status regression). Full story: `docs/claude/recent-fixes.md` (2026-08-06 origin; 2026-08-16 closed-vocabulary extension).
+Pinned by `agent/test_agent_verdict.py`, `agent/test_exec_report_verdict.py`, `agent/test_exec_report_green_rows.py` (v2.3.2: logged errors, unfinished runs, real agent runs), and `agent/test_status_vocabulary.py` (vocabulary shape, repository-wide token extraction, degraded results, completed results, unknown-token provenance, rule neutrality, and Kuberneter's numeric-status regression). Full story: `docs/claude/recent-fixes.md` (2026-08-06 origin; 2026-08-16 closed-vocabulary extension).
 
 **Corollary for agent authors**: your agent's `status:` field is load-bearing — it is read, not decoration. Reuse a token from `KNOWN_STATUSES`; put numeric process results under `returncode` or `exit_code`, never `status:`. If your agent is a **read-only diagnostic**, exit `0` and report the finding in `status` / `errors`; do **not** tie the process exit code to how clean the user's input was. See LaTeXer's `validate_tex` and Kuberneter's structured result for the canonical diagnostic and CLI examples.
+
+**When your agent does nothing, say so (v2.3.2).** If it exits 0 without doing the work, log one line with `NOTHING DONE: ` and the reason, or log the cause as an ERROR. Log as an ERROR only what made the work fail; an attempt that a later one repairs is a WARNING. Otherwise a row without a `status:` turns green.
 
 ## Styling contract
 
@@ -318,6 +335,8 @@ Then run `python manage.py test agent.tests.ExecReportCaptureTests` — the set 
 - `agent/test_agent_verdict.py` — pins the parser, original rules, **rule ORDER**, provenance, totality, and both call sites
 - `agent/test_status_vocabulary.py` — repository-wide AST guard for every pool-agent status token, all five vocabularies, degraded/completed/unknown behavior, and the Kuberneter status shape
 - `agent/test_exec_report_verdict.py` — the row-level regression that a completed diagnostic renders green
+- `agent/test_exec_report_green_rows.py` — 24 tests: logged errors and `NOTHING DONE: `, rows that follow their run, RUNNING / STOPPED, and real runs of Deleter, File-Extractor, File-Interpreter and Apirer
+- `agent/run_liveness.py` — how long a running agent has shown no sign of life (see `multi-turn.md` → *Waiting for an agent*)
 
 ## Desktop control and flow contracts — 2026-09-15
 

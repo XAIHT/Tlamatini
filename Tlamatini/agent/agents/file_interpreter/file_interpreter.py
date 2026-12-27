@@ -982,7 +982,7 @@ def main():
             excl_exts, excl_names = parse_exclusions(filetype_exclusions)
             files = apply_exclusions(files, excl_exts, excl_names)
             if not files:
-                logging.warning("⚠️ No files found to process.")
+                logging.warning("⚠️ NOTHING DONE: no files found to process.")
 
         if files:
             logging.info(f"📄 Processing {len(files)} file(s)...")

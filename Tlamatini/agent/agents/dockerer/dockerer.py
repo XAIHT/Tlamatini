@@ -448,6 +448,8 @@ def main():
 
         for attempt, cmd in enumerate(commands_to_try, 1):
             logging.info(f"🔧 Attempt {attempt}/{len(commands_to_try)} Command: {' '.join(cmd)}")
+            # A failed attempt is an ERROR only when no other command is left to try.
+            log_failure = logging.warning if attempt < len(commands_to_try) else logging.error
             
             try:
                 result = subprocess.run(
@@ -476,20 +478,20 @@ def main():
                     success = True
                     break  # Success! Break out of retry loop
                 else:
-                    logging.error(f"❌ Command failed with exit code: {exit_code}")
+                    log_failure(f"❌ Command failed with exit code: {exit_code}")
                     if attempt < len(commands_to_try):
                         logging.info("🔄 Falling back to next command...")
 
             except subprocess.TimeoutExpired:
-                logging.error("❌ Command timed out after 300 seconds")
+                log_failure("❌ Command timed out after 300 seconds")
                 if attempt < len(commands_to_try):
                     logging.info("🔄 Falling back to next command...")
             except FileNotFoundError:
-                logging.error(f"❌ Executable '{cmd[0]}' not found. Is it installed and on PATH?")
+                log_failure(f"❌ Executable '{cmd[0]}' not found. Is it installed and on PATH?")
                 if attempt < len(commands_to_try):
                     logging.info("🔄 Falling back to next command...")
             except Exception as e:
-                logging.error(f"❌ Command execution failed: {e}")
+                log_failure(f"❌ Command execution failed: {e}")
                 if attempt < len(commands_to_try):
                     logging.info("🔄 Falling back to next command...")
 

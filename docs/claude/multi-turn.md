@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Multi-Turn Mode, Create Flow, Parametrizer Sections
 
-> Latest released version: **[v2.3.1](../changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](../changes/2026-12-27-v2.3.2.md)**.
+
+## v2.3.2 — She waits until the agent finishes
+
+Tlamatini now waits for an agent until it finishes. If the agent shows no sign of life for three minutes, she stops waiting and tells you; you can change that limit in `config.json`. A green row in the Exec Report now means the work was done, and an agent that has not ended reads RUNNING or STOPPED. [Release notes](../changes/2026-12-27-v2.3.2.md)
 
 ## v2.3.1 — Compact mode uses the agents you ticked
 
@@ -313,6 +317,38 @@ Every model call inside the Multi-Turn executor — `MultiTurnToolAgentExecutor`
 ## The Model Brain in the tool loop (2026-10-08, `v1.76.0`)
 
 While the Model Brain is on (`model_brain: auto`, the default), `mcp_agent.py` builds the Multi-Turn executor's model as `model_brain_chat.BrainChatOllama`, with the sampling, `think` level and `num_ctx` that `agent/model_brain.py` planned for THAT model (see `architecture.md` → *The Model Brain*). Inside one answer, between tool calls, the model gets its own earlier reasoning back (`thinking`, kept on the `AIMessage` as `reasoning_content`), as reasoning models require; it is dropped across user turns. The context gauge counts that reasoning. The per-attempt watchdog of *Self-healing model steps* is unchanged; only the first-chunk / stall clocks (`llm_liveness.py`) were erased, because a long think is not a failure.
+
+---
+
+## Waiting for an agent — until it finishes, or shows no sign of life (v2.3.2, 2026-12-27)
+
+`chat_agent_run_wait(run_id)` used to give up after 120 s. Agents that use a local model need longer: in a real chat Image-Interpreter worked for 8 minutes and Video-Analyzer for 4, both finished, and the chat had already stopped waiting. Now one call waits until the run ends. Angela's rule for a stuck agent: **three minutes without a sign of life**, and the three minutes are a setting.
+
+| `config.json` | Default | Meaning |
+|---|---|---|
+| `chat_agent_run_wait_hang_seconds` | 180 | No sign of life for this long ends the wait; `0` turns the check off |
+| `chat_agent_run_wait_max_seconds` | 1800 | Longest total wait for one agent in one request, over all its waits |
+
+**What counts as a sign of life** (`agent/run_liveness.py`, psutil): the agent's log grew or changed; its process, or a child of it, used the processor (0.10 s in 15 s), moved data (64 KB in 15 s), started or ended; or a program on this computer that it is connected to is working, such as Ollama running the local model. An agent that waits for a slow model is silent itself, so the last one is what tells slow from stuck. A process that cannot be measured counts as alive, and so does an agent connected to Tlamatini herself (a visible terminal).
+
+| `wait_ended` | What happened | What the `message` tells the model |
+|---|---|---|
+| `finished` | The run ended | Its result, or that the work was not done |
+| `no_sign_of_life` | Silent for the hang limit | Tell the user; close the agent only if the user asks |
+| `total_limit` | The longest total wait was reached | Say that it is still working |
+| `cancelled` / `steer` | Cancel, or a new message from the user | Stop, or read the message first |
+| `time_limit` | A limit the user named | Say that it is still working |
+
+Contracts (do NOT weaken):
+
+1. **Slow is not stuck.** Only silence ends the wait early, and it is measured once more right before the agent is called silent.
+2. **Nothing is killed.** The wait ends; the agent stays as it is until the user decides.
+3. **Never report what was not read.** Every unfinished `message` says so.
+4. **No endless looking.** The third look at an agent that shows no sign of life ends the request (`mcp_agent._count_gave_up_look`).
+5. **Silence that is the job is not a hang.** `runs_until_stopped` in the agent's `ChatWrappedAgentSpec` marks agents that watch and never finish (Monitor-Log, Monitor-Netstat, RecMailer): one wait returns after two minutes with what was seen. `quiet_while_waiting` marks agents whose job is to wait (Sleeper, Asker).
+6. **The tool description forbids `max_seconds`** unless the user named a limit; `prompt.pmt` says the same.
+
+Every wait writes `[RUN-WAIT] run <id> (<agent>): <wait_ended> after N s …` to `tlamatini.log`. Coverage: `agent/test_run_liveness.py` (28 tests). How a row shows a run that has not ended: `exec-report.md` → *A run that has not ended*.
 
 ---
 

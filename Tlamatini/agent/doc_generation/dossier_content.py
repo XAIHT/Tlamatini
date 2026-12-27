@@ -356,7 +356,7 @@ def build_chapters(f: dict) -> list[Chapter]:
             points=[
                 ("Step-by-Step", "One concrete action at a time; she waits for your READY or output."),
                 ("Ask Execs", "A human Proceed/Deny gate before each risky step."),
-                ("Exec Report", "One table per agent family, one row per real tool call."),
+                ("Exec Report", "One row per real tool call, true until its run ends."),
                 ("ACPX", "Adds the external coding-agent and Skill tools to the surface."),
             ], deck="split"),
         Section("healing", "SELF-HEALING", "Never hang, never discard, never lie",
@@ -372,6 +372,9 @@ def build_chapters(f: dict) -> list[Chapter]:
                 "work: the Create Flow button and the Exec Report survive, and the answer says what happened.",
                 "Recovery is narrated live. Status lines such as “Tactic #3 … I will NOT hang” stream "
                 "into the chat as they happen, and a SELF-HEALING NOTE opens the final answer.",
+                "Waiting for an agent works the same way. She waits until it finishes, because an agent that uses a "
+                "local model can need many minutes. Only silence ends the wait: three minutes in which its log, its "
+                "processes and the local programs it talks to all did nothing. She tells you, and closes nothing.",
             ],
             callout=("Real bugs are not hidden",
                      "Only transient failures — timeouts, resets, HTTP 429 and 5xx — trigger new "
@@ -458,9 +461,13 @@ def build_chapters(f: dict) -> list[Chapter]:
                 "A read-only diagnostic that reports a problem has succeeded, because the finding is the "
                 "deliverable. Degraded work, work not done and agent errors stay red. A red row therefore "
                 "means that no clean requested deliverable exists, never merely that a check found something.",
+                "A row follows its run to the end. If the answer is written while an agent is still working, the row "
+                "reads RUNNING; if the agent was stopped, it reads STOPPED. An agent that gives no status of its own "
+                "and logs an error, or logs `NOTHING DONE`, gets a red row even though it exited with code 0.",
             ],
             table={"columns": ["Rule", "Fires when", "Verdict"], "widths": [0.10, 0.66, 0.24], "rows": [
                 ["R1", "The agent wrote no self-report", "Exit code decides"],
+                ["R1, R7c", "No status, and the agent's own log holds an error or NOTHING DONE", "FAILED"],
                 ["R2", "The agent declares error or failed", "FAILED"],
                 ["R3", "Work not done: refused, not_found, engine_unavailable …", "FAILED"],
                 ["R3b", "Degraded: tokens_only, compiled_with_errors, operator_required …", "FAILED"],
@@ -471,6 +478,8 @@ def build_chapters(f: dict) -> list[Chapter]:
                 ["R7b", "A named completion: ok, created, sent …", "SUCCESS"],
                 ["R8b", "A status token outside the vocabulary", "SUCCESS, flagged"],
                 ["R8", "No failure signal at all", "SUCCESS"],
+                ["R0", "The run has not ended, or was stopped", "RUNNING, STOPPED"],
+                ["R0", "The run shows no sign of life", "FAILED"],
             ]},
             callout=("Why R4 outranks R5 and R6",
                      "A linter that worked perfectly reports `status: invalid`, `success: False` and "
@@ -1709,6 +1718,8 @@ def build_chapters(f: dict) -> list[Chapter]:
                 ["unified_agent_max_iterations", "4096", "Upper bound on Multi-Turn tool-loop turns."],
                 ["unified_agent_llm_step_timeout_seconds", "900", "Watchdog for one model attempt."],
                 ["llm_client_timeout_seconds", "600", "How long one model call may take."],
+                ["chat_agent_run_wait_hang_seconds", "180", "Wait for an agent ends after this silence; 0 is off."],
+                ["chat_agent_run_wait_max_seconds", "1800", "Longest total wait for one agent in one request."],
                 ["model_brain", "auto", "Tunes each model from formal sources; off restores the legacy sampler."],
                 ["ollama_repeat_penalty", "1.2", "Legacy sampler, sent only when model_brain is off."],
                 ["ollama_num_ctx", "1048576", "Legacy requested window; the brain clamps it to the real one."],
@@ -1822,7 +1833,7 @@ def build_chapters(f: dict) -> list[Chapter]:
     ])
 
     release = Chapter("release", "VIII", "Current Release",
-        f"Latest released version {f['version']} — Compact mode uses your ticked agents.",
+        f"Latest released version {f['version']} — she waits until the agent finishes.",
         accent="gold", sections=[
         Section("release188", "CARRIED FROM v1.88.0", "Terminals you can watch, and a private release that carries your data",
             "Tlamatini v1.88.0 introduced Terminater; its tag was created on October 20.",

@@ -30,7 +30,7 @@ from .chat_agent_registry import (
     agent_row_name,
     WRAPPED_CHAT_AGENT_SPECS,
 )
-from .config_loader import get_config_value
+from .config_loader import get_config_value, get_int_config_value
 from .agents.model_settings import FIELDS as MODEL_FIELDS, resolve_agent_models
 from .chat_agent_runtime import (
     RUNNING_STATUSES,
@@ -48,6 +48,7 @@ from .chat_agent_runtime import (
 )
 from .imaging.image_interpreter import opus_analyze_image, qwen_analyze_image
 from . import agent_verdict
+from . import run_liveness
 from .global_state import get_request_state, global_state
 from .models import Agent, AgentProcess
 from .path_guard import validate_tool_path
@@ -3432,7 +3433,15 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
         spec.poll_window_seconds if spec.long_running
         else max(spec.poll_window_seconds, 90)
     )
-    run = wait_briefly_for_initial_state(run, seconds=_initial_wait_seconds)
+    _wait_ended = ""
+
+    def _stop_the_initial_wait() -> bool:
+        nonlocal _wait_ended
+        _wait_ended = _run_wait_blocker(run, spec)
+        return bool(_wait_ended)
+
+    run = wait_briefly_for_initial_state(
+        run, seconds=_initial_wait_seconds, should_stop=_stop_the_initial_wait)
     payload = serialize_chat_agent_run(run, include_log_excerpt=True)
     payload["tool"] = spec.tool_name
     payload["display_name"] = spec.display_name
@@ -3443,8 +3452,7 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
     # LLM does not have to parse the log_excerpt to discover the agent's
     # primary output. Existing keys are NOT overwritten — this is purely
     # additive. Safe for canvas behaviour because the agent itself emits
-    # the same block to its own log unchanged.
-    _maybe_promote_section_fields_to_payload(payload, spec)
+    # the same block to its own log unchanged. (_judge_run_payload does it.)
 
     # ── DETERMINISTIC VERDICT (agent_verdict.py) ──
     # The child's exit code is ONE BIT and it is routinely wrong about what
@@ -3455,7 +3463,9 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
     # only for a proven-completed diagnostic -- repairing the `status` that
     # the exit code had wrongly set to "failed". `process_status` keeps the
     # process view, so NOTHING is lost. See agent_verdict.py for the contract.
-    agent_verdict.reconcile_payload_verdict(payload)
+    if _wait_ended and run.status in RUNNING_STATUSES:
+        payload["wait_ended"] = _wait_ended
+    _judge_run_payload(payload, spec)
 
     logger.info("[tools._launch_wrapped_chat_agent] ===== LAUNCH RESULT =====")
     logger.info("[tools._launch_wrapped_chat_agent]   run_id      = %s", run.runId)
@@ -3483,9 +3493,11 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
         payload["retryable"] = False
     elif run.status == "running":
         payload["message"] = (
-            f"{spec.display_name} started in an isolated runtime copy and is still running. "
-            "Use chat_agent_run_status, chat_agent_run_log, and chat_agent_run_stop with this run_id."
+            f"{spec.display_name} started in an isolated runtime copy. "
+            + _unfinished_run_message(run, spec, _wait_ended)
         )
+    elif run.status == "completed" and payload.get("verdict") == "failed":
+        payload["message"] = _work_not_done_message(payload, spec)
     elif run.status == "completed":
         payload["message"] = f"{spec.display_name} completed in the isolated runtime copy."
     elif run.status == "failed" and spec.template_dir in {"mouser", "keyboarder"}:
@@ -4555,7 +4567,9 @@ def chat_agent_run_status(run_id: str) -> str:
             "status": "error",
             "message": f"Wrapped chat-agent run '{normalized}' was not found.",
         })
-    return _tool_output(serialize_chat_agent_run(run, include_log_excerpt=True))
+    payload = serialize_chat_agent_run(run, include_log_excerpt=True)
+    _finish_run_payload(payload, run)
+    return _tool_output(payload)
 
 
 @tool
@@ -4572,6 +4586,7 @@ def chat_agent_run_log(run_id: str) -> str:
         })
     payload = serialize_chat_agent_run(run, include_log_excerpt=False)
     payload["log_excerpt"] = tail_runtime_log(run.logPath)
+    _finish_run_payload(payload, run)
     return _tool_output(payload)
 
 
@@ -4589,6 +4604,7 @@ def chat_agent_run_stop(run_id: str) -> str:
         })
     termination = stop_chat_agent_run(run)
     payload = serialize_chat_agent_run(run, include_log_excerpt=True)
+    _judge_run_payload(payload, _wrapped_spec_for_run(run))
     payload["stopped_pids"] = termination["stopped_pids"]
     payload["surviving_pids"] = termination["surviving_pids"]
     payload["errors"] = termination["errors"]
@@ -5220,26 +5236,178 @@ def window_present(title: str) -> str:
         })
 
 
+#: Seconds without any sign of life before a run is reported as stuck (Angela: three
+#: minutes, configurable).  config.json: chat_agent_run_wait_hang_seconds; 0 turns it off.
+_RUN_WAIT_HANG_SECONDS = 180
+#: Longest total wait for ONE run, however many times it is waited for.
+#: config.json: chat_agent_run_wait_max_seconds.
+_RUN_WAIT_TOTAL_SECONDS = 1800
+#: One wait on an agent that watches something and never finishes by itself.
+_RUN_WAIT_WATCHER_SECONDS = 120
+_RUN_WAIT_MAX_POLL_SECONDS = 5
+
+
+def _run_wait_limits(spec) -> tuple:
+    """``(hang_seconds, total_seconds)`` for this agent; 0 = no hang check."""
+    hang = get_int_config_value("chat_agent_run_wait_hang_seconds", _RUN_WAIT_HANG_SECONDS, minimum=0)
+    total = get_int_config_value("chat_agent_run_wait_max_seconds", _RUN_WAIT_TOTAL_SECONDS, minimum=1)
+    if getattr(spec, "runs_until_stopped", False) or getattr(spec, "quiet_while_waiting", False):
+        hang = 0
+    return hang, total
+
+
+def _wrapped_spec_for_run(run):
+    """The registry entry of the agent behind this run, or None."""
+    template_dir = str(getattr(run, "templateAgentDir", "") or "")
+    for candidate in WRAPPED_CHAT_AGENT_SPECS:
+        if candidate.template_dir == template_dir:
+            return candidate
+    return None
+
+
+def _run_wait_interruption() -> str:
+    """``cancelled`` / ``steer`` when the user wants attention now, else an empty string."""
+    if _googler_search_cancelled():
+        return "cancelled"
+    try:
+        from . import steering
+        box = steering.get_box(get_request_state("cancel_user_id"))
+        # Without steps nobody reads the message before the answer, so there is no hurry.
+        if box is not None and box.reads_at_steps and box.pending():
+            return "steer"
+    except Exception:
+        pass
+    return ""
+
+
+def _run_gave_up(run, spec) -> str:
+    """Look at an unfinished run: ``no_sign_of_life`` / ``total_limit``, or an empty string."""
+    hang_seconds, total_seconds = _run_wait_limits(spec)
+    watch = run_liveness.watch_for(run)
+    silent = watch.silent_seconds(getattr(run, "pid", None), limit=hang_seconds,
+                                  request=get_request_state("cancel_run_epoch"))
+    if hang_seconds and silent >= hang_seconds:
+        return "no_sign_of_life"
+    return "total_limit" if watch.waited_seconds >= total_seconds else ""
+
+
+def _run_wait_blocker(run, spec) -> str:
+    """Why this wait must end although the run has not finished, or an empty string."""
+    return _run_wait_interruption() or _run_gave_up(run, spec)
+
+
+def _unfinished_run_message(run, spec, ended: str) -> str:
+    """What the model must do about a run that is still open."""
+    name = getattr(spec, "display_name", "") or getattr(run, "templateAgentDir", "") or "The agent"
+    not_read = "It has NOT finished: never describe a result you have not read."
+    if ended == "no_sign_of_life":
+        return (
+            f"{name} looks STUCK: for {_run_wait_limits(spec)[0]} seconds it used no processor, moved no data, wrote "
+            "nothing to its log, and no local model was working for it. Stop waiting for it and do not "
+            f"launch it again. Tell the user plainly that {name} looks stuck and that it is still open, and "
+            "show the last lines of log_excerpt. Call chat_agent_run_stop only if the user asks you to stop "
+            f"it. {not_read}"
+        )
+    if ended == "total_limit":
+        return (
+            f"{name} is still working, but this run has reached the longest total wait. Do not wait for it "
+            "again now. Tell the user that it is still running and that they can ask you for its result "
+            f"later. {not_read}"
+        )
+    if ended == "cancelled":
+        return f"The user pressed Cancel. {name} was left running. {not_read}"
+    if ended == "steer":
+        return (
+            f"The user wrote to you while you waited, so the wait ended. Read that message first. {name} is "
+            f"still running; wait for it again if its result is still needed. {not_read}"
+        )
+    if getattr(spec, "runs_until_stopped", False):
+        return (
+            f"{name} watches until it is stopped, so it never finishes by itself. log_excerpt shows what it "
+            "has seen so far. Call chat_agent_run_stop when it is no longer needed."
+        )
+    return (
+        f"{name} is still running. Call chat_agent_run_wait with this run_id and WITHOUT max_seconds: it "
+        f"returns as soon as the agent finishes. {not_read}"
+    )
+
+
+def _judge_run_payload(payload: dict, spec) -> None:
+    """Add the agent's own report and the verdict to a run payload. Never raises.
+
+    The launch, the wait and every later look at a run judge it here, so a row
+    of the Exec Report shows how the run ENDED, not how it started.
+    """
+    try:
+        if spec is not None:
+            _maybe_promote_section_fields_to_payload(payload, spec)
+        agent_verdict.reconcile_payload_verdict(payload)
+    except Exception as exc:  # noqa: BLE001 - a verdict must never break the call
+        logger.warning("[RUN-VERDICT] could not judge run %s: %s", payload.get("run_id"), exc)
+
+
+def _work_not_done_message(payload: dict, spec) -> str:
+    """What the model reads when an agent ended normally without a good result."""
+    return (
+        f"{getattr(spec, 'display_name', '') or 'The agent'} finished, but not with a good result: "
+        f"{payload.get('verdict_reason') or 'see log_excerpt'}. Read log_excerpt for the cause. "
+        "Correct the request before you call the tool again, or tell the user what is missing. "
+        "Never tell the user that it worked."
+    )
+
+
+def look_at_chat_agent_run(run_id: str):
+    """The judged payload of a run as it is NOW, or None when there is no such run."""
+    run = get_chat_agent_run(_normalize_run_id(run_id))
+    if run is None:
+        return None
+    payload = serialize_chat_agent_run(run, include_log_excerpt=True)
+    _finish_run_payload(payload, run)
+    return payload
+
+
+def _finish_run_payload(payload: dict, run) -> None:
+    """Verdict and advice for a caller that looked at a run after its launch."""
+    _note_unfinished_run(payload, run)
+    spec = _wrapped_spec_for_run(run)
+    _judge_run_payload(payload, spec)
+    if (str(payload.get("process_status") or "").lower() == "completed"
+            and payload.get("verdict") == "failed"
+            and getattr(spec, "template_dir", "") != "torrenter"):
+        payload["message"] = _work_not_done_message(payload, spec)
+
+
+def _note_unfinished_run(payload: dict, run) -> None:
+    """Tell a caller that only LOOKED at a running agent what to do about it."""
+    if str(getattr(run, "status", "") or "").lower() not in RUNNING_STATUSES:
+        return
+    spec = _wrapped_spec_for_run(run)
+    ended = _run_gave_up(run, spec)
+    if ended:
+        payload["wait_ended"] = ended
+    payload["message"] = _unfinished_run_message(run, spec, ended)
+
+
 @tool
-def chat_agent_run_wait(run_id: str, max_seconds: int = 120, poll_interval_seconds: int = 2) -> str:
-    """Block until a chat-agent run finishes, OR ``max_seconds`` elapses.
+def chat_agent_run_wait(run_id: str, max_seconds: int = 0, poll_interval_seconds: int = 2) -> str:
+    """Wait until a chat-agent run FINISHES, then return its final result.
 
-    Sister tool to ``chat_agent_run_status`` / ``chat_agent_run_log`` /
-    ``chat_agent_run_stop``. Use this INSTEAD of looping
-    ``chat_agent_run_status`` calls when you launched a long-running wrapped
-    chat-agent (image_interpreter, crawler, etc.) and only need the final
-    result. One call replaces a 5+ iteration polling loop.
+    Use this for every wrapped chat-agent that returned ``status="running"``.
+    ONE call is enough: it returns as soon as the agent finishes, however long
+    the agent needs. Never loop ``chat_agent_run_status`` for this.
 
-    Returns the same JSON envelope as ``chat_agent_run_status`` once the run
-    has finished (or once the timeout fires — in that case the run is still
-    running and ``status`` will be ``"running"``; the LLM should call
-    ``chat_agent_run_stop`` if it wants to give up, or ``chat_agent_run_wait``
-    again with a longer timeout).
+    DO NOT PASS ``max_seconds`` unless the user named a time limit. Agents that
+    use a local model often need several minutes.
+
+    The wait also ends by itself when the agent shows no sign of life (it looks
+    stuck), when the user presses Cancel or writes to you, and after the longest
+    total wait. Then ``status`` is still ``"running"``: read ``message``, it says
+    what to do, and never describe a result you have not read.
 
     Input:
     - run_id: full run_id or short prefix returned by the launching tool.
-    - max_seconds: hard upper bound on the wait (default 120, max 600).
-    - poll_interval_seconds: server-side poll cadence (default 2; min 1).
+    - max_seconds: ONLY a limit the user named, in seconds. Leave it out otherwise.
+    - poll_interval_seconds: how often to look (default 2, at most 5).
     """
     normalized = _normalize_run_id(run_id)
     run = get_chat_agent_run(normalized)
@@ -5249,16 +5417,21 @@ def chat_agent_run_wait(run_id: str, max_seconds: int = 120, poll_interval_secon
             "message": f"Wrapped chat-agent run '{normalized}' was not found.",
         })
     try:
-        max_s = max(1, min(int(max_seconds), 600))
-    except Exception:
-        max_s = 120
+        asked_seconds = max(0, int(max_seconds or 0))
+    except (TypeError, ValueError):
+        asked_seconds = 0
     try:
-        poll_s = max(1, int(poll_interval_seconds))
-    except Exception:
+        poll_s = max(1, min(int(poll_interval_seconds), _RUN_WAIT_MAX_POLL_SECONDS))
+    except (TypeError, ValueError):
         poll_s = 2
-    elapsed = 0
+    spec = _wrapped_spec_for_run(run)
+    hang_seconds, total_seconds = _run_wait_limits(spec)
+    if not asked_seconds and getattr(spec, "runs_until_stopped", False):
+        asked_seconds = _RUN_WAIT_WATCHER_SECONDS
     import time as _time
-    while elapsed < max_s:
+    started = _time.monotonic()
+    ended = "finished"
+    while True:
         # Ask the OPERATING SYSTEM whether the child is alive -- do NOT merely
         # re-read the DB row. Nothing writes ChatAgentRun.status while a child
         # runs; only reconcile_chat_agent_run() ever polls the process and
@@ -5274,10 +5447,30 @@ def chat_agent_run_wait(run_id: str, max_seconds: int = 120, poll_interval_secon
         run = reconcile_chat_agent_run(run)
         if str(run.status or "").lower() not in RUNNING_STATUSES:
             break
+        ended = _run_wait_blocker(run, spec)
+        if ended:
+            break
+        if asked_seconds and _time.monotonic() - started >= asked_seconds:
+            ended = "time_limit"
+            break
+        ended = "finished"
         _time.sleep(poll_s)
-        elapsed += poll_s
+    waited = _time.monotonic() - started
+    logger.info("[RUN-WAIT] run %s (%s): %s after %.0f s (hang check %s s, longest total wait %s s)",
+                getattr(run, "runId", normalized), getattr(spec, "template_dir", "?"), ended, waited,
+                hang_seconds, total_seconds)
     payload = serialize_chat_agent_run(run, include_log_excerpt=True)
-    payload["waited_seconds"] = elapsed
+    payload["waited_seconds"] = int(round(waited))
+    payload["wait_ended"] = ended
+    if ended == "finished":
+        run_liveness.forget(run)
+    else:
+        payload["message"] = _unfinished_run_message(run, spec, ended)
+    _judge_run_payload(payload, spec)
+    if (ended == "finished" and str(run.status or "").lower() == "completed"
+            and payload.get("verdict") == "failed"
+            and getattr(spec, "template_dir", "") != "torrenter"):
+        payload["message"] = _work_not_done_message(payload, spec)
     return _tool_output(payload)
 
 

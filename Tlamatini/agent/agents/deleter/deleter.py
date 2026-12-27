@@ -340,6 +340,8 @@ def perform_delete_operations(files_to_delete: List[str], recursive: bool = Fals
                     total_failed += 1
 
     logging.info(f"✅ Deletion Completed. Success: {total_success}, Failed: {total_failed}, Refused: {total_refused}")
+    if not total_success:
+        logging.warning(f"⚠️ NOTHING DONE: nothing was deleted ({total_failed} failed, {total_refused} refused, the rest not found or excluded).")
 
 
 def check_log_for_event(log_path: str, offset: int, event_string: str) -> tuple:

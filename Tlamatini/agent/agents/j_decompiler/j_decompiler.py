@@ -478,7 +478,7 @@ def main():
         logging.info(f"📋 Found {len(files)} file(s) to decompile")
 
         if not files:
-            logging.info("ℹ️ No files found matching the patterns — nothing to decompile.")
+            logging.warning("⚠️ NOTHING DONE: no files matched the patterns, so nothing was decompiled.")
         else:
             success_count = 0
             fail_count = 0

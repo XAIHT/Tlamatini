@@ -815,6 +815,8 @@ def main():
         files = resolve_files(path_filenames, recursive=recursive)
         excl_exts, excl_names = parse_exclusions(filetype_exclusions)
         files = apply_exclusions(files, excl_exts, excl_names)
+        if not files:
+            logging.warning("⚠️ NOTHING DONE: no files found to extract.")
         files_extracted = 0
         files_failed = 0
 

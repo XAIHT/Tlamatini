@@ -2150,6 +2150,12 @@ body.resizing-vertical iframe {
     background-color: #3a1f1f !important;
 }
 
+/* RUNNING / STOPPED: the run has no result, so it is neither green nor red. */
+.exec-report-unfinished {
+    color: #ffd27d;
+    background-color: #3a321f !important;
+}
+
 .exec-report-cmd {
     margin: 0;
     padding: 0.5rem 0.65rem;

@@ -72,6 +72,7 @@ between ``tools.py`` and ``mcp_agent.py`` (both import it).
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
@@ -443,6 +444,90 @@ def parse_section(text: str) -> Optional[SectionNode]:
         return None
 
 
+_LOG_LINE_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:[,.]\d+)? - (?P<level>[A-Z]+) - (?P<message>.*)$")
+_NOTHING_DONE_RE = re.compile(r"^\W*NOTHING DONE: ")
+_SECTION_START_RE = re.compile(r"^INI_SECTION_(?P<type>\w+)<<<\s*$")
+#: ERROR lines about the agent's own housekeeping or about the NEXT agents.
+#: They say nothing about whether this agent did its work.
+_HOUSEKEEPING_ERRORS = (
+    "PID file", "Failed to start agent", "Agent script not found", "WAITING FOR AGENTS",
+    "Failed to remove status file",
+)
+_LOG_BYTES_LIMIT = 20 * 1024 * 1024
+
+
+def _work_error(level: str, message: str) -> str:
+    """The message, when this log line says the agent's work failed, else ``""``."""
+    if _NOTHING_DONE_RE.match(message):
+        return message[:300]
+    if level != "ERROR" or message.startswith("\u26a0"):
+        return ""
+    if not any(ch.isalnum() for ch in message):             # a "=====" ruler
+        return ""
+    if any(part in message for part in _HOUSEKEEPING_ERRORS):
+        return ""
+    return message[:300]
+
+
+def scan_log(lines) -> tuple:
+    """``(section, error_line)`` of an agent's log, read line by line.
+
+    ``section`` is the LAST complete ``INI_SECTION`` block, header only.
+    ``error_line`` is the first line where the agent itself says its work
+    failed.  Many agents always exit 0, so the only place where a failure shows
+    is their own log: an ERROR line, or a ``NOTHING DONE:`` line at any level.
+
+    Skipped: what stands inside a section (a fetched page or an extracted log
+    file may be full of somebody else's ERROR lines), housekeeping lines, and
+    errors the agent marked with a warning sign because it went on.  CRITICAL is
+    not a failure: the monitors and Notifier use it for detections.
+    """
+    section, error_line = None, ""
+    kind, header, in_header = "", [], False
+    for line in lines:
+        line = line.rstrip("\r\n")
+        if kind:
+            if line.strip() == f">>>END_SECTION_{kind}":
+                section = parse_section(
+                    f"INI_SECTION_{kind}<<<\n" + "\n".join(header) + f"\n>>>END_SECTION_{kind}")
+                kind = ""
+            elif in_header and line.strip():
+                header.append(line)
+            else:
+                in_header = False
+            continue
+        match = _LOG_LINE_RE.match(line)
+        if not match:
+            continue
+        message = match.group("message").strip()
+        start = _SECTION_START_RE.match(message)
+        if start:
+            kind, header, in_header = start.group("type"), [], True
+        elif not error_line:
+            error_line = _work_error(match.group("level"), message)
+    return section, error_line
+
+
+def read_own_log(log_path, excerpt: str = "") -> tuple:
+    """:func:`scan_log` over the whole log file, else over the excerpt.
+
+    The excerpt is only the end of the log: a long answer pushes the agent's
+    status out of it, and it may start in the middle of a section.  So the file
+    is preferred.  Never raises.
+    """
+    try:
+        if log_path and os.path.getsize(log_path) <= _LOG_BYTES_LIMIT:
+            with open(log_path, "r", encoding="utf-8", errors="replace") as handle:
+                return scan_log(handle)
+    except (OSError, TypeError, ValueError):
+        pass
+    try:
+        return scan_log((excerpt or "").splitlines())
+    except Exception:                                   # fail-open, always
+        return None, ""
+
+
 # =====================================================================
 # 4. INFERENCE ENGINE  --  ordered production rules over the AST
 # =====================================================================
@@ -458,11 +543,21 @@ def parse_section(text: str) -> Optional[SectionNode]:
 # breath -- the last two describe the DOCUMENT, not the agent.  Testing them
 # before R4 is exactly the bug this module was written to kill.
 
-def evaluate(section: Optional[SectionNode], exit_code: Optional[int] = None) -> Verdict:
-    """Decide whether the AGENT succeeded.  Deterministic and total."""
+def evaluate(section: Optional[SectionNode], exit_code: Optional[int] = None,
+             error_line: str = "") -> Verdict:
+    """Decide whether the AGENT succeeded.  Deterministic and total.
 
-    # -- R1: no self-report at all -> the process exit code is all we have.
+    ``error_line`` is what :func:`read_own_log` found.  It only decides when the
+    agent published no verdict of its own and the exit code says nothing (0).
+    """
+
+    # -- R1: no self-report at all -> the process exit code is all we have,
+    #        unless the agent wrote in its log that the work failed.
     if section is None or not section.header:
+        if error_line and exit_code in (None, 0):
+            return Verdict(False, "R1.logged_error",
+                           f"the agent did not do the work: {error_line}",
+                           error_line, "agent")
         if exit_code is None:
             return Verdict(True, "R1.no_signal", "no self-report and no exit code")
         if exit_code == 0:
@@ -545,6 +640,14 @@ def evaluate(section: Optional[SectionNode], exit_code: Optional[int] = None) ->
                        f"the agent completed the work ({status.value})",
                        str(status), "agent")
 
+    # -- R7c: no status at all, exit code 0, but the agent logged that the work
+    #         failed.  Prompter, Summarizer, Apirer, File-Interpreter and others
+    #         always exit 0 and publish no status; their failures were GREEN.
+    if error_line and status is None:
+        return Verdict(False, "R7c.logged_error",
+                       f"the agent did not do the work: {error_line}",
+                       error_line, "agent")
+
     # -- R8b: a status was reported that NO vocabulary knows.  The verdict is
     #         deliberately UNCHANGED -- fail-open is the contract, and an
     #         unrecognised token is not evidence of failure -- and the source
@@ -575,6 +678,27 @@ def _as_int(value) -> Optional[int]:
         return None
 
 
+#: Verdict words of a run that has no result to judge yet (or never will).
+UNFINISHED_VERDICTS = frozenset({"running", "stopped"})
+
+
+def _unfinished_verdict(payload: dict) -> Optional[tuple]:
+    """``(word, Verdict)`` for a run that did not finish by itself, else None."""
+    status = str(payload.get("status") or "").strip().lower()
+    if status == "stopped":
+        return ("stopped", Verdict(True, "R0.stopped",
+                                   "the run was stopped before it finished",
+                                   "status=stopped", "process"))
+    if status not in ("created", "running"):
+        return None
+    if payload.get("wait_ended") == "no_sign_of_life":
+        return ("failed", Verdict(False, "R0.no_sign_of_life",
+                                  "the agent shows no sign of life; it looks stuck",
+                                  "wait_ended=no_sign_of_life", "agent"))
+    return ("running", Verdict(True, "R0.still_running",
+                               "the agent has not finished yet", f"status={status}", "process"))
+
+
 def reconcile_payload_verdict(payload: dict) -> None:
     """Make a wrapped-agent payload tell the truth.  Mutates ``payload``.
 
@@ -601,9 +725,15 @@ def reconcile_payload_verdict(payload: dict) -> None:
         if not isinstance(payload, dict):
             return
         section = parse_section(payload.get("log_excerpt") or "")
-        verdict = evaluate(section, _as_int(payload.get("exit_code")))
-
-        payload["verdict"] = "ok" if verdict.ok else "failed"
+        unfinished = _unfinished_verdict(payload)
+        if unfinished:
+            payload["verdict"], verdict = unfinished
+        else:
+            own_section, error_line = read_own_log(
+                payload.get("log_path"), payload.get("log_excerpt") or "")
+            section = section or own_section
+            verdict = evaluate(section, _as_int(payload.get("exit_code")), error_line)
+            payload["verdict"] = "ok" if verdict.ok else "failed"
         payload["verdict_rule"] = verdict.rule
         payload["verdict_reason"] = verdict.reason
         payload["verdict_source"] = verdict.source
@@ -636,8 +766,8 @@ def classify_payload(payload: dict) -> Verdict:
             return Verdict(True, "R8.default", "not a dict")
 
         stamped = str(payload.get("verdict") or "").strip().lower()
-        if stamped in ("ok", "failed"):
-            return Verdict(stamped == "ok",
+        if stamped in ("ok", "failed") or stamped in UNFINISHED_VERDICTS:
+            return Verdict(stamped != "failed",
                            str(payload.get("verdict_rule") or "stamped"),
                            str(payload.get("verdict_reason") or ""),
                            str(payload.get("verdict_evidence") or ""),

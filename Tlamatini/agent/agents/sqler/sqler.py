@@ -193,6 +193,8 @@ def main():
                 logging.error(f"❌ Error executing script: {e}")
                 logging.error(traceback.format_exc())
                 conn.rollback()
+        else:
+            logging.warning("⚠️ NOTHING DONE: no 'script' configured, so no SQL was run.")
         
         cursor.close()
         conn.close()

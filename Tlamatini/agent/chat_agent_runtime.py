@@ -465,11 +465,14 @@ def tail_runtime_log(log_path: str, *, max_lines: int = 80, max_chars: int = 120
         return f"<log read error: {exc}>"
 
 
-def wait_briefly_for_initial_state(run: ChatAgentRun, *, seconds: int) -> ChatAgentRun:
+def wait_briefly_for_initial_state(run: ChatAgentRun, *, seconds: int, should_stop=None) -> ChatAgentRun:
+    """Wait up to ``seconds`` for the run to end; ``should_stop()`` may end the wait sooner."""
     deadline = time.time() + max(seconds, 0)
     while time.time() < deadline:
         reconcile_chat_agent_run(run)
         if run.status in FINAL_STATUSES:
+            return run
+        if should_stop is not None and should_stop():
             return run
         time.sleep(0.35)
     return reconcile_chat_agent_run(run)

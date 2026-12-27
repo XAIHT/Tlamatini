@@ -23,6 +23,14 @@ class ChatWrappedAgentSpec:
     security_hints: tuple[str, ...] = field(default_factory=tuple)
     poll_window_seconds: int = 8
     long_running: bool = False
+    # HOW ``chat_agent_run_wait`` TREATS THE RUN (2026-12-27). It waits until the run
+    # finishes, and gives up when the agent shows no sign of life (run_liveness.py).
+    # ``runs_until_stopped``: the agent watches something and never finishes by itself,
+    # so one wait returns after two minutes with what it has seen so far.
+    # ``quiet_while_waiting``: doing nothing IS its job (Sleeper sleeps, Asker waits for
+    # the user), so silence does not mean that it is stuck.
+    runs_until_stopped: bool = False
+    quiet_while_waiting: bool = False
     # Fields whose value MUST reach the agent BYTE-FOR-BYTE (Angela 2026-08-11).
     # The shared request parser is tuned for shell/SQL payloads: it collapses
     # ``\\`` -> ``\`` and doubled quotes. That is catastrophic for LaTeX (EVERY
@@ -372,6 +380,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
     ChatWrappedAgentSpec(
         key="asker",
         template_dir="asker",
+        quiet_while_waiting=True,
         tool_name="chat_agent_asker",
         tool_description="Chat-Agent-Asker",
         display_name="Asker",
@@ -980,6 +989,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
     ChatWrappedAgentSpec(
         key="monitor_log",
         template_dir="monitor_log",
+        runs_until_stopped=True,
         tool_name="chat_agent_monitor_log",
         tool_description="Chat-Agent-Monitor-Log",
         display_name="Monitor-Log",
@@ -993,6 +1003,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
     ChatWrappedAgentSpec(
         key="monitor_netstat",
         template_dir="monitor_netstat",
+        runs_until_stopped=True,
         tool_name="chat_agent_monitor_netstat",
         tool_description="Chat-Agent-Monitor-Netstat",
         display_name="Monitor Netstat",
@@ -1061,6 +1072,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
     ChatWrappedAgentSpec(
         key="recmailer",
         template_dir="recmailer",
+        runs_until_stopped=True,
         tool_name="chat_agent_recmailer",
         tool_description="Chat-Agent-Recmailer",
         display_name="RecMailer",
@@ -1264,6 +1276,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
     ChatWrappedAgentSpec(
         key="sleeper",
         template_dir="sleeper",
+        quiet_while_waiting=True,
         tool_name="chat_agent_sleeper",
         tool_description="Chat-Agent-Sleeper",
         display_name="Sleeper",

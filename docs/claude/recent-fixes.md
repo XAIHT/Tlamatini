@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.3.1](../changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](../changes/2026-12-27-v2.3.2.md)**.
+
+## v2.3.2 — She waits until the agent finishes
+
+Tlamatini now waits for an agent until it finishes. If the agent shows no sign of life for three minutes, she stops waiting and tells you; you can change that limit in `config.json`. A green row in the Exec Report now means the work was done, and an agent that has not ended reads RUNNING or STOPPED. [Release notes](../changes/2026-12-27-v2.3.2.md)
 
 ## v2.3.1 — Compact mode uses the agents you ticked
 
@@ -156,6 +160,30 @@ transport, but the website handles content; this route is not end-to-end or
 post-quantum encrypted. A physical English-account phone prompt, reload and approval
 display were confirmed; denial and cancellation remain pending. See the
 [usage, limits and evidence](../changes/2026-11-23-hosted-remote-prompts.md).
+
+## 2026-12-27 — She waits until the agent finishes, and a green row means the work was done (v2.3.2)
+
+- **Symptom.** In a real chat with a local model, `chat_agent_run_wait` gave up after 120 s while Image-Interpreter
+  (8 min) and Video-Analyzer (4 min) were still working; both finished. And the Exec Report showed green rows for
+  agents that had done nothing, had only logged an error, or were still running.
+- **Cause.** The wait had a fixed limit and never asked whether the agent was working. A row was judged once, when the
+  launch call returned, from the exit code or from a run that had not ended yet.
+- **Fix, the wait.** `agent/run_liveness.py` measures how long a run has shown no sign of life: its log, the processor
+  and data used by its process tree, and the local programs it is connected to (Ollama does the work while the agent
+  is silent). `chat_agent_run_wait` returns when the run ends, or after `chat_agent_run_wait_hang_seconds` (180, `0` =
+  off) without a sign of life, or after `chat_agent_run_wait_max_seconds` (1800) in total, or on Cancel or a new
+  message. `wait_ended` and `message` tell the model what happened. `runs_until_stopped` and `quiet_while_waiting` in
+  `ChatWrappedAgentSpec` mark the agents for which silence is normal. The third look at a silent agent ends the request.
+- **Fix, the rows.** `agent_verdict.py` reads the agent's own log: an ERROR line or `NOTHING DONE: ` makes a row
+  without a `status:` red (rules `R1.logged_error`, `R7c.logged_error`). Rows are tied to their `run_id` and settled at
+  every later look and once more before the report leaves (`_settle_run_rows`, `_settle_open_runs`); a run that has not
+  ended reads RUNNING or STOPPED. Nine agents now log their failures or `NOTHING DONE: `.
+- **Do NOT revert.** Slow is not stuck: never bring back a fixed limit, and never judge an agent by its own silence.
+  Nothing is killed by the wait. The agent's own status still wins over a logged error. Angela chose the three
+  minutes; they are a setting.
+- **Checked.** `agent.test_run_liveness` (28) and `agent.test_exec_report_green_rows` (24, with real agent runs), plus
+  the suites around them: 373 tests in English and 374 in Spanish. Not yet tried in a live chat.
+  See [v2.3.2](../changes/2026-12-27-v2.3.2.md).
 
 ## 2026-12-27 — Compact mode refused agents that were switched on (v2.3.1)
 

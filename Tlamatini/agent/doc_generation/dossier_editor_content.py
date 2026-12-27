@@ -282,6 +282,20 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release232", f"RELEASED · v{facts['version']}", "She waits until the agent finishes",
+                "An agent that uses a model on your own computer can need many minutes. Now she gives it that time.",
+                body=[
+                    "The wait for an agent has no fixed limit any more. It ends when the agent finishes. It also ends "
+                    "after three minutes without any sign of life, and then Tlamatini tells you that the agent looks "
+                    "stuck. A slow agent is not a stuck one: while Ollama works for it, it counts as alive.",
+                    "A green row in the Exec Report now means that the work was done. An agent that did nothing, or "
+                    "that only logged an error, gets a red row. One that has not ended reads RUNNING or STOPPED.",
+                ], deck_points=[
+                    ("Slow agents", "She waits until they finish."),
+                    ("Stuck agents", "Three silent minutes end the wait."),
+                    ("Your limit", "Change it in config.json; 0 turns it off."),
+                    ("Exec Report", "Green only when the work was done."),
+                ]),
         section("release210", f"RELEASED · v{facts['version']}", "Voice or text?",
                 "Send the same question twice, first with Mic and then by typing.",
                 body=[

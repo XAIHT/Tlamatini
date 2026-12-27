@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Agent Descriptions
 
-> Latest released version: **[v2.3.1](docs/changes/2026-12-27-v2.3.1.md)**.
+> Latest released version: **[v2.3.2](docs/changes/2026-12-27-v2.3.2.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 
