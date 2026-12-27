@@ -147,7 +147,9 @@
 .emx-row:is(:hover, :focus-visible), .ctb-row:is(:hover, :focus-visible) { border-color: var(--tlm-accent); box-shadow: none; }
 .emx-acc, .ctb-row.selected::before { background: var(--tlm-accent); }
 .emx-button-primary, .ctb-button-primary, .tlm-modal .tlm-btn.primary { color: var(--tlm-accent-ink); }
-#tlm-voice-save, #tlm-mic-save { color: var(--tlm-accent-ink); }
+.emx-button-secondary, .ctb-button-secondary { background: var(--tlm-dlg-btn-secondary); }
+.emx-button-secondary:hover, .ctb-button-secondary:hover { background: var(--tlm-dlg-btn-secondary-hover); }
+#tlm-voice-save, #tlm-voice-mode-save, #tlm-mic-save { color: var(--tlm-accent-ink); }
 .prompt-card { background: var(--tlm-surface); border-color: var(--tlm-line); border-radius: var(--tlm-radius); box-shadow: none; }
 .prompt-card::before { background: var(--tlm-accent); }
 .prompt-card:hover { background: var(--tlm-raised); border-color: var(--tlm-accent); transform: none; box-shadow: none; }
@@ -287,6 +289,16 @@
 
 .ui-dialog :is(.ui-button, .ui-dialog-buttonpane button):hover {
     background-color: var(--tlm-dlg-btn-secondary-hover);
+}
+
+/* The main button of a dialog that names it itself: buttons: [{ class: 'tlm-dlg-primary' }]. */
+.ui-dialog .ui-dialog-buttonpane button.tlm-dlg-primary {
+    background-color: var(--tlm-dlg-accent);
+    color: var(--tlm-accent-ink);
+}
+
+.ui-dialog .ui-dialog-buttonpane button.tlm-dlg-primary:hover {
+    background-color: var(--tlm-dlg-accent-hover);
 }
 
 .ui-dialog :is(.ui-button, .ui-dialog-buttonpane button):focus-visible {
@@ -713,13 +725,16 @@
 }
 
 .tlmpop-btn {
-    padding: 6px 16px;
-    border: none;
+    min-width: 98px;
+    padding: 8px 14px;
+    border: var(--tlm-dlg-border);
     border-radius: var(--tlm-dlg-radius-sm);
     background: var(--tlm-dlg-btn-secondary);
-    color: var(--tlm-dlg-text);
+    color: var(--tlm-dlg-title);
     font-family: var(--tlm-dlg-font);
     font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.2;
     cursor: pointer;
 }
 

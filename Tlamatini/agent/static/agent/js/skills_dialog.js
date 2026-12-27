@@ -109,11 +109,10 @@ function preRenderSkillsConfigureDialog(title, body, callbackOnContinue, callbac
         close: function () { document.body.style.overflow = ''; },
         create: function () {
             // Mirror the agent_page_dialogs.js pattern — apply the
-            // standardized teal-button CSS to Continue / Cancel at create
-            // time so the buttons match every other dialog in the app
+            // standardized teal-button CSS to Continue at create time
+            // (Cancel keeps the shared secondary look) so the buttons match every other dialog in the app
             // (Mcps, Tools, Agents, Backup-DB, Set-DB, Config-Models, ...).
             $(this).parent().find('.ui-dialog-buttonpane button:contains("Continue")').css(DIALOG_BUTTON_CSS);
-            $(this).parent().find('.ui-dialog-buttonpane button:contains("Cancel")').css(DIALOG_BUTTON_CSS);
         },
         buttons: makeDialogButtons(callbackOnContinue, callbackOnCancel)
     });

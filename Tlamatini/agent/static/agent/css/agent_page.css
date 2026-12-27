@@ -1074,19 +1074,19 @@ body.resizing-vertical iframe {
 .config-form-browse-btn {
     flex: 0 0 auto;
     padding: 0 14px;
-    font-family: 'Nunito', sans-serif;
-    font-size: 0.92em;
-    font-weight: 600;
-    color: #ffffff;
-    background-color: #55BBAA;
-    border: 1px solid #4aa093;
-    border-radius: 6px;
+    font-family: var(--tlm-dlg-font);
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--tlm-accent-ink);
+    background-color: var(--tlm-dlg-accent);
+    border: var(--tlm-dlg-border);
+    border-radius: var(--tlm-dlg-radius-sm);
     cursor: pointer;
     transition: background-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 
 .config-form-browse-btn:hover:not(:disabled) {
-    background-color: #4aa093;
+    background-color: var(--tlm-dlg-accent-hover);
 }
 
 .config-form-browse-btn:focus {
@@ -1504,7 +1504,7 @@ body.resizing-vertical iframe {
     min-width: 98px;
     background-color: var(--tlm-dlg-accent);
     border: var(--tlm-dlg-border);
-    color: #ffffff;
+    color: var(--tlm-accent-ink);
     font-family: var(--tlm-dlg-font);
     font-size: 0.88rem;
     font-weight: 700;
