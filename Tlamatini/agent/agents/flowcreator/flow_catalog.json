@@ -1440,7 +1440,7 @@
       "aliases": [
         "flowcreator"
       ],
-      "purpose": "Designs a workflow from your objective. It first selects from all 93 installed agent types, then uses their detailed instructions and current configuration/connection contracts to produce a .flw file. It checks references, branches, fields and Parametrizer mappings before publishing, with bounded repair for invalid plans. The generated flow remains reviewable before you run it; catalog coverage does not guarantee every external application or service is ready.",
+      "purpose": "Designs a workflow from your objective. It first selects from all 94 installed agent types, then uses their detailed instructions and current configuration/connection contracts to produce a .flw file. It checks references, branches, fields and Parametrizer mappings before publishing, with bounded repair for invalid plans. The generated flow remains reviewable before you run it; catalog coverage does not guarantee every external application or service is ready.",
       "config_schema": {
         "flow_filename": "str",
         "prompt": "str",
@@ -4813,6 +4813,70 @@
         "screen_line",
         "enter_pressed",
         "notes",
+        "response_body"
+      ],
+      "output_slots": {
+        "0": "target_agents"
+      },
+      "input_slots": {
+        "0": "source_agents"
+      },
+      "connection_fields": [
+        "source_agents",
+        "target_agents",
+        "output_agents",
+        "source_agent",
+        "target_agent",
+        "source_agent_1",
+        "source_agent_2",
+        "target_agents_a",
+        "target_agents_b",
+        "target_agents_l",
+        "target_agents_g"
+      ],
+      "no_input": false,
+      "no_output": false,
+      "singleton": false,
+      "long_running": false,
+      "never_starts_targets": false,
+      "special": ""
+    },
+    "tlamatini_controller": {
+      "display_name": "Tlamatini-Controller",
+      "aliases": [
+        "tlamatini_controller"
+      ],
+      "purpose": "Works Tlamatini's own chat page for you: ticks checkboxes, opens menus, changes models, fills in dialogs, presses buttons and reads facts such as the Usage credits. It follows your list of steps one by one, checks each one on the page and can decide with conditions (`if credits > 100`). It works in a single thread, only inside Tlamatini, and is always available in the chat, in Compact mode too. It never types passwords or answers permission requests for you.",
+      "config_schema": {
+        "steps": "str",
+        "action": "str",
+        "name": "str",
+        "value": "str",
+        "stop_on_error": "bool",
+        "step_timeout_seconds": "int",
+        "page_wait_seconds": "int",
+        "open_page": "bool",
+        "target_user": "str",
+        "ticket": "str",
+        "source_agents": "list",
+        "target_agents": "list"
+      },
+      "output_fields": [
+        "action",
+        "status",
+        "success",
+        "steps_total",
+        "steps_done",
+        "steps_skipped",
+        "steps_failed",
+        "steps_scheduled",
+        "value",
+        "credits_available",
+        "model",
+        "checkbox",
+        "user",
+        "page",
+        "message",
         "response_body"
       ],
       "output_slots": {

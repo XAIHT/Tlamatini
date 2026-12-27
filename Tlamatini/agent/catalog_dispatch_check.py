@@ -29,7 +29,7 @@ from agent.rag.chains import unified
 _ONE_SHOT = {2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 27, 28, 29, 82, 131}
 _GUIDED = {1, 69, 70, 83, 84, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 108, 109, 114, 129}
 _ACPX = {33, 34, 35, 36, 37, 38, 39, 40, 71, 72, 103}
-_ALL = set(range(1, 138)) - {90, 91, 92, 93, 121, 122}
+_ALL = set(range(1, 140)) - {90, 91, 92, 93, 121, 122}
 
 
 class OfflineModel:
@@ -66,7 +66,9 @@ def verify_dispatch(case):
     case.assertIn('window_present', names)
     case.assertIn('chat_agent_summarize_text', names)
     case.assertTrue(set(runtime.ACPX_TOOL_NAMES) & names)
-    titles = {rev.seed_id: rev.title for rev in REVISIONS.values()}
+    # Cards added after the frozen catalog carry their title in their own first line.
+    titles = {row['idPrompt']: row['promptContent'].splitlines()[0].strip('* ') for row in rows}
+    titles.update({rev.seed_id: rev.title for rev in REVISIONS.values()})
     llm = OfflineModel()
     plans = []
     invoke = runtime.MultiTurnToolAgentExecutor.invoke

@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v2.3.2](../../docs/changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](../../docs/changes/2026-12-27-v2.4.0.md)**.
 
 
 2026-05-24: Expanded the **Unrealer** agent to track the improved Unreal MCP fork.

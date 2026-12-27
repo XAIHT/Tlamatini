@@ -12,7 +12,11 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v2.3.2](docs/changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](docs/changes/2026-12-27-v2.4.0.md)**.
+
+## v2.4.0 — Tlamatini-Controller works the chat page
+
+Ask Tlamatini in your own words to tick a box, open a menu, read your Usage or choose a model. The new agent Tlamatini-Controller does it on the page and checks the result. It works with Multi-Turn on or off, in Compact mode and in your flows. [Release notes](docs/changes/2026-12-27-v2.4.0.md)
 
 ## v2.3.2 — She waits until the agent finishes
 
@@ -428,7 +432,7 @@ Use `1 for the current inventory. Keep the counts in dated release records tied 
 10. ACPX System (external coding-agent CLIs)
 11. Skills System (SKILL.md packages)
 12. Visual Workflow Designer (ACP) & Flow Compiler
-13. The 93 Workflow Agent Types (catalog)
+13. The 94 Workflow Agent Types (catalog)
 14. Creating a New Agent / Tool / Skill
 15. Frontend Architecture
 16. Build, Release & Versioning
@@ -457,12 +461,12 @@ Use `1 for the current inventory. Keep the counts in dated release records tied 
 
 | Surface | Count | Ground truth |
 |---|---|---|
-| Workflow agent types | **93** † | `Tlamatini/agent/agents/<name>/` dirs (excl. `pools/`) and `_tlamatini_agents_manifest.json` |
-| Wrapped chat-agent tools (`chat_agent_*`) | **74** † | `chat_agent_registry.py` `WRAPPED_CHAT_AGENT_SPECS` (counted) |
+| Workflow agent types | **94** † | `Tlamatini/agent/agents/<name>/` dirs (excl. `pools/`) and `_tlamatini_agents_manifest.json` |
+| Wrapped chat-agent tools (`chat_agent_*`) | **75** † | `chat_agent_registry.py` `WRAPPED_CHAT_AGENT_SPECS` (counted) |
 | Direct/module tools | **21** | Base gate table, including Interactor |
 | ACPX tools (`acp_*`, `list_acp_agents`, `invoke_skill`, `list_skills`) | **12** | `agent/acpx/tools.py` |
 | External-MCP supervisor tools | **10** (+ dynamic `ext__*`) | `_SUPERVISOR_TOOL_NAMES` in `agent/external_mcp_manager.py` |
-| **Built-in Multi-Turn tool surface** | **117** (+ dynamic) | 21 + 74 + 12 + 10 from the source gate and registries |
+| **Built-in Multi-Turn tool surface** | **118** (+ dynamic) | 21 + 75 + 12 + 10 from the source gate and registries |
 | Root stdio MCP server tools | **110** | 93 agent launchers + 7 management + 10 ACPX (`tlamatini_mcp_server.py`) |
 | SKILL.md packages | **29** | `agent/skills_pkg/` (confirmed live via `tlamatini_list_skills`) |
 | ACPX external CLI agent_ids | **14** | `agent/acpx/agent_registry.py` `DEFAULT_ACP_AGENTS` |
@@ -556,7 +560,7 @@ When a task needs Angela to act on her machine (edit configs, click UI, check a 
 - **L2 Runtime services**: started from `agent/apps.py::AgentConfig.ready()` (reloader-gated); feed live metrics + file indexes.
 - **L3 Sidecar chains**: prefetch `{system_context}` / `{files_context}` injected into every prompt.
 - **L4 Main chains**: `factory.py` monkey-patches `invoke()` to merge sidecar context before the LLM call.
-- **L5 Tools**: 21 direct/module tools + 74 wrapped `chat_agent_*` launchers + 10 External-MCP supervisors; the 12 ACPX/Skill tools form L6 but join the same 117-tool built-in Multi-Turn surface when enabled. Direct chat dictation prepares user input before this tool surface; it does not add another tool.
+- **L5 Tools**: 21 direct/module tools + 75 wrapped `chat_agent_*` launchers + 10 External-MCP supervisors; the 12 ACPX/Skill tools form L6 but join the same 118-tool built-in Multi-Turn surface when enabled. Direct chat dictation prepares user input before this tool surface; it does not add another tool.
 - **L6 ACPX & Skills**: spawns external CLI engines and runs `SKILL.md` playbooks.
 - **L7 Flow Compiler**: normalizes canvas/chat flows into run-ready pools under `agents/pools/<session_id>/`.
 
@@ -676,7 +680,7 @@ Tlamatini/                          # Git root (C:\Development\Tlamatini)
         │                         #   _EXEC_REPORT_TOOLS map (2,748 lines)
         ├── global_execution_planner.py  # Request-scoped DAG planner
         ├── capability_registry.py       # Capability scoring for tool hints/ordering
-        ├── chat_agent_registry.py       # 74 WRAPPED_CHAT_AGENT_SPECS
+        ├── chat_agent_registry.py       # 75 WRAPPED_CHAT_AGENT_SPECS
         ├── chat_agent_runtime.py        # Wrapped-run lifecycle (_chat_runs_/)
         ├── run_liveness.py              # Signs of life of a running agent (v2.3.2)
         ├── exec_permission.py           # Ask-Execs broker
@@ -709,7 +713,7 @@ Tlamatini/                          # Git root (C:\Development\Tlamatini)
         │                           #   flow_compiler (compile + pool writer)
         ├── opus_client/            # Claude API client library
         ├── imaging/                # Dual-backend image analysis (opus_analyze_image, qwen_analyze_image)
-        ├── agents/                 # 93 AGENT TEMPLATE DIRS (<name>/<name>.py + config.yaml)
+        ├── agents/                 # 94 AGENT TEMPLATE DIRS (<name>/<name>.py + config.yaml)
         │   ├── _tlamatini_agents_manifest.json   # sha256 manifest (regenerated at build/launch)
         │   ├── pools/              # Runtime session pools (canvas flows)
         │   ├── flowcreator/agentic_skill.md      # FlowCreator AI reference
@@ -761,7 +765,7 @@ Toggle state = DB rows mirrored into `global_state` (in-process dict), read by `
 
 **DB hot-swap**: drop a `db.sqlite3` into `Tlamatini/DB/ToLoad/` and `manage.py::_apply_pending_db_swap()` (pre-Django) archives the live DB **with its sidecars** via `sqlite_copy.move_with_sidecars()` into `DB/Older/<timestamp>/`, then **DELETES any stale `-wal`/`-shm` left beside the live path** (⚠️ load-bearing — otherwise SQLite replays the PREVIOUS database's WAL on next open and its pages override the just-loaded DB, which is why Set DB once appeared to do nothing three runs in a row, and in the worst case merges two databases into real corruption), then moves the staged file in and drops its own stale sidecars. A WAL is data: archived first, never destroyed. Used by self-update (`apply_update.ps1` + `DB/post_update_migrate.flag` → child-process migrate).
 
-**Catalog of Prompts**. The [catalog guide](docs/prompt-catalog.md) covers 131 visible cards in 14 sections. Migration `0229_compact_prompt_catalog` uses the frozen `Tlamatini/agent/prompt_catalog_v1.py`. Preserve that snapshot. Change existing cards in a new migration by exact previous-text match and preserve user edits, IDs, visibility, category and rank. Check `Tlamatini/agent/test_compact_prompt_catalog.py` and run `python/python.exe -u scripts/prompt_catalog_visible.py` from a foreground console. Python and Playwright check each card in visible Chrome. Keep Chrome in front during the test. Migration `0230_catalog_guard_corrections` corrects tool names and mode instructions only on exact stock matches. Keep `agent/prompt_catalog_v2.py` alongside the first snapshot and both migrations. Run `python/python.exe -u scripts/prompt_catalog_routes.py` in a foreground console to check routing.
+**Catalog of Prompts**. The [catalog guide](docs/prompt-catalog.md) covers 133 visible cards in 14 sections. Migration `0229_compact_prompt_catalog` uses the frozen `Tlamatini/agent/prompt_catalog_v1.py`. Preserve that snapshot. Change existing cards in a new migration by exact previous-text match and preserve user edits, IDs, visibility, category and rank. Check `Tlamatini/agent/test_compact_prompt_catalog.py` and run `python/python.exe -u scripts/prompt_catalog_visible.py` from a foreground console. Python and Playwright check each card in visible Chrome. Keep Chrome in front during the test. Migration `0230_catalog_guard_corrections` corrects tool names and mode instructions only on exact stock matches. Keep `agent/prompt_catalog_v2.py` alongside the first snapshot and both migrations. Run `python/python.exe -u scripts/prompt_catalog_routes.py` in a foreground console to check routing.
 
 Seed new `Prompt` rows in `agent/migrations/<NNNN>_add_<name>_demo_prompts.py` at `max(idPrompt) + 1` with `promptName='prompt-<N>'`, `promptContent`, `category` and `sort_rank`. Leave gaps intact. `GET /agent/list_prompts/` groups visible rows by `views.PROMPT_CATEGORY_ORDER`, then `sort_rank` and `idPrompt`. Use increments of 10, prerequisites first. Reserve 10 for the Step-by-Step opener and keep 0 last. Register new labels in `views.PROMPT_CATEGORY_ORDER` and each guided opener in `agent/test_prompt_catalog_contiguous.py` (`expected_first`). The opener must name the checkbox and wait for the user. The legacy fallback tolerates gaps, with `MAX_PROMPTS=256`. Keep 90–93 retired, 121–122 hidden, Getting Started first and `voice_commands` absent. See `agent/test_voice_commands_catalog.py`.
 
@@ -838,7 +842,7 @@ A model whose REAL window cannot hold the complete request (~100K+ tokens with e
 
 **Since 2026-10-02 COMPACT is a real switch the user can see and drive** (shipped in `v1.75.0`, tag at `f7eb53ff`) — the toolbar's **Compact mode** box (`#compact-mode-enabled`; `agent/compact_mode.py`, model `CompactState`, migration 0211):
 
-- **Ticking it REALLY unticks the rows** behind Config ▸ Configure MCPs, Configure Agents and ACPX-Skills — every MCP, tool, agent and skill — except **System-Metrics, Files-Search and Current-Time**, and pauses the External MCPs (the active list is saved, then restored). The user then ticks back, one by one, ONLY what she needs ("DEACTIVATE System Metrics … ACTIVATE FOR EXAMPLE ESPHomer"). **Unticking it re-ticks EVERY row.** A Compact request binds EXACTLY what is ticked (`get_mcp_tools`: a gate with no row reads OFF while Compact is on) with the compact prompt; FULL sends the complete request byte for byte.
+- **Ticking it REALLY unticks the rows** behind Config ▸ Configure MCPs, Configure Agents and ACPX-Skills — every MCP, tool, agent and skill — except **System-Metrics, Files-Search, Current-Time and Tlamatini-Controller**, and pauses the External MCPs (the active list is saved, then restored). The user then ticks back, one by one, ONLY what she needs ("DEACTIVATE System Metrics … ACTIVATE FOR EXAMPLE ESPHomer"). **Unticking it re-ticks EVERY row.** A Compact request binds EXACTLY what is ticked (`get_mcp_tools`: a gate with no row reads OFF while Compact is on) with the compact prompt; FULL sends the complete request byte for byte.
 - **STRICT = locked ON.** A model that cannot hold **everything activated** (`get_mcp_tools(ignore_gates=True)` + the full prompt, against the REAL window) switches the box ON by itself (`[COMPACT] Compact mode ON (automatic …)`) and locks it — greyed with 🔒; a click explains why; the server refuses a forged untick. A big model unlocks it and **keeps Compact ON** with her picks until she unticks it.
 - **Rows apply AT ONCE.** A saved dialog → `compact_mode.after_toggles_saved` chains each agent to its tool row (ticking PDFer ticks Chat-Agent-PDFer, plus `Chat-Agent-Run-Wait/Status` in Compact), copies every row into `global_state` and moves `toggles_version`; the cached executor re-reads its tools on the next request. **No "restart the agent" any more.** `apps.py` keeps each agent's choice across restarts (it used to reset all to on).
 - **The gauge tells the truth**: the legend reads **CONTEXT-WINDOW**; the % may pass 100 (`OVER`); a request Ollama cut shows `CUT · read X of ≈Y tokens · N%`. The Configure dialogs price every row (`compact_costs.js`, `GET /agent/compact_mode/costs/`) and project the selection live (green / amber / red "does NOT fit"). An answer produced from a CUT request carries a **CONTEXT-WINDOW warning** line in the chat (re-fit 3×, then the 4th attempt is answered from what the model read — her selection is never dropped behind her back).
@@ -1095,9 +1099,9 @@ A per-agent operations table appended to chat answers when the **Exec Report** c
 
 ---
 
-## 13. The 93 Workflow Agent Types
+## 13. The 94 Workflow Agent Types
 
-Ground truth: `Tlamatini/agent/agents/` (93 dirs, each `<name>.py` + `config.yaml`), catalog `agents_descriptions.md` (drives sidebar tooltips/Description dialogs), manifest `_tlamatini_agents_manifest.json`. Display casing below is the DB `agentDescription` casing (`14.1). Most agents are both canvas-placeable and Multi-Turn-wrapped (`chat_agent_*`); a few wrapped-tool display names deliberately differ from canvas names (`Send Email`→emailer, `Move File`→mover, `Summarize Text`→summarizer, `Kyber Deciph` (truncated)→kyber_decipher).
+Ground truth: `Tlamatini/agent/agents/` (94 dirs, each `<name>.py` + `config.yaml`), catalog `agents_descriptions.md` (drives sidebar tooltips/Description dialogs), manifest `_tlamatini_agents_manifest.json`. Display casing below is the DB `agentDescription` casing (`14.1). Most agents are both canvas-placeable and Multi-Turn-wrapped (`chat_agent_*`); a few wrapped-tool display names deliberately differ from canvas names (`Send Email`→emailer, `Move File`→mover, `Summarize Text`→summarizer, `Kyber Deciph` (truncated)→kyber_decipher).
 
 ### Control Agents (6)
 | Agent | Purpose |
@@ -1567,7 +1571,7 @@ From the very start of a session, perform the work with **Tlamatini's OWN** agen
 
 Mouser now resolves explicit physical, window and screenshot coordinates; Keyboarder binds Unicode/key delivery to a verified window; Shoter publishes capture geometry. `input_sent` is delivery evidence, not application success, and a failed or interrupted input segment must be observed before replay.
 
-Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 93 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
+Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 94 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
 
 See [configuration, examples and limitations](docs/desktop-input-and-flow-contracts.md), the [complete generated coverage inventory](docs/agent-coverage.md), and the [GUI-Manager design](docs/GUI-Manager-design.md).
 

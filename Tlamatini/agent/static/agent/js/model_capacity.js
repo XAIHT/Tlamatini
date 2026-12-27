@@ -13,7 +13,8 @@
  * The toolbar's "Compact mode" box (#compact-mode-enabled) is the switch in
  * agent/compact_mode.py.  Ticking it REALLY unticks every MCP, tool, agent
  * and skill row (Config ▸ Configure MCPs / Configure Agents / ACPX-Skills)
- * except System-Metrics, Files-Search and Current-Time; the user then ticks
+ * except System-Metrics, Files-Search, Current-Time and
+ * Tlamatini-Controller; the user then ticks
  * back - one by one - only what she needs.  Unticking it ticks them ALL
  * again.  A model that cannot hold EVERYTHING activated locks the box ON
  * (strict): it cannot be unticked until a larger model is chosen.
@@ -135,7 +136,8 @@
                 'Configure Agents is sent. Untick this box to switch EVERYTHING back on.';
         }
         return 'Compact mode: unticks every MCP, tool, agent and skill except System-Metrics, ' +
-            'Files-Search and Current-Time, so you send the model only what you pick. Untick it ' +
+            'Files-Search, Current-Time and Tlamatini-Controller, so you send the model only what ' +
+            'you pick. Untick it ' +
             'later to switch everything back on.';
     }
 
@@ -307,8 +309,8 @@
             lead.textContent = model + ' can read about ' + fmt(win) + ' tokens at a time, and ' +
                 'Tlamatini with everything activated needs about ' + fmt(every) + '. Sending it all ' +
                 'would make Ollama silently throw most of it away, so Compact mode is locked ON: ' +
-                'every MCP, tool, agent and skill was unticked except System-Metrics, Files-Search ' +
-                'and Current-Time - and you add back only what you need.';
+                'every MCP, tool, agent and skill was unticked except System-Metrics, Files-Search, ' +
+                'Current-Time and Tlamatini-Controller - and you add back only what you need.';
         } else {
             lead.textContent = 'Compact mode is ON: Tlamatini sends ' + model + ' only what you ' +
                 'ticked. Untick the Compact mode box to switch every MCP, tool, agent and skill ' +

@@ -4,7 +4,7 @@
 
 # Prompt Flow Panel
 
-> Latest released version: **[v2.3.2](changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](changes/2026-12-27-v2.4.0.md)**.
 
 
 Open **Panels → Prompt Flow Panel** from chat, or **File → Prompt Flow Panel** from the Agentic Control Panel. The authenticated page is `/agent/prompt_flow_panel/`.

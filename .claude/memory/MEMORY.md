@@ -1,5 +1,9 @@
 <!-- THE USER IS ANGELA, A WOMAN — always address her by name. -->
-> Latest released version: **[v2.3.2](../../docs/changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](../../docs/changes/2026-12-27-v2.4.0.md)**.
+
+## v2.4.0 — Tlamatini-Controller works the chat page
+
+Ask Tlamatini in your own words to tick a box, open a menu, read your Usage or choose a model. The new agent Tlamatini-Controller does it on the page and checks the result. It works with Multi-Turn on or off, in Compact mode and in your flows. [Release notes](../../docs/changes/2026-12-27-v2.4.0.md)
 
 ## v2.3.2 — She waits until the agent finishes
 

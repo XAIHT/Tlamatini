@@ -8,7 +8,7 @@
 -->
 # Tlamatini Flow Creation Skill
 
-> Latest released version: **[v2.3.2](../../../../docs/changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](../../../../docs/changes/2026-12-27-v2.4.0.md)**.
 
 
 You are an expert flow designer for the Tlamatini platform. Your task is to design an agent flow (a directed graph of connected agents) that accomplishes a user-specified objective.
@@ -60,7 +60,7 @@ When agents are deployed on the canvas, each instance gets a **cardinal number**
 
 ### Agent Categories
 
-**Active agents** (start downstream via `target_agents`): Starter, Raiser, Executer, Pythonxer, Sleeper, Mover, Deleter, Shoter, Croner, OR, AND, Asker, Forker, Counter, SSHer, SCPer, Telegrammer, Whatsapper, Instant Messaging Doctor, SQLer, Mongoxer, Prompter, Gitter, Dockerer, MCP Doctor, PSer, Kuberneter, Jenkinser, Apirer, Crawler, Googler, Summarizer, Mouser, File-Interpreter, Image-Interpreter, File-Creator, File-Extractor, J-Decompiler, De-Compresser, LegacyBufferKeys, Kyber-Cipher, Kyber-DeCipher, FlowBacker, Barrier, Keyboarder, TeleTlamatini, ACPXer, Unrealer, NetSpeed-Calculator, PPTXer, Terminater, KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign, KyberCertIssuer.
+**Active agents** (start downstream via `target_agents`): Starter, Raiser, Executer, Pythonxer, Sleeper, Mover, Deleter, Shoter, Croner, OR, AND, Asker, Forker, Counter, SSHer, SCPer, Telegrammer, Whatsapper, Instant Messaging Doctor, SQLer, Mongoxer, Prompter, Gitter, Dockerer, MCP Doctor, PSer, Kuberneter, Jenkinser, Apirer, Crawler, Googler, Summarizer, Mouser, File-Interpreter, Image-Interpreter, File-Creator, File-Extractor, J-Decompiler, De-Compresser, LegacyBufferKeys, Kyber-Cipher, Kyber-DeCipher, FlowBacker, Barrier, Keyboarder, TeleTlamatini, ACPXer, Unrealer, NetSpeed-Calculator, PPTXer, Terminater, KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign, KyberCertIssuer, Tlamatini-Controller.
 
 **Terminal/Monitoring agents** (do NOT start downstream, even if they have a `target_agents` config field): Cleaner, Emailer, Monitor-Log, Monitor Netstat, RecMailer, Stopper, Notifier, FlowHypervisor. For these agents, `target_agents` (or `output_agents` for Stopper) is used only for canvas wiring metadata and should be left as `[]`.
 
@@ -1287,7 +1287,7 @@ system_prompt: |
   - `target_agents`: [] (downstream agents to start after decryption)
 
 ### 49. Parametrizer
-- **Current contract**: parser membership comes from the installed catalog (58 structured-output producers including Keyboarder and Terminater). LF/CRLF and empty values are preserved. Numeric/Boolean mappings use the existing target type; all mappings must succeed before write/start. Generated plans must include `_parametrizer_mappings` with valid `source_field` and `target_param` names. Interrupted Mouser/Keyboarder input is not automatically replayed; inspect application state before resolving that saved segment.
+- **Current contract**: parser membership comes from the installed catalog (59 structured-output producers including Keyboarder and Terminater). LF/CRLF and empty values are preserved. Numeric/Boolean mappings use the existing target type; all mappings must succeed before write/start. Generated plans must include `_parametrizer_mappings` with valid `source_field` and `target_param` names. Interrupted Mouser/Keyboarder input is not automatically replayed; inspect application state before resolving that saved segment.
 - **Purpose**: Short-running active utility interconnection agent that reads structured output segments from one source agent's log file and injects them into one target agent's `config.yaml` using `interconnection-scheme.csv`. It is a strict sequential queue processor: for each complete source segment it backs up the target config, applies the mappings, starts the target, waits for the target to finish, archives the target log into `<target_agent>_segment_<n>.log`, restores the original config, commits the source cursor, and only then moves to the next segment. Does NOT use any LLM.
 - **Used for**: Safely passing data from one structured-output agent to another agent's configuration at runtime without race conditions. Parametrizer is the standard way to turn source log segments into repeated target executions while preserving both the target's original `config.yaml` and each target run's resulting log output.
 - **Aimed at**: Building deterministic data-driven pipelines where one upstream agent emits multiple items and each item must drive one isolated target-agent run. Typical uses include processing each extracted file separately, encrypting multiple records one-by-one, or feeding each API response into a downstream agent without manual edits.
@@ -1300,7 +1300,7 @@ system_prompt: |
   - `source_agents`: [] (upstream agents — for canvas connection tracking, max 1)
   - `target_agents`: [] (downstream agents — for canvas connection tracking, max 1)
 - **Special behavior**:
-  - Only accepts input from agents that produce structured output (any agent that emits an `INI_SECTION_<TYPE>` block). The current full set (58) is: Torrenter, KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign, KyberCertIssuer, ACPXer, Analyzer, APIrer, Arduiner, AudioPlayer, Blenderer, Camcorder, Crawler, De-Compresser, Discoverer, Editor, ESP32er, ESPHomer, File-Extractor, File-Interpreter, FlowCreator, Gitter, Globber, Googler, Grepper, Image-Interpreter, Instant Messaging Doctor, Kalier, Keyboarder, Kuberneter, Kyber-Cipher, Kyber-DeCipher, LegacyBufferKeys, LaTeXer, MCP Doctor, Mouser, NetSpeed-Calculator, Nmapper, PDFer, Playwrighter, PPTXer, Prompter, Recorder, Reviewer, Shoter, STM32er, Summarizer, Talker, Telegrammer, Terminater, Unrealer, Video-Analyzer, VideoPlayer, Whatsapper, Whisperer, Windower
+  - Only accepts input from agents that produce structured output (any agent that emits an `INI_SECTION_<TYPE>` block). The current full set (59) is: Tlamatini-Controller, Torrenter, KyberKeyGen, KyberEncryptor, KyberDecryptor, KyberSigner, KyberVerifSign, KyberCertIssuer, ACPXer, Analyzer, APIrer, Arduiner, AudioPlayer, Blenderer, Camcorder, Crawler, De-Compresser, Discoverer, Editor, ESP32er, ESPHomer, File-Extractor, File-Interpreter, FlowCreator, Gitter, Globber, Googler, Grepper, Image-Interpreter, Instant Messaging Doctor, Kalier, Keyboarder, Kuberneter, Kyber-Cipher, Kyber-DeCipher, LegacyBufferKeys, LaTeXer, MCP Doctor, Mouser, NetSpeed-Calculator, Nmapper, PDFer, Playwrighter, PPTXer, Prompter, Recorder, Reviewer, Shoter, STM32er, Summarizer, Talker, Telegrammer, Terminater, Unrealer, Video-Analyzer, VideoPlayer, Whatsapper, Whisperer, Windower
   - Exactly one source and one target agent must be connected
   - The source log is treated as a queue of structured segments; Parametrizer reads only the next complete unread segment
   - The interconnection-scheme.csv file is created via a visual mapping dialog in the UI and can map whole fields or optional `{marker}` placeholders inside target strings
@@ -2237,6 +2237,30 @@ Use the signed-in account. Keep credentials and private source links outside exp
   - `source_agents`: [] (upstream connection metadata)
   - `target_agents`: [] (downstream agents to start after the result)
 - **Structured output**: `INI_SECTION_KYBERCERTISSUER`; fields `status`, `success`, `operation`, `algorithm`, `output_path`, `public_key_path`, `private_key_ref`, `certificate_path`, `key_id`, `signature_valid`, `trusted`, `trust_status`, `bytes_processed`, `sha256`, `message`, `recipient_key_id`, `certificate_serial`.
+
+### 94. Tlamatini-Controller
+- **Purpose**: Works Tlamatini's own chat page the way a person would: ticks checkboxes, opens menus, fills in dialogs, presses buttons and reads what appears. Each step is checked on the page before the next one starts.
+- **Used for**: Setting Tlamatini up before or after a job (turn on Multi-turn, change a model in Config > Models, load a context, send a message) and reading facts that only her page has, such as the Usage credits.
+- **Application example**: Starter → Tlamatini-Controller (`steps` reads the credits and changes the model only if there are enough) → Forker (`{status}`) → Ender
+- **Pool name pattern**: `tlamatini_controller_<n>`
+- **Starts other agents**: YES, always, also when a step fails
+- **Only inside Tlamatini**: it needs a running Tlamatini and a signed-in chat page. Outside Tlamatini it refuses (`refused`). Never use it in Flow Pills.
+- **One at a time**: it works in a single thread and waits for each step.
+- **Config parameters**:
+  - `steps`: "" (one step per line; see the grammar below). When empty, `action` is used
+  - `action`: "run" | set_checkbox | get_checkbox | open_menu | set_model | get_model | read_usage | set_field | press | read_dialog | close_dialog | get_state | list_controls | set_context | send_message | wait_idle | wait
+  - `name`: "" (the checkbox, menu, model, field or button of a single `action`)
+  - `value`: "" (the value of that `action`)
+  - `stop_on_error`: true (stop at the first failed step; false goes on with the rest)
+  - `step_timeout_seconds`: 60
+  - `page_wait_seconds`: 30 (how long to wait for a chat page)
+  - `open_page`: true (open the chat page if there is none)
+  - `target_user`: "" (the account; required when several are connected)
+  - `source_agents`: []
+  - `target_agents`: []
+- **Steps**: one action per line: `set checkbox Multi-turn = on`, `read usage`, `set model Chained reasoning = Kimi-k3.1:cloud if credits > 100`, `open menu Config > Models`, `set field <field> = <value>`, `press Save`, `close`, `wait idle`. A step with `if` is skipped when its condition is not met; a skipped step is not an error.
+- **Output section**: `INI_SECTION_TLAMATINI_CONTROLLER` with `action`, `status`, `success`, `steps_total`, `steps_done`, `steps_skipped`, `steps_failed`, `steps_scheduled`, `value`, `credits_available`, `model`, `checkbox`, `user`, `page`, `message` and the step-by-step report as `response_body`.
+- **With Parametrizer**: as the source, map any output field. As the target, write a marker in `steps`, such as `set model Chained reasoning = {model}`, and map a source field to it; the value stays text. A marker alone on its line inserts whole steps. `{{name}}` is the agent's own variable, not a marker.
 
 ## Output Format
 

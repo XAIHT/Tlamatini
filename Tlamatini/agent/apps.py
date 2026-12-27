@@ -226,6 +226,13 @@ class AgentConfig(AppConfig):
                 _terminal_hub.ensure_ready()
             except Exception:
                 logging.exception("Failed to publish the Terminater rendezvous")
+            # Tlamatini-Controller: the same idea, but its token stays in this
+            # environment only. An agent started outside Tlamatini never has it.
+            try:
+                from . import controller_hub as _controller_hub
+                _controller_hub.ensure_ready()
+            except Exception:
+                logging.exception("Failed to prepare the Tlamatini-Controller token")
 
             # GPU max-performance + Ollama keep_alive=-1 pin. Runs on a
             # daemon thread so a slow nvidia-smi or cold-loading model
@@ -313,6 +320,7 @@ class AgentConfig(AppConfig):
                     except Exception:
                         previous_flags = {}
                     _preserve_buffer_key_choice(previous_flags)
+                    from .compact_mode import ALWAYS_ON_AGENTS
                     new_agent_flag = 'true'
                     try:
                         from .models import CompactState
@@ -375,7 +383,9 @@ class AgentConfig(AppConfig):
                             idAgent=index,
                             agentName=agent_name,
                             agentDescription=display_name,
-                            agentContent=previous_flags.get(display_name.lower(), new_agent_flag)
+                            # Tlamatini-Controller is always available, also in Compact mode.
+                            agentContent=('true' if display_name in ALWAYS_ON_AGENTS else
+                                          previous_flags.get(display_name.lower(), new_agent_flag))
                         )
                     print("--- Agent repopulation complete.")
                 else:

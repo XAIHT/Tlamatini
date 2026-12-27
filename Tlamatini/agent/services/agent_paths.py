@@ -174,6 +174,7 @@ def display_name_from_agent_type(agent_type: str) -> str:
         # string, so the space-vs-hyphen mismatch that silently drops a saved
         # connection cannot occur for this agent at all.
         "netspeed_calculator": "NetSpeed-Calculator",
+        "tlamatini_controller": "Tlamatini-Controller",
         # These five ALSO carry hyphen-only canvas handlers. Fixed together
         # with chat_agent_registry.display_name on 2026-07-26 so the DB row,
         # the canvas handler and the agent_<display>_status enable gate all

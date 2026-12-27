@@ -215,7 +215,8 @@ class BindingTests(_SwitchCase):
 
     def test_compact_mode_binds_exactly_the_selection(self):
         cm.enter_compact("test")
-        self.assertEqual(self.names(), ["get_current_time"])
+        # Tlamatini-Controller works her own page: it stays bound in every mode (2026-12-27).
+        self.assertEqual(self.names(), ["get_current_time", "chat_agent_tlamatini_controller"])
         before = list(Agent.objects.values("agentName", "agentDescription", "agentContent"))
         Agent.objects.filter(agentDescription="PDFer").update(agentContent="true")
         cm.after_toggles_saved("agent", before)
@@ -421,7 +422,8 @@ class MessageAndPageTests(SimpleTestCase):
 
     def test_agent_choices_survive_a_restart(self):
         apps = (AGENT_DIR / "apps.py").read_text(encoding="utf-8")
-        self.assertIn("agentContent=previous_flags.get(display_name.lower(), new_agent_flag)", apps)
+        self.assertIn("previous_flags.get(display_name.lower(), new_agent_flag)", apps)
+        self.assertIn("'true' if display_name in ALWAYS_ON_AGENTS else", apps)
         self.assertNotIn("agentContent='true' # Keeps existing convention", apps)
 
     def test_the_toolbar_box_and_its_scripts(self):

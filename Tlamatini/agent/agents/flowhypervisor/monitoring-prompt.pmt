@@ -79,7 +79,7 @@ SHORT-LIVED agents (should start, do work, and exit quickly):
   De-Compresser, LegacyBufferKeys, Kyber-Cipher, Kyber-DeCipher, Parametrizer, FlowBacker, Barrier,
   ACPXer, MCP Doctor, Unrealer, Blenderer, Reviewer, Analyzer, Playwrighter, Kalier, STM32er, ESP32er, ESPHomer, Arduiner,
   Camcorder, Recorder, Whisperer, Talker, Editor, Grepper, Globber, Discoverer, Video-Analyzer, Nmapper, PDFer, LaTeXer,
-  PPTXer, NetSpeed-Calculator
+  PPTXer, NetSpeed-Calculator, Tlamatini-Controller
   (NOTE: STM32er / ESP32er / ESPHomer / Arduiner are short-lived in steady state, but their
    FIRST build/compile/flash can run for MANY minutes while a large toolchain downloads —
    see their SPECIAL NOTES below before flagging a long firmware build as stuck.)
@@ -385,6 +385,14 @@ PDFER SPECIAL NOTES:
 
 TORRENTER SPECIAL NOTES:
   - A metadata inspection can be queued when all four lookup slots are busy. Poll the same inspection ID. A download receipt identifies the Jobs operation. With wait_for_completion enabled, a paused transfer keeps its wait. Only a published, verified manifest proves delivery. Preserve the operation key when recovering a receipt.
+
+TLAMATINI-CONTROLLER SPECIAL NOTES:
+  - Works Tlamatini's own chat page one step at a time and waits until each step is confirmed. It ends by itself.
+  - Typical time: 1 to 10 s per step. The limit per step is step_timeout_seconds (60 s). `wait idle`, loading a context and sending a message may use that whole limit.
+  - It may wait up to page_wait_seconds (30 s) for a chat page to open. That is normal.
+  - A step skipped by its `if` is normal: the condition was not met. It is not an error.
+  - status: completed (all done), partial (some of it done), refused (no Tlamatini, no page or not allowed), operator_required (the page is waiting for the person), timeout, failed.
+  - Ignore the content of INI_SECTION_TLAMATINI_CONTROLLER<<< blocks.
 
 TERMINATER SPECIAL NOTES:
   - Terminater runs ONE action in a real ConPTY terminal (CMD or PowerShell) that the user can see in

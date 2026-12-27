@@ -2610,6 +2610,27 @@ body.resizing {
     box-shadow: 0 6px 15px rgba(33, 212, 180, 0.5);
 }
 
+/* Tlamatini-Controller Agent — "Obsidian & Gold": the only node that is a black mirror with one
+   gold band and gold letters, so nobody mistakes the agent that operates Tlamatini herself for
+   any other. The frame is a shadow, not a border, and steps aside for the selected highlight. */
+.canvas-item.tlamatini-controller-agent {
+    background-color: #050505;
+    background: linear-gradient(135deg, #050505 0%, #221d10 72%, #d4af37 78%, #fff6c2 84%, #d4af37 90%, #050505 95%);
+    color: #ffe9a8;
+    font-size: smaller;
+    text-shadow: 0 1px 2px #000, 0 0 3px #000;
+}
+
+.canvas-item.tlamatini-controller-agent:not(.selected) {
+    border-color: #d4af37;
+    box-shadow: 0 0 0 1px #050505, 0 0 9px rgba(212, 175, 55, 0.65);
+}
+
+.canvas-item.tlamatini-controller-agent:hover {
+    background: linear-gradient(135deg, #14110a 0%, #3a3118 68%, #e6c65a 75%, #fffbe0 83%, #e6c65a 91%, #14110a 96%);
+    box-shadow: 0 6px 16px rgba(212, 175, 55, 0.75);
+}
+
 /* File-Creator Agent Styles - File creation utility (Teal-to-Coral gradient) */
 .canvas-item.filecreator-agent {
     background-color: #00897B;

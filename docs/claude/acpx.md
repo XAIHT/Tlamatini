@@ -8,7 +8,7 @@
 -->
 # Tlamatini — ACPX (Agent Communication Protocol eXtension)
 
-> Latest released version: **[v2.3.2](../changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](../changes/2026-12-27-v2.4.0.md)**.
 
 > **Carried from v1.88.0 (tagged 2026-10-20):** [Terminater](../terminater.md) (workflow agent #86 and the Terminals area) and a private release that carries the builder's own data. Counts: 86 workflow agents, 67 wrapped chat agents, 109 built-in tools, 217 migrations. See the [v1.88.0 release record](../changes/2026-10-20-v1.88.0.md) and the change records [Terminater](../changes/2026-10-19-terminater.md) and [private-release data](../changes/2026-10-19-private-release-data.md).
 
@@ -35,7 +35,7 @@ The chat toolbar exposes three checkboxes: **Multi-Turn**, **Exec Report**, and 
 
 The 12 ACPX/Skill tool names live in `agent.acpx.ACPX_TOOL_NAMES` (a `frozenset`) and are also registered in `_EXEC_REPORT_TOOLS` (in `agent/mcp_agent.py`) under `agent_key="acpx"` for the spawn/send/wait/kill family and `agent_key="skill"` for `invoke_skill`, so the Exec Report still merges all spawn/send/wait/kill rows into one "List of ACPx Operations" table when the user re-enables ACPX. Adding a 13th LLM-facing ACPX tool requires updating BOTH `ACPX_TOOL_NAMES` AND the executor whitelist in `unified.py` — the same drop-on-rebuild bug class that bit `exec_report_enabled` once already.
 
-**Compact mode (the switch, 2026-10-02, shipped in `v1.75.0`).** The ACPX checkbox is not the only gate. Each of the 12 tools also has its own Tool row in `tools.tool_gate_table()` (`acpx-spawn` … `acpx-list-skills`; the gate reads the row's NAME, not its "ACP spawn"-style description), and ticking the toolbar's **Compact mode** box unticks every Tool and Skill row except Current-Time — the ACPX rows included. So while Compact mode is ON, an ACPX/Skill tool is bound only when its row is ticked again in Config ▸ Configure MCPs (a skill: ACPX-Skills ▸ Configure) AND this checkbox is on. The v1.74.0 Compact lock on the ACPX checkbox is gone. See `architecture.md` → *Compact mode*.
+**Compact mode (the switch, 2026-10-02, shipped in `v1.75.0`).** The ACPX checkbox is not the only gate. Each of the 12 tools also has its own Tool row in `tools.tool_gate_table()` (`acpx-spawn` … `acpx-list-skills`; the gate reads the row's NAME, not its "ACP spawn"-style description), and ticking the toolbar's **Compact mode** box unticks every Tool and Skill row except Current-Time and Tlamatini-Controller — the ACPX rows included. So while Compact mode is ON, an ACPX/Skill tool is bound only when its row is ticked again in Config ▸ Configure MCPs (a skill: ACPX-Skills ▸ Configure) AND this checkbox is on. The v1.74.0 Compact lock on the ACPX checkbox is gone. See `architecture.md` → *Compact mode*.
 
 > **Not ACPX — the External MCP supervisor tools.** The 8 External-MCP tools (`external_mcp_status` / `external_mcp_reconnect` / `external_mcp_doctor` / `external_mcp_list_tools` / `external_mcp_call` / `external_mcp_import` / `external_mcp_set_active` / `external_mcp_wait`) and the lazily-bound `ext__<server>__<tool>` remote tools are a **SEPARATE surface** (Tlamatini's universal MCP *client* — see `docs/claude/architecture.md` → *External MCPs*). They are **NOT** part of ACPX: not in `ACPX_TOOL_NAMES`, **not** stripped by `filter_acpx_tools`, and gated **only by Multi-Turn** (the ACPX checkbox has no effect on them). Do not confuse the External MCP client with ACPX's external-CLI spawning — they are unrelated subsystems.
 

@@ -8,7 +8,7 @@
 -->
 # ACPX & Skills in Tlamatini — A complete guide for dummies
 
-> Latest released version: **[v2.3.2](docs/changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](docs/changes/2026-12-27-v2.4.0.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 
@@ -89,7 +89,7 @@ Contracts and evidence: [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), [Canvas e
 >
 > **Compact mode (2026-10-01, shipped in v1.74.0; the switch 2026-10-02, shipped in v1.75.0):** when the configured model's real window cannot hold Tlamatini's complete request, that request runs in Compact mode. As tagged in v1.74.0, ACPX was switched off for it and the ACPX checkbox was locked, so the 12 ACPX/Skill tools were not bound at all. **Since 2026-10-02 (shipped in v1.75.0, tag at `f7eb53ff`) that ACPX lock is GONE:** Compact mode is a real toolbar switch that unticks the Configure rows (all but System-Metrics, Files-Search and Current-Time) and binds exactly what the user ticks back, so an ACPX/Skill tool rides along only when its row is ticked **and** the toolbar's ACPX box is on. A small model locks the Compact mode box ON; while the box is OFF, a model that holds everything activated gets the complete request byte for byte. See `docs/claude/architecture.md` → *Compact mode* and `docs/claude/multi-turn.md` → *Multi-Turn on a small model — Compact mode*.
 
-> **Latest released version: Tlamatini 2.3.2.** The catalog includes 11 ACPX cards. The 12 ACPX and skill tools retain their permission model. See the [Kyber tool migration](docs/changes/2026-12-27-v2.3.2.md).
+> **Latest released version: Tlamatini 2.4.0.** The catalog includes 11 ACPX cards. The 12 ACPX and skill tools retain their permission model. See the [Kyber tool migration](docs/changes/2026-12-27-v2.4.0.md).
 
 ---
 
@@ -751,7 +751,7 @@ In `config.json`:
 
 ### 10.5 "I want to add a skill that needs a tool that doesn't exist yet"
 
-The Tlamatini contract is: skills can only `requires_tools` a tool registered in the live `get_mcp_tools()` surface. The current built-in set is 21 core tools + 74 wrapped chat-agents + 12 ACPX/Skill tools + 10 External-MCP supervisors; dynamic `ext__*` tools exist only while their server is active and healthy, so a portable skill should depend on the stable supervisor/dispatcher rather than a transient wrapper. If a skill needs a new native tool, add the `@tool` first through `Tlamatini/.mcps/create_new_mcp.md`, then write the skill.
+The Tlamatini contract is: skills can only `requires_tools` a tool registered in the live `get_mcp_tools()` surface. The current built-in set is 21 core tools + 75 wrapped chat-agents + 12 ACPX/Skill tools + 10 External-MCP supervisors; dynamic `ext__*` tools exist only while their server is active and healthy, so a portable skill should depend on the stable supervisor/dispatcher rather than a transient wrapper. If a skill needs a new native tool, add the `@tool` first through `Tlamatini/.mcps/create_new_mcp.md`, then write the skill.
 
 ---
 

@@ -359,7 +359,7 @@ def phase_a(pw, model):
         open_config_dialog(page, "enable-mcps", "mcps-dialog-message", "tool-mcps-list")
         ticked = page.evaluate(CHECKED_JS, "tool-mcps-list")
         rows = page.evaluate(ALL_ROWS_JS, "tool-mcps-list")
-        check("A5a only Current-Time is ticked (of %d tool rows)" % rows, ticked == ["Current-Time"], ticked)
+        check("A5a only Current-Time and Tlamatini-Controller are ticked (of %d tool rows)" % rows, sorted(ticked) == ["Chat-Agent-Tlamatini-Controller", "Current-Time"], ticked)
         check("A5b System-Metrics and Files-Search are on",
               page.is_checked("#mcp-1") and page.is_checked("#mcp-2"))
         costs = page.evaluate(COSTS_JS, "tool-mcps-list")
@@ -541,7 +541,7 @@ def phase_b(pw):
         check("B3a ticking says Compact mode is ON", bool(msg), msg[:200])
         open_config_dialog(page, "enable-mcps", "mcps-dialog-message", "tool-mcps-list")
         ticked = page.evaluate(CHECKED_JS, "tool-mcps-list")
-        check("B3b only Current-Time is ticked again", ticked == ["Current-Time"], ticked)
+        check("B3b only Current-Time and Tlamatini-Controller are ticked again", sorted(ticked) == ["Chat-Agent-Tlamatini-Controller", "Current-Time"], ticked)
         shot(page, "B3_compact_on_again")
         press_dialog_button(page, "Cancel")
 

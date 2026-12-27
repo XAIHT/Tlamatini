@@ -1815,6 +1815,15 @@ function _mapToolArgsToAgentConfig(canonicalName, rawArgs, _toolName) {
         const args = pairs.arguments;
         if (args && typeof args === 'object') config.arguments = JSON.stringify(args);
         else if (typeof args === 'string') config.arguments = args;
+    } else if (lower === 'tlamatini-controller') {
+        // Typed tool. The account and the page of THIS chat are never saved: in a flow the
+        // agent finds the open chat page by itself (config key target_user).
+        set('steps', Array.isArray(pairs.steps) ? pairs.steps.join('\n') : pairs.steps);
+        ['action', 'name', 'value'].forEach(function (k) { set(k, pairs[k]); });
+        if (config.steps) config.action = 'run';
+        if (pairs.stop_on_error !== undefined && pairs.stop_on_error !== '') {
+            config.stop_on_error = String(pairs.stop_on_error).toLowerCase() === 'true';
+        }
     } else if (lower === 'terminater') {
         // The chat tool takes TYPED arguments (one per setting), so every key arrives as its own
         // direct arg. A terminal ID ("t2") belongs to ONE live session: in a saved flow it would
@@ -2465,6 +2474,7 @@ function _agentPurpose(canonicalName) {
         'Ender': 'Terminates all agents, launches Cleaners',
         'Executer': 'Shell commands',
         'NetSpeed-Calculator': 'Measures real Internet throughput, latency, jitter and bufferbloat across several keyless providers (RFC 6349)',
+        'Tlamatini-Controller': "Operates Tlamatini's own main panel: checkboxes, menus, models and dialogs, and reads the Usage credits",
         'Pythonxer': 'Inline Python execution',
         'Crawler': 'Web crawling with LLM analysis',
         'Googler': 'Google search and text extraction',

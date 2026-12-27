@@ -34,6 +34,14 @@ def _snapshot():
 
 
 class CompactPromptCatalogTests(TestCase):
+    # Cards added by later migrations are not part of the revisions checked here
+    # (Tlamatini-Controller, 2026-12-27: test_tlamatini_controller_agent covers them).
+    LATER_CARDS = {"getting_started": (45, 46)}
+
+    def setUp(self):
+        for category, ranks in self.LATER_CARDS.items():
+            Prompt.objects.filter(category=category, sort_rank__in=ranks).delete()
+
     def test_every_card_round_trips_with_all_fields_and_unique_titles(self):
         cards = list(Prompt.objects.filter(hidden=False))
         keys = [(p.category, p.sort_rank) for p in cards]

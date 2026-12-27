@@ -2341,6 +2341,42 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
         poll_window_seconds=25,
         verbatim_fields=("text", "message", "hint", "suggestion"),
     ),
+    ChatWrappedAgentSpec(
+        key="tlamatini_controller",
+        template_dir="tlamatini_controller",
+        tool_name="chat_agent_tlamatini_controller",
+        tool_description="Chat-Agent-Tlamatini-Controller",
+        display_name="Tlamatini-Controller",
+        purpose=(
+            "Operate YOUR OWN main panel (this chat page) for the user: tick or untick any toolbar "
+            "checkbox (Multi-Turn, Exec Report, ACPX, Ask Execs, Step-by-Step, Compact mode, "
+            "Self-modify, Internet, Live editor, Images), open any menu entry (Open, Save, Views, "
+            "Context, Panels, ACPX-Skills, External, Config, DB, Reconnect, About), read the Usage "
+            "credits, read or change any model in Config > Models, fill in and press things in the "
+            "open window, and set the context. ALWAYS available, in Compact mode and without "
+            "Multi-Turn too. Use it whenever the user asks you to change, open, check or press "
+            "something in Tlamatini herself; never tell the user to click it, and never use "
+            "Playwrighter, Mouser or Keyboarder for this page. Put the WHOLE job in ONE call: one "
+            "step per line in 'steps', with the user's conditions written as 'if ...' lines. The "
+            "result says what was really done; report exactly that."
+        ),
+        example_request=(
+            "steps='set checkbox Multi-Turn = on\nread usage\n"
+            "if usage.credits_available > 100 then set model Chained reasoning = kimi-k3.1:cloud'"
+        ),
+        aliases=(
+            "tlamatini_controller", "tlamatini-controller", "tlamatini controller", "controller",
+            "control panel of the chat", "main panel",
+        ),
+        security_hints=(
+            "checkbox", "menu", "config menu", "about menu", "usage credits", "credits available",
+            "activate multi-turn", "turn on", "turn off", "enable", "disable", "tick", "untick",
+            "change the model", "chained reasoning model", "open the dialog", "your settings",
+            "compact mode", "exec report", "reconnect", "set the context",
+        ),
+        poll_window_seconds=180,
+        verbatim_fields=("steps", "value"),
+    ),
 )
 
 

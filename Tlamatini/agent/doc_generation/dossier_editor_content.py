@@ -282,6 +282,21 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release240", f"RELEASED · v{facts['version']}", "Tlamatini-Controller works the chat page",
+                "Ask Tlamatini in your own words, and she works her own page for you.",
+                body=[
+                    "Ask her to tick a box, open a menu, read your Usage or choose a model. Tlamatini-Controller "
+                    "clicks the real control and then reads the page. A step counts as done only when the page "
+                    "shows it.",
+                    "It works with Multi-Turn on or off, in Compact mode and in your agent flows. It runs only "
+                    "inside Tlamatini, one step at a time. It never answers an Ask Execs prompt, and it never "
+                    "reads or writes a password.",
+                ], deck_points=[
+                    ("Your own words", "Boxes, menus, models and Usage."),
+                    ("Checked", "A step counts when the page shows it."),
+                    ("Always there", "Multi-Turn on or off, and Compact mode."),
+                    ("In your flows", "Add it like any other agent."),
+                ]),
         section("release232", f"RELEASED · v{facts['version']}", "She waits until the agent finishes",
                 "An agent that uses a model on your own computer can need many minutes. Now she gives it that time.",
                 body=[

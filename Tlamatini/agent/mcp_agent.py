@@ -312,6 +312,8 @@ _EXEC_REPORT_TOOLS: Dict[str, Tuple[str, str]] = {
     # contract is absolute: EVERY Multi-Turn agent gets an Exec-Report row.
     # agent_key drops the dash to match .exec-report-caption-netspeedcalculator.
     "chat_agent_netspeed_calculator": ("netspeedcalculator", "NetSpeed-Calculator"),
+    # Drives Tlamatini's own page; the key gives it its obsidian and gold caption.
+    "chat_agent_tlamatini_controller": ("tlamatinicontroller", "Tlamatini-Controller"),
     # Playwrighter drives a real browser through a scripted flow: it submits
     # forms, clicks, logs into sites, downloads files, and otherwise changes
     # remote/web state. Read-only steps (extract_text / screenshot) share the

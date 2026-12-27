@@ -95,6 +95,10 @@ _RUN_COUNTER = 0
 # --------------------------------------------------------------------------- #
 # Discovery
 # --------------------------------------------------------------------------- #
+# These act on a running Tlamatini's own page, so an outside client is never offered them.
+TLAMATINI_ONLY_AGENTS = frozenset({'tlamatini_controller'})
+
+
 def discover_agents() -> Dict[str, Dict[str, Any]]:
     """Return {agent_name: {dir, config(dict), params(list)}} for every runnable
     agent (a directory holding both <name>.py and config.yaml)."""
@@ -102,6 +106,8 @@ def discover_agents() -> Dict[str, Dict[str, Any]]:
     if not os.path.isdir(AGENTS_ROOT):
         return agents
     for name in sorted(os.listdir(AGENTS_ROOT)):
+        if name in TLAMATINI_ONLY_AGENTS:
+            continue
         if name == 'kyber_keygen' and all(
             os.path.isfile(os.path.join(AGENTS_ROOT, 'legacybufferkeys', item))
             for item in ('legacybufferkeys.py', 'config.yaml')

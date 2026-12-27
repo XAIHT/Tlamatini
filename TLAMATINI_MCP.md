@@ -10,7 +10,7 @@
 
 [Migrating direct tool calls in 2.0.0](docs/changes/2026-12-12-v2.0.0.md).
 
-> Latest released version: **[v2.3.2](docs/changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](docs/changes/2026-12-27-v2.4.0.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 
@@ -84,7 +84,7 @@ Contracts and evidence: [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), [Canvas e
 
 The local `stdio` server discovers **93 workflow agents** in this checkout. Together with **7 management and skill tools** and **10 ACPX tools**, it exposes **110 tools**. Each directory containing `<name>.py` and `config.yaml` contributes one tool. Restart the connector after adding a template.
 
-Tlamatini chat has its own catalog of **117 built-in tools**, including **74 agent wrappers**. Both catalogs include the six file cryptography operations. Chat uses Multi-Turn to call them. The local connector runs them directly.
+Tlamatini chat has its own catalog of **118 built-in tools**, including **75 agent wrappers**. Both catalogs include the six file cryptography operations. Chat uses Multi-Turn to call them. The local connector runs them directly.
 
 ## Post-quantum files and signatures
 
@@ -262,7 +262,7 @@ Typical long-running pattern: call the agent (gets `run_id`) →
 
 Mouser now resolves explicit physical, window and screenshot coordinates; Keyboarder binds Unicode/key delivery to a verified window; Shoter publishes capture geometry. `input_sent` is delivery evidence, not application success, and a failed or interrupted input segment must be observed before replay.
 
-Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 93 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
+Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 94 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
 
 See [configuration, examples and limitations](docs/desktop-input-and-flow-contracts.md), the [complete generated coverage inventory](docs/agent-coverage.md), and the [GUI-Manager design](docs/GUI-Manager-design.md).
 

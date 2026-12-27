@@ -18,6 +18,7 @@ import sys
 # FIX: Disable Intel Fortran runtime Ctrl+C handler
 os.environ['FOR_DISABLE_CONSOLE_CTRL_HANDLER'] = '1'
 
+import base64
 import csv
 import copy
 import codecs
@@ -140,7 +141,8 @@ def _parse_section_content(raw_content):
     ``': '`` into key / value pairs.  Content after the first blank line
     is stored under the key ``'response_body'``.
     """
-    raw_content = raw_content.replace('\r\n', '\n').replace('\r', '\n')
+    # A log on Windows writes the line break of a Windows file as \r\r\n; that is still one break.
+    raw_content = re.sub(r'\r*\n|\r', '\n', raw_content)
     parts = re.split(r'\n[ \t]*\n', raw_content, maxsplit=1)
     header_text = parts[0]
     body_text = parts[1].strip() if len(parts) > 1 else ''
@@ -838,6 +840,56 @@ def _coerce_value_for_target(existing_value, value):
     return value
 
 
+# Tlamatini-Controller works the chat page from a list of steps. Text that comes from another agent
+# must stay text there: it travels as {{~base64}}, which its step language reads back as plain text,
+# so a line break or a ';' in it can never become a click of its own.
+CONTROLLER_TYPE = 'tlamatini_controller'
+_ONE_WORD = re.compile(r"[\w./\\@+%-]+(?::[\w./\\@+%-]+)*")
+_STEP_WORDS = {'if', 'then', 'and', 'or', 'else', 'otherwise', 'to', 'as',
+               'si', 'entonces', 'y', 'o', 'sino', 'a', 'como'}
+
+
+def controller_text(value, one_word_only=True):
+    """The text as Tlamatini-Controller may receive it: as it is when harmless, else as {{~base64}}."""
+    text = str(value)
+    if one_word_only:
+        harmless = _ONE_WORD.fullmatch(text) and text.lower() not in _STEP_WORDS
+    else:
+        harmless = '{' not in text
+    if harmless:
+        return text
+    return '{{~' + base64.urlsafe_b64encode(text.encode('utf-8')).decode('ascii').rstrip('=') + '}}'
+
+
+def _apply_controller_marker(config, target_param, marker_name, value):
+    """Fill {marker} in a Tlamatini-Controller setting; its own {{variables}} stay untouched."""
+    current_value = _get_config_value(config, target_param)
+    token = '{' + marker_name + '}'
+    if not isinstance(current_value, str):
+        logging.warning(f"   Target param '{target_param}' has no text with the marker '{token}'")
+        return False
+    in_steps = target_param == 'steps'
+    filled = []
+
+    def put(match):
+        if match.group(0) != token:
+            return match.group(0)
+        filled.append(token)
+        start = current_value.rfind('\n', 0, match.start()) + 1
+        end = current_value.find('\n', match.end())
+        line = current_value[start:end if end >= 0 else len(current_value)]
+        if in_steps and line.strip() == token:
+            return str(value)  # A marker alone on its line is a place for whole steps.
+        return controller_text(value, one_word_only=in_steps)
+
+    text = re.sub(r'\{\{[^{}\r\n]*\}\}|' + re.escape(token), put, current_value)
+    if not filled:
+        logging.warning(f"   Marker '{token}' not found in target param '{target_param}'")
+        return False
+    _set_config_value(config, target_param, text)
+    return True
+
+
 def _apply_marker_mapping(config, target_param, target_marker, value):
     """Replace a configured marker inside an existing target string value."""
     marker_name = normalize_target_marker_name(target_marker)
@@ -909,6 +961,7 @@ def apply_mappings_to_config(target_agent_name, mappings, output_block, base_con
     if config is None:
         return False
 
+    to_controller = get_source_base_name(target_agent_name) == CONTROLLER_TYPE
     applied_count = 0
     for mapping in mappings:
         source_field = mapping['source_field']
@@ -918,8 +971,11 @@ def apply_mappings_to_config(target_agent_name, mappings, output_block, base_con
         if source_field in output_block:
             value = output_block[source_field]
 
+            if to_controller and not target_marker and target_param in ('name', 'value'):
+                value = controller_text(value, one_word_only=False)
             if target_marker:
-                applied = _apply_marker_mapping(config, target_param, target_marker, value)
+                fill = _apply_controller_marker if to_controller else _apply_marker_mapping
+                applied = fill(config, target_param, target_marker, value)
                 if applied:
                     logging.info(
                         f"   Mapped: {source_field} -> {target_param} {{{target_marker}}} ({len(str(value))} chars)"

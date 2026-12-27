@@ -55,6 +55,8 @@ REQUIRED_STATIC = (
     "agent/js/acp-editor-tools.js",
     # Terminater dock (Views > Terminals) and its locally vendored terminal renderer.
     "agent/js/terminater_dock.js", "agent/css/terminater_dock.css",
+    # Tlamatini-Controller: the page side that clicks the real controls.
+    "agent/js/tlamatini_controller.js",
     "agent/vendor/frontend/xterm/lib/xterm.js", "agent/vendor/frontend/xterm/css/xterm.css",
     "agent/vendor/frontend/xterm/LICENSE",
     "agent/vendor/frontend/xterm-addon-fit/lib/addon-fit.js", "agent/vendor/frontend/xterm-addon-fit/LICENSE",
@@ -141,6 +143,7 @@ ROOT_SOURCES = {
     "docs/prompting-flow-designer.md": "docs/prompting-flow-designer.md",
     # Terminater: the shipped self-knowledge and FlowCreator reference point at this contract.
     "docs/terminater.md": "docs/terminater.md",
+    "docs/tlamatini-controller.md": "docs/tlamatini-controller.md",
     "docs/torrenter.md": "docs/torrenter.md",
     # ACP pools and wrapped chat launchers use the loose agent tree. Pin its
     # transport and completion logic in the package/update integrity manifest

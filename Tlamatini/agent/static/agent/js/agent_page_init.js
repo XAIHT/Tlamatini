@@ -228,7 +228,7 @@ function CancelAllAndLogout(e) { // eslint-disable-line no-unused-vars
 function OpenOmissionsDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
 
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Dialog omissions can't be opened during a long operation...");
         return;
     }
@@ -259,7 +259,7 @@ function OpenOmissionsDialog(e) { // eslint-disable-line no-unused-vars
 function OpenMcpsDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
 
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Dialog mcps can't be opened during a long operation...");
         return;
     }
@@ -312,7 +312,7 @@ function OpenMcpsDialog(e) { // eslint-disable-line no-unused-vars
 function OpenAgentsDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
 
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Dialog Agents can't be opened during a long operation...");
         return;
     }
@@ -354,7 +354,7 @@ function OpenAgentsDialog(e) { // eslint-disable-line no-unused-vars
 // ----------------------------------------------------------------
 function OpenSkillsConfigureDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Dialog Skills can't be opened during a long operation...");
         return;
     }
@@ -391,7 +391,7 @@ function OpenSkillsConfigureDialog(e) { // eslint-disable-line no-unused-vars
 
 function OpenSkillsBrowseDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Dialog Skills-Browse can't be opened during a long operation...");
         return;
     }
@@ -400,7 +400,7 @@ function OpenSkillsBrowseDialog(e) { // eslint-disable-line no-unused-vars
 
 function OpenSkillsDiagnosticsDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Dialog Skills-Diagnostics can't be opened during a long operation...");
         return;
     }
@@ -1158,7 +1158,7 @@ async function _saveConfigSection(endpoint, payload) {
 
 function OpenConfigModelsDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Config Models dialog can't be opened during a long operation...");
         return;
     }
@@ -1167,7 +1167,7 @@ function OpenConfigModelsDialog(e) { // eslint-disable-line no-unused-vars
         .then(values => {
             // The chat can start loading while the configuration fetch is in
             // flight. Recheck the lock before opening the delayed dialog.
-            if (inLongOperation) return;
+            if (inLongOperation && !window.TlamatiniController?.hasPass()) return;
             _populateConfigForm(configModelsForm, values);
             _configModelsBaseline = _snapshotConfigValues(_collectConfigFormValues(configModelsForm));
             preRenderConfigModelsDialog(
@@ -1185,14 +1185,14 @@ function OpenConfigModelsDialog(e) { // eslint-disable-line no-unused-vars
 
 function OpenConfigUrlsDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Config URLs dialog can't be opened during a long operation...");
         return;
     }
 
     _loadConfigSectionValues('urls')
         .then(values => {
-            if (inLongOperation) return;
+            if (inLongOperation && !window.TlamatiniController?.hasPass()) return;
             _populateConfigForm(configUrlsForm, values);
             _configUrlsBaseline = _snapshotConfigValues(_collectConfigFormValues(configUrlsForm));
             preRenderConfigUrlsDialog(
@@ -1210,7 +1210,7 @@ function OpenConfigUrlsDialog(e) { // eslint-disable-line no-unused-vars
 
 function OpenAccessKeysWizard(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Access Keys Wizard can't be opened during a long operation...");
         return;
     }
@@ -1638,7 +1638,7 @@ async function _browseBackupDbDirectory() {
 
 function OpenBackupDbDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Backup DB dialog can't be opened during a long operation...");
         return;
     }
@@ -1868,7 +1868,7 @@ async function _browseSetDbFile() {
 
 function OpenSetDbDialog(e) { // eslint-disable-line no-unused-vars
     e.preventDefault();
-    if (inLongOperation === true) {
+    if (inLongOperation === true && !window.TlamatiniController?.hasPass()) {
         console.log("Set DB dialog can't be opened during a long operation...");
         return;
     }

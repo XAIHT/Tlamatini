@@ -113,7 +113,7 @@
   }
   function open(event) {
     event?.preventDefault();
-    if (inLongOperation || lapseLoadingContext) return;
+    if ((inLongOperation || lapseLoadingContext) && !window.TlamatiniController?.hasPass()) return;
     notice('');
     populate(saved);
     overlay.style.display = 'flex';

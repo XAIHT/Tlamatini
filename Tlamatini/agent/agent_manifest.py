@@ -52,6 +52,11 @@ PRODUCT = "Tlamatini"
 # never be counted (mirrors FlowPills REQ-VAL-003).
 _NON_AGENT_DIRS = {"pools", "__pycache__"}
 
+# Agents that exist only inside a running Tlamatini.  They never reach the published list, so a
+# companion app (FlowPills in Tlachihuani) neither offers nor starts them; if one is started by
+# hand anyway, the agent itself refuses because it has no Tlamatini to talk to.
+TLAMATINI_ONLY_AGENTS = frozenset({"tlamatini_controller"})
+
 
 def iter_complete_agents(agents_root: str) -> Iterator[Tuple[str, str, str]]:
     """Yield ``(agent_type, script_name, config_name)`` for every COMPLETE template.
@@ -84,9 +89,16 @@ def iter_complete_agents(agents_root: str) -> Iterator[Tuple[str, str, str]]:
             yield name, script, "config.yaml"
 
 
+def iter_published_agents(agents_root: str) -> Iterator[Tuple[str, str, str]]:
+    """The complete templates that companion apps may see: all but ``TLAMATINI_ONLY_AGENTS``."""
+    for row in iter_complete_agents(agents_root):
+        if row[0].lower() not in TLAMATINI_ONLY_AGENTS:
+            yield row
+
+
 def count_complete_agents(agents_root: str) -> int:
     """Number of complete agent templates directly under ``agents_root``."""
-    return sum(1 for _ in iter_complete_agents(agents_root))
+    return sum(1 for _ in iter_published_agents(agents_root))
 
 
 def compute_agent_catalog_version(agents_root: str) -> str:
@@ -97,7 +109,7 @@ def compute_agent_catalog_version(agents_root: str) -> str:
     identifier only — per-file ``sha256`` values in the manifest represent file
     CONTENT, and ``ensure_manifest`` re-hashes those on every check (REQ-S2-MAN-002).
     """
-    types = [t for t, _, _ in iter_complete_agents(agents_root)]
+    types = [t for t, _, _ in iter_published_agents(agents_root)]
     if not types:
         return "0-00000000"
     digest = hashlib.sha256("\n".join(types).encode("utf-8")).hexdigest()[:8]
@@ -121,7 +133,7 @@ def build_manifest(
 ) -> dict:
     """Build the manifest dict for ``agents_root`` (does not write anything)."""
     agents = []
-    for agent_type, script, config in iter_complete_agents(agents_root):
+    for agent_type, script, config in iter_published_agents(agents_root):
         entry: dict = {"type": agent_type, "script": script, "config": config}
         if with_sha256:
             try:
@@ -274,6 +286,7 @@ __all__ = [
     "MANIFEST_FILENAME",
     "PRESERVED_MARKER_FILENAME",
     "iter_complete_agents",
+    "iter_published_agents",
     "count_complete_agents",
     "compute_agent_catalog_version",
     "build_manifest",

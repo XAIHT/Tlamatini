@@ -13,7 +13,7 @@ from django.urls import path
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 
-from . import views, flow_file_views, model_brain_views, usage_views, terminal_views
+from . import controller_views, views, flow_file_views, model_brain_views, usage_views, terminal_views
 from . import canvas_file_views, interaction_settings, torrenter_views, host_voice_views
 from . import ui_prefs
 from . import voice_packs_views
@@ -211,6 +211,9 @@ urlpatterns = [
     # Terminater: the loopback API is token-authenticated (no session, no CSRF cookie) and
     # deliberately NOT wrapped in secure_post; the state view is a normal login-protected GET.
     path('terminater/api/', terminal_views.terminater_api_view, name='terminater_api'),
+    # Tlamatini-Controller: loopback only, with the token its own agents inherit.
+    path('tlamatini_controller/api/', controller_views.controller_api_view, name='tlamatini_controller_api'),
+    path('update_tlamatini_controller_connection/<str:agent_name>/', secure_post(views.update_tlamatini_controller_connection_view), name='update_tlamatini_controller_connection'),
     path('terminater/state/', terminal_views.terminater_state_view, name='terminater_state'),
     path('update_stm32er_connection/<str:agent_name>/', secure_post(views.update_stm32er_connection_view), name='update_stm32er_connection'),
     path('update_esp32er_connection/<str:agent_name>/', secure_post(views.update_esp32er_connection_view), name='update_esp32er_connection'),

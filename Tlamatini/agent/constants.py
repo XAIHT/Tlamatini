@@ -96,7 +96,7 @@ MSG_TOGGLES_APPLY = "\n\nI'll use it from your next message, {name} - no restart
 MSG_COMPACT_BUSY = "I didn't change Compact mode, {name}: I'm still answering. Please try again when I finish."
 MSG_COMPACT_ERROR = "I couldn't change Compact mode, {name}: "
 MSG_COMPACT_ON = ("Done, {name}! Compact mode is ON: I unticked every MCP, tool, agent and skill except "
-                  "System-Metrics, Files-Search and Current-Time. Tick what you need in "
+                  "System-Metrics, Files-Search, Current-Time and Tlamatini-Controller. Tick what you need in "
                   "Config > Configure MCPs / Configure Agents - the CONTEXT-WINDOW gauge shows "
                   "what it costs.")
 MSG_COMPACT_OFF = ("Done, {name}! Compact mode is OFF: I ticked every MCP, tool, agent and skill again, "

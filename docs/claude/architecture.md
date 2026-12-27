@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v2.3.2](../changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](../changes/2026-12-27-v2.4.0.md)**.
 
 ## Voice Mode — the sound gate for long requests (v1.105.1)
 
@@ -559,7 +559,7 @@ A model whose REAL window cannot hold Tlamatini's complete request (~100K+ token
 | Tool-less chains | `rag/chains/unified.py::_fit_tool_less`, `rag/factory.py::_fit_non_tool_prompt_for_model` | same fitter, same closing note |
 | The verdict on the page | `detail.capacity` on every `context-gauge` frame + `compact-mode-state` frames → `model_capacity.js` | the toolbar box (checked / locked 🔒), the dialog, the resync |
 
-**The switch (Angela, 2026-10-02).** Ticking the toolbar's **Compact mode** box REALLY unticks every MCP / Tool / Agent / Skill row except **System-Metrics, Files-Search and Current-Time** and empties the External-MCP active list (saved in `CompactState.saved_external_active`). The user then ticks back only what she needs, one by one, in the existing Configure dialogs; a COMPACT request binds EXACTLY the enabled tools (External-MCP tools and their supervisors stay paused) under the compact prompt (rule priority, ≤ 40% of the window, a seven-rule COMPACT MODE note whose rule 5 lists the ticked tools and rule 6 names what is missing), history ≤ 6, tool output capped at 25% of the window. Unticking the box ticks EVERY row again and restores the External MCPs.
+**The switch (Angela, 2026-10-02).** Ticking the toolbar's **Compact mode** box REALLY unticks every MCP / Tool / Agent / Skill row except **System-Metrics, Files-Search, Current-Time and Tlamatini-Controller** and empties the External-MCP active list (saved in `CompactState.saved_external_active`). The user then ticks back only what she needs, one by one, in the existing Configure dialogs; a COMPACT request binds EXACTLY the enabled tools (External-MCP tools and their supervisors stay paused) under the compact prompt (rule priority, ≤ 40% of the window, a seven-rule COMPACT MODE note whose rule 5 lists the ticked tools and rule 6 names what is missing), history ≤ 6, tool output capped at 25% of the window. Unticking the box ticks EVERY row again and restores the External MCPs.
 
 **STRICT.** `fit_request` measures everything activated (`_everything_static_chars`: the full system prompt over every built-in tool + all schemas, cached per executor) against the usable window; `everything + 2400 > usable` ⇒ strict. A strict model with the switch OFF switches it ON at once (`enter_compact(auto=True)`, then the surface is re-read so the same request already carries the Compact selection) and the box is locked; `leave_compact` refuses while strict (the server re-checks; a forged frame cannot unlock it). A big model unlocks the box and **keeps Compact ON** until the user unticks it. If the database cannot be written, a strict request falls back to the old defaults (Current-Time only). ⚠️ "Everything activated" is measured WITHOUT the self-knowledge (`_everything_static_chars` builds its prompt with `_build_system_prompt(…, self_knowledge=False)`), so the Self-modify switch can never lock Compact mode ON by itself — see *The Self-modify switch* below.
 
@@ -831,7 +831,7 @@ startup must not pass its return value to `asyncio.run`.
 - Defined in `tools.py` as synchronous `@tool` functions
 - Returned by `get_mcp_tools()` (misnamed - returns LangChain tools, NOT MCP services)
 - Only active when unified-agent chain is selected
-- The local chat catalog contains **117 built-in tools** before dynamic `ext__*` tools. It combines 21 direct or module tools, 74 wrapped agent launchers, 12 ACPX and skill tools and 10 external MCP supervisors. The six [post-quantum file agents](../post-quantum-agents.md) use `chat_agent_registry.WRAPPED_CHAT_AGENT_SPECS` and the local cryptographic engine. The [stdio connector](../../TLAMATINI_MCP.md) discovers templates independently.
+- The local chat catalog contains **118 built-in tools** before dynamic `ext__*` tools. It combines 21 direct or module tools, 75 wrapped agent launchers, 12 ACPX and skill tools and 10 external MCP supervisors. The six [post-quantum file agents](../post-quantum-agents.md) use `chat_agent_registry.WRAPPED_CHAT_AGENT_SPECS` and the local cryptographic engine. The [stdio connector](../../TLAMATINI_MCP.md) discovers templates independently.
 - Googler tool must run Playwright inside a `ThreadPoolExecutor` — `sync_playwright()` is incompatible with Django Channels' running event loop
 
 ---
@@ -1000,7 +1000,7 @@ Every chat card has a **Drop** button beside Copy (`agent_page_chat.js`). After 
 
 Mouser now resolves explicit physical, window and screenshot coordinates; Keyboarder binds Unicode/key delivery to a verified window; Shoter publishes capture geometry. `input_sent` is delivery evidence, not application success, and a failed or interrupted input segment must be observed before replay.
 
-Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 93 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
+Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 94 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
 
 See [configuration, examples and limitations](../desktop-input-and-flow-contracts.md), the [complete generated coverage inventory](../agent-coverage.md), and the [GUI-Manager design](../GUI-Manager-design.md).
 

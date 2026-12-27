@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # 2026-10-04 — Graphical rich-text User Commentary
 
-> Latest released version: **[v2.3.2](2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](2026-12-27-v2.4.0.md)**.
 
 
 ## User requirements, verbatim excerpts

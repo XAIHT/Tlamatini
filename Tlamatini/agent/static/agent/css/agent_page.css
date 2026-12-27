@@ -2024,6 +2024,17 @@ body.resizing-vertical iframe {
     border-left: 3px solid #0E6BA8;
 }
 
+/* Tlamatini-Controller — obsidian and gold, like its node in agentic_control_panel.css. */
+.exec-report-caption-tlamatinicontroller {
+    background: linear-gradient(135deg, #050505 0%, #3a3118 100%);
+    color: #ffe9a8;
+    border-bottom: 2px solid #d4af37;
+}
+
+.exec-report-tlamatinicontroller .exec-report-cmd {
+    border-left: 3px solid #d4af37;
+}
+
 /* ESP32er — charcoal -> Espressif red, mirrors .canvas-item.esp32er-agent in
    agentic_control_panel.css. State-changing because it scaffolds / writes / builds
    / uploads (flashes) ESP32 firmware through the PlatformIO `pio` CLI. */
@@ -2109,6 +2120,7 @@ body.resizing-vertical iframe {
 .exec-report-arduiner thead th,
 .exec-report-videoanalyzer thead th,
 .exec-report-netspeedcalculator thead th,
+.exec-report-tlamatinicontroller thead th,
 .exec-report-pdfer thead th,
 .exec-report-terminater thead th,
 .exec-report-latexer thead th,

@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Catalog of Prompts
 
-Each card has a short title that names the task. A fresh installation shows **131 cards in 14 sections**, starting with **Getting Started**.
+Each card has a short title that names the task. A fresh installation shows **133 cards in 14 sections**, starting with **Getting Started**.
 
 ## Try a card
 

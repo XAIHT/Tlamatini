@@ -79,7 +79,8 @@ MODE_COMPACT = "compact"
 # EXACTLY the tools the user ticked - Current-Time to start with, then whatever
 # she switches on one by one.  System-Metrics and Files-Search are context
 # SIDECARS - they put live data into the question before the model is called.
-COMPACT_TOOL_NAMES = frozenset({"get_current_time"})
+# Tlamatini-Controller works her own page, so it is bound in every mode (Angela, 2026-12-27).
+COMPACT_TOOL_NAMES = frozenset({"get_current_time", "chat_agent_tlamatini_controller"})
 COMPACT_SIDECARS = ("System-Metrics", "Files-Search")
 
 # A small model still needs room to ANSWER: Ollama's window holds the prompt

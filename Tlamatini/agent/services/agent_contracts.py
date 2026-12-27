@@ -140,6 +140,12 @@ _PARAMETRIZER_OUTPUT_FIELDS: dict[str, tuple[str, ...]] = {
     # a downstream Forker branches on `success` / `bufferbloat_grade`, an Apirer
     # posts `download_mbps` to a dashboard, and `json_path` hands the full
     # artifact (per-provider detail + raw samples) to a File-Interpreter.
+    # Tlamatini-Controller: she operates her own main panel.
+    "tlamatini_controller": (
+        "action", "status", "success", "steps_total", "steps_done", "steps_skipped",
+        "steps_failed", "steps_scheduled", "value", "credits_available", "model",
+        "checkbox", "user", "page", "message", "response_body",
+    ),
     "netspeed_calculator": (
         "action", "status", "success",
         "providers_attempted", "providers_ok", "providers_failed",
@@ -273,6 +279,8 @@ _BUILTIN_CONTRACTS: dict[str, AgentContract] = {
     # Kalier bridges to the MCP-Kali-Server HTTP API. Its hydra single-password
     # field is credential-shaped, so redact it from .flw exports.
     "kalier": _contract("kalier", secret_paths=("password",)),
+    # The ticket ties one chat call to one page; it never belongs in a saved flow.
+    "tlamatini_controller": _contract("tlamatini_controller", secret_paths=("ticket",)),
     # Discoverer bridges to the ProjectDiscovery suite; its pdcp_api_key is a
     # credential, so redact it from .flw exports.
     "discoverer": _contract("discoverer", secret_paths=("pdcp_api_key",)),

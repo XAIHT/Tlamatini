@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza · @angelahack1 -->
 # Canvas document tabs — behavior and verification, 21 November 2026
 
-> Latest released version: **[v2.3.2](2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](2026-12-27-v2.4.0.md)**.
 
 The chat Canvas holds up to **32 independent documents**: text, source code,
 Markdown and PDF. Opening a document adds a tab. Switching retains text,

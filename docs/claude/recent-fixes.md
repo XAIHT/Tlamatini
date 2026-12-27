@@ -8,7 +8,30 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.3.2](../changes/2026-12-27-v2.3.2.md)**.
+> Latest released version: **[v2.4.0](../changes/2026-12-27-v2.4.0.md)**.
+
+## 2026-12-27 — Tlamatini-Controller works the chat page
+
+New agent and chat tool that work Tlamatini's own chat page: checkboxes, menus, Usage, models, dialogs, context and messages.
+
+**Why a page driver and not a second browser.** A Playwright browser would open another session, with its own page and its own unsaved state, and would need the user's password. The driver runs in the page the user already has open, so the user sees each click and nothing has to log in.
+
+**Keep these rules:**
+
+1. A step is done only when the page answers with the state it shows afterwards. Never turn "sent" into "done".
+2. The hub token stays inside the Django process and its children. Never write it to a file, as Terminater does with its rendezvous file: that is what keeps FlowPills and other programs out.
+3. `ALWAYS_ON_TOOLS` / `ALWAYS_ON_AGENTS` in `compact_mode.py` keep the tool bound in Compact mode and after every saved Configure dialog. `COMPACT_TOOL_NAMES` includes it for the case where the database cannot be written.
+4. Menus are locked while a request runs. The openers let the driver through with `window.TlamatiniController?.hasPass()`, and only while it carries out a step.
+5. The driver never answers an Ask Execs prompt and never touches password or key fields.
+6. The pool agent has no threads and the standard library only.
+
+Checks: `agent/test_tlamatini_controller_agent.py`, `python manage.py check_tlamatini_controller` (also run inside every frozen build), and `scripts/tlamatini_controller_visible.py` in a visible Chrome.
+
+**With Parametrizer (same day).** A text from another agent could turn into extra steps (a line break or `;`), a marker could overwrite the agent's own `{{variable}}`, `model` carried the slot name too, and a page text with a section mark cut the result short. Now `parametrizer.controller_text()` sends such text as `{{~base64url}}`, which `controller_steps.substitute()` reads back as plain text; `_apply_controller_marker()` skips `{{variable}}`; `plain()` and `_OnlyMySections` keep section marks out of the log. A marker alone on its line is the only way to insert whole steps. The mapping dialog offers no `ticket` and no `{{variable}}`. Other target agents keep the old rules. For every source agent, `\r\r\n` in a Windows log now counts as one line break; before, each line break of a Windows file came out twice. The controller also waits up to 15 s for a menu entry that is still switched off, such as Usage right after the page loads. Tests: `ParametrizerTests` in `agent/test_tlamatini_controller_agent.py`.
+
+## v2.4.0 — Tlamatini-Controller works the chat page
+
+Ask Tlamatini in your own words to tick a box, open a menu, read your Usage or choose a model. The new agent Tlamatini-Controller does it on the page and checks the result. It works with Multi-Turn on or off, in Compact mode and in your flows. [Release notes](../changes/2026-12-27-v2.4.0.md)
 
 ## v2.3.2 — She waits until the agent finishes
 

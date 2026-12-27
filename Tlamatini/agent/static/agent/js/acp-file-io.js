@@ -607,6 +607,7 @@ async function restoreAgentConnection(sourceNode, targetNode, connData) {
                 case 'kyberverifsign': await updateKyberVerifSignConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'kybercertissuer': await updateKyberCertIssuerConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'netspeed-calculator': await updateNetSpeedCalculatorConnection(sourceId, targetId, 'add', 'target'); break;
+                case 'tlamatini-controller': await updateTlamatiniControllerConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'file-creator': await updateFileCreatorConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'file-extractor': await updateFileExtractorConnection(sourceId, targetId, 'add', 'target'); break;
                 case 'legacybufferkeys': await updateLegacyBufferKeysConnection(sourceId, targetId, 'add', 'target'); break;
@@ -688,6 +689,7 @@ async function restoreAgentConnection(sourceNode, targetNode, connData) {
                 case 'kyberverifsign': await updateKyberVerifSignConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'kybercertissuer': await updateKyberCertIssuerConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'netspeed-calculator': await updateNetSpeedCalculatorConnection(targetId, sourceId, 'add', 'source'); break;
+                case 'tlamatini-controller': await updateTlamatiniControllerConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'file-creator': await updateFileCreatorConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'file-extractor': await updateFileExtractorConnection(targetId, sourceId, 'add', 'source'); break;
                 case 'legacybufferkeys': await updateLegacyBufferKeysConnection(targetId, sourceId, 'add', 'source'); break;

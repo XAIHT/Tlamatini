@@ -16,7 +16,7 @@
 // Agentic Control Panel - Canvas Core: Items, Connections, Selection, Drag & Drop
 // LOAD ORDER: #7 - Depends on: acp-globals.js, acp-session.js, acp-undo-manager.js,
 //                              acp-agent-connectors.js
-/* global updateLegacyBufferKeysConnection, updateKyberKeyGenConnection, updateKyberEncryptorConnection, updateKyberDecryptorConnection, updateKyberSignerConnection, updateKyberVerifSignConnection, updateKyberCertIssuerConnection, updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateLegacyBufferKeysConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, openParametrizerDialog, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateTelegrammerConnection, updateWhatsapperConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateVideoAnalyzerConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, updateNetSpeedCalculatorConnection */
+/* global updateLegacyBufferKeysConnection, updateKyberKeyGenConnection, updateKyberEncryptorConnection, updateKyberDecryptorConnection, updateKyberSignerConnection, updateKyberVerifSignConnection, updateKyberCertIssuerConnection, updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateLegacyBufferKeysConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, openParametrizerDialog, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateTelegrammerConnection, updateWhatsapperConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateVideoAnalyzerConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, updateNetSpeedCalculatorConnection, updateTlamatiniControllerConnection */
 
 // ========================================
 // ITEM COUNTER / REGISTRATION
@@ -276,6 +276,7 @@ const AGENT_TYPE_CLASS_MAP = {
     'image-interpreter': 'image-interpreter-agent',
     'video-analyzer': 'video-analyzer-agent',
     'netspeed-calculator': 'netspeed-calculator-agent',
+    'tlamatini-controller': 'tlamatini-controller-agent',
     'file-creator': 'filecreator-agent',
     'file-extractor': 'fileextractor-agent',
     'legacybufferkeys': 'legacybufferkeys-agent',
@@ -974,6 +975,7 @@ function removeConnection(conn) {
         if (targetAgentName.toLowerCase() === 'kyberverifsign') updateKyberVerifSignConnection(targetId, sourceId, 'remove', 'source');
         if (targetAgentName.toLowerCase() === 'kybercertissuer') updateKyberCertIssuerConnection(targetId, sourceId, 'remove', 'source');
         if (targetAgentName.toLowerCase() === 'netspeed-calculator') updateNetSpeedCalculatorConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'tlamatini-controller') updateTlamatiniControllerConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'kyberkeygen') updateKyberKeyGenConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'kyberencryptor') updateKyberEncryptorConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'kyberdecryptor') updateKyberDecryptorConnection(sourceId, targetId, 'remove', 'target');
@@ -981,6 +983,7 @@ function removeConnection(conn) {
         if (sourceAgentName.toLowerCase() === 'kyberverifsign') updateKyberVerifSignConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'kybercertissuer') updateKyberCertIssuerConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'netspeed-calculator') updateNetSpeedCalculatorConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'tlamatini-controller') updateTlamatiniControllerConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'file-creator') updateFileCreatorConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'file-creator') updateFileCreatorConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'file-extractor') updateFileExtractorConnection(targetId, sourceId, 'remove', 'source');
@@ -1130,6 +1133,7 @@ function removeConnectionsFor(node, deletingNodes = null) { // eslint-disable-li
         if (targetAgentName.toLowerCase() === 'kyberverifsign' && !targetBeingDeleted) updateKyberVerifSignConnection(targetId, sourceId, 'remove', 'source');
         if (targetAgentName.toLowerCase() === 'kybercertissuer' && !targetBeingDeleted) updateKyberCertIssuerConnection(targetId, sourceId, 'remove', 'source');
         if (targetAgentName.toLowerCase() === 'netspeed-calculator' && !targetBeingDeleted) updateNetSpeedCalculatorConnection(targetId, sourceId, 'remove', 'source');
+        if (targetAgentName.toLowerCase() === 'tlamatini-controller' && !targetBeingDeleted) updateTlamatiniControllerConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'kyberkeygen' && !sourceBeingDeleted) updateKyberKeyGenConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'kyberencryptor' && !sourceBeingDeleted) updateKyberEncryptorConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'kyberdecryptor' && !sourceBeingDeleted) updateKyberDecryptorConnection(sourceId, targetId, 'remove', 'target');
@@ -1137,6 +1141,7 @@ function removeConnectionsFor(node, deletingNodes = null) { // eslint-disable-li
         if (sourceAgentName.toLowerCase() === 'kyberverifsign' && !sourceBeingDeleted) updateKyberVerifSignConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'kybercertissuer' && !sourceBeingDeleted) updateKyberCertIssuerConnection(sourceId, targetId, 'remove', 'target');
         if (sourceAgentName.toLowerCase() === 'netspeed-calculator' && !sourceBeingDeleted) updateNetSpeedCalculatorConnection(sourceId, targetId, 'remove', 'target');
+        if (sourceAgentName.toLowerCase() === 'tlamatini-controller' && !sourceBeingDeleted) updateTlamatiniControllerConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'file-creator' && !targetBeingDeleted) updateFileCreatorConnection(targetId, sourceId, 'remove', 'source');
         if (sourceAgentName.toLowerCase() === 'file-creator' && !sourceBeingDeleted) updateFileCreatorConnection(sourceId, targetId, 'remove', 'target');
         if (targetAgentName.toLowerCase() === 'file-extractor' && !targetBeingDeleted) updateFileExtractorConnection(targetId, sourceId, 'remove', 'source');
@@ -1707,6 +1712,7 @@ function initCanvasEvents() {
                     if (targetAgentName.toLowerCase() === 'kyberverifsign') updateKyberVerifSignConnection(targetId, sourceId, 'add', 'source');
                     if (targetAgentName.toLowerCase() === 'kybercertissuer') updateKyberCertIssuerConnection(targetId, sourceId, 'add', 'source');
                     if (targetAgentName.toLowerCase() === 'netspeed-calculator') updateNetSpeedCalculatorConnection(targetId, sourceId, 'add', 'source');
+                    if (targetAgentName.toLowerCase() === 'tlamatini-controller') updateTlamatiniControllerConnection(targetId, sourceId, 'add', 'source');
                     if (sourceAgentName.toLowerCase() === 'kyberkeygen') updateKyberKeyGenConnection(sourceId, targetId, 'add', 'target');
                     if (sourceAgentName.toLowerCase() === 'kyberencryptor') updateKyberEncryptorConnection(sourceId, targetId, 'add', 'target');
                     if (sourceAgentName.toLowerCase() === 'kyberdecryptor') updateKyberDecryptorConnection(sourceId, targetId, 'add', 'target');
@@ -1714,6 +1720,7 @@ function initCanvasEvents() {
                     if (sourceAgentName.toLowerCase() === 'kyberverifsign') updateKyberVerifSignConnection(sourceId, targetId, 'add', 'target');
                     if (sourceAgentName.toLowerCase() === 'kybercertissuer') updateKyberCertIssuerConnection(sourceId, targetId, 'add', 'target');
                     if (sourceAgentName.toLowerCase() === 'netspeed-calculator') updateNetSpeedCalculatorConnection(sourceId, targetId, 'add', 'target');
+                    if (sourceAgentName.toLowerCase() === 'tlamatini-controller') updateTlamatiniControllerConnection(sourceId, targetId, 'add', 'target');
                     if (targetAgentName.toLowerCase() === 'file-creator') updateFileCreatorConnection(targetId, sourceId, 'add', 'source');
                     if (sourceAgentName.toLowerCase() === 'file-creator') updateFileCreatorConnection(sourceId, targetId, 'add', 'target');
                     if (targetAgentName.toLowerCase() === 'file-extractor') updateFileExtractorConnection(targetId, sourceId, 'add', 'source');

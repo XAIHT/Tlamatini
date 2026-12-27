@@ -1629,6 +1629,11 @@ _PROMOTE_SECTION_FIELDS_BY_TEMPLATE_DIR: dict = {
     # separates completed / command_failed / hung / operator_required / aborted;
     # `typed` + `user_part` show what Tlamatini typed vs what the USER typed in a
     # hand-over; `wait_reason` says why the wait ended.
+    "tlamatini_controller": (
+        "action", "steps_total", "steps_done", "steps_skipped", "steps_failed",
+        "steps_scheduled", "value", "credits_available", "model", "checkbox", "user",
+        "page", "message", "status",
+    ),
     "terminater": (
         "terminal_id", "kind", "title", "terminal_state", "command", "exit_code",
         "duration_seconds", "output_chars", "truncated", "hung", "aborted_by", "typed",
@@ -2323,6 +2328,15 @@ def _seed_global_agent_defaults(template_dir, runtime_config):
         except Exception as exc:  # pragma: no cover - best-effort
             logger.warning("[tools._seed_global_agent_defaults] terminal hub not ready: %s", exc)
 
+    if template_dir == "tlamatini_controller":
+        # Same reason: the address and the key of this Tlamatini reach the agent ONLY through the
+        # environment it inherits. Without them it refuses, which is what it must do anywhere else.
+        try:
+            from . import controller_hub as _controller_hub
+            _controller_hub.ensure_ready()
+        except Exception as exc:  # pragma: no cover - best-effort
+            logger.warning("[tools._seed_global_agent_defaults] controller hub not ready: %s", exc)
+
     if template_dir == "kalier":
         try:
             configured = get_config_value("kali_server_url", "")
@@ -2911,6 +2925,9 @@ _PRE_LAUNCH_PREVIEW_BY_TEMPLATE = {
     # run pulls and pushes roughly 100-200 MB of real, possibly METERED
     # bandwidth. That cost is exactly what is worth showing before the spawn,
     # so it gets a preview rather than a place in the observational set.
+    'tlamatini_controller': {'title': 'TLAMATINI-CONTROLLER STEPS TO DO ON THIS PAGE',
+                             'params': ('action', 'name', 'value', 'stop_on_error'),
+                             'body': ('steps', 'steps')},
     'netspeed_calculator': {'title': 'NETSPEED-CALCULATOR MEASUREMENT TO RUN',
                             'params': ('action', 'providers', 'test_duration_seconds',
                                        'parallel_streams')},
@@ -3202,6 +3219,16 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
     if prose_notes:
         assignment_notes = list(assignment_notes or []) + prose_notes
         logger.info("[tools._launch_wrapped_chat_agent] Prose fallbacks applied: %s", prose_notes)
+
+    if spec.template_dir == "tlamatini_controller":
+        # Which page she may touch is decided HERE, from the signed-in caller and the tab the
+        # request came from - never by the model, and never "the last page somebody used".
+        from . import controller_hub
+        from .context_governor import current_user
+        from .interactor.context import current as interactor_request
+        runtime_config["target_user"] = ""
+        runtime_config["ticket"] = controller_hub.issue_ticket(
+            current_user(), getattr(interactor_request.get(), "client_id", ""))
 
     if spec.template_dir == "terminater":
         # A chat action belongs to its authenticated caller even when another
@@ -3565,6 +3592,14 @@ def _build_wrapped_chat_agent_tool(spec):
     if spec.template_dir == "torrenter":
         from .torrenter_tool import build_tool
         typed = build_tool(spec, _launch_wrapped_chat_agent, _tool_output)
+        _WRAPPED_CHAT_AGENT_TOOLS[spec.tool_name] = typed
+        return typed
+
+    if spec.template_dir == "tlamatini_controller":
+        # The steps arrive as ONE literal text, checked with the agent's own parser before
+        # anything runs (tlamatini_controller_tool.py).
+        from . import tlamatini_controller_tool
+        typed = tlamatini_controller_tool.build_tool(spec, _launch_wrapped_chat_agent, _tool_output)
         _WRAPPED_CHAT_AGENT_TOOLS[spec.tool_name] = typed
         return typed
 
@@ -5592,6 +5627,7 @@ def get_mcp_tools(ignore_gates=False):
     In Compact mode (Angela, 2026-10-02) a gate with NO row reads DISABLED
     instead of enabled: Compact mode binds exactly what the user ticked.
     """
+    from .compact_mode import ALWAYS_ON_TOOLS
     missing = 'disabled' if (not ignore_gates and _compact_mode_active()) else 'enabled'
 
     def _on(key):
@@ -5599,10 +5635,12 @@ def get_mcp_tools(ignore_gates=False):
 
     tools = []
     for tool_key, agent_display, build in tool_gate_table():
-        if not _on(_tool_status_key(tool_key)):
-            continue
-        if agent_display and not _on(_agent_status_key(agent_display)):
-            continue
+        # Tlamatini-Controller is always bound: no row and no mode can hide it.
+        if tool_key not in ALWAYS_ON_TOOLS:
+            if not _on(_tool_status_key(tool_key)):
+                continue
+            if agent_display and not _on(_agent_status_key(agent_display)):
+                continue
         try:
             tools.append(build())
         except Exception:

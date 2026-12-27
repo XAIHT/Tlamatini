@@ -510,6 +510,16 @@ _FROZEN_TERMINATER_MODULES = (
     "agent.management.commands.check_terminater",
 )
 
+# Tlamatini-Controller: the hub, the page WebSocket, the loopback API, the typed chat tool and the
+# offline release check. The agent itself ships loose with the agents tree.
+_FROZEN_TLAMATINI_CONTROLLER_MODULES = (
+    "agent.controller_hub",
+    "agent.controller_consumer",
+    "agent.controller_views",
+    "agent.tlamatini_controller_tool",
+    "agent.management.commands.check_tlamatini_controller",
+)
+
 _FROZEN_REMOTE_CONTROLLER_MODULES = (
     "agent.remote_controller_views", "agent.remote_controller_bridge",
     "agent.remote_controller_runtime", "agent.remote_controller_guard",
@@ -596,7 +606,7 @@ _FROZEN_REQUIRED_AGENT_MODULES = (
     "agent._version",              # SemVer resolver
     *_FROZEN_PDF_MODULES,          # PDF extraction + optional Image-Interpreter
     *_FROZEN_PROMPT_FLOW_PANEL_MODULES,
-    *_FROZEN_TERMINATER_MODULES,
+    *_FROZEN_TERMINATER_MODULES, *_FROZEN_TLAMATINI_CONTROLLER_MODULES,
     *_FROZEN_TORRENTER_MODULES,
     *_FROZEN_REMOTE_CONTROLLER_MODULES,
     *_FROZEN_ACCOUNT_WIZARD_MODULES,
@@ -1662,6 +1672,7 @@ def main():
         *(f'--hidden-import={module}' for module in _FROZEN_PDF_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_PROMPT_FLOW_PANEL_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_TERMINATER_MODULES),
+        *(f'--hidden-import={module}' for module in _FROZEN_TLAMATINI_CONTROLLER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_TORRENTER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_REMOTE_CONTROLLER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_ACCOUNT_WIZARD_MODULES),
@@ -2333,6 +2344,12 @@ def main():
             res = run_cmd(["check_terminater"], timeout=300)
             if res.returncode != 0:
                 raise RuntimeError("Frozen terminater check failed; refusing to package the terminals")
+
+            # Tlamatini-Controller: the page WebSocket and the shipped agent must work together,
+            # and the agent must refuse to run when Tlamatini did not start it.
+            res = run_cmd(["check_tlamatini_controller"], timeout=300)
+            if res.returncode != 0:
+                raise RuntimeError("Frozen Tlamatini-Controller check failed; refusing to package the agent")
 
             # Voice Mode (the Talk button): both workers are LOOSE scripts run by the carried Python and
             # import the settings module from the installation root, so only starting them proves they

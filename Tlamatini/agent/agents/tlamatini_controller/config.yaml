@@ -1,0 +1,38 @@
+# Tlamatini-Controller Agent Configuration
+# Controls Tlamatini's own chat page: every checkbox and every menu entry.
+# It works only inside a running Tlamatini, with the chat page open.
+
+# What to do. Write one step per line in 'steps', for example:
+#   check Multi-Turn
+#   read usage
+#   if usage.credits_available > 100: set model Chained reasoning = kimi-k3.1:cloud
+# Steps: check / uncheck / toggle NAME, open MENU > ENTRY, read usage, read model NAME,
+#   set model NAME = MODEL, set field NAME = VALUE, press BUTTON, read dialog, close dialog,
+#   list controls, read state, set context directory = PATH, send message TEXT,
+#   wait SECONDS, wait until idle, reconnect.  'if CONDITION: STEP' and 'else: STEP' work too.
+steps: ""
+
+# Or one single step without a script: action + name + value.
+# action: run | set_checkbox | get_checkbox | open_menu | set_model | get_model | read_usage |
+#   set_field | press | read_dialog | close_dialog | get_state | list_controls | set_context |
+#   send_message | wait_idle
+action: "run"
+name: ""
+value: ""
+
+# Stop at the first step that fails (true), or go on with the rest (false).
+stop_on_error: true
+# Longest time for one step, in seconds.
+step_timeout_seconds: 60
+# How long to wait for the chat page to be open, in seconds.
+page_wait_seconds: 30
+# In a flow: open the chat page in the browser when no chat page is open.
+open_page: true
+# In a flow: the Tlamatini account whose chat page is controlled.
+# Empty = the only account with a chat page open.
+target_user: ""
+# Filled in by Tlamatini when she runs this agent from the chat. Leave it empty in a flow.
+ticket: ""
+
+source_agents: []
+target_agents: []

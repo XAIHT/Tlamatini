@@ -5,7 +5,8 @@ compact_mode.py - the COMPACT MODE switch (Angela, 2026-10-02).
 Angela's design, in her words: in STRICT compact mode (a small model is really
 active) the user must NOT be able to untick "Compact mode"; only a model that
 can fit **everything activated** lets the box be ticked and unticked freely.
-Compact mode starts with System-Metrics, Files-Search and Current-Time enabled,
+Compact mode starts with System-Metrics, Files-Search, Current-Time and
+Tlamatini-Controller (2026-12-27: always on, she must be able to work her page) enabled,
 "BUT THE USER MUST BE ABLE TO FOR EXAMPLE DEACTIVATE System Metrics, DEACTIVATE
 Files Search, BUT ACTIVATE FOR EXAMPLE ESPHomer" - and the CONTEXT-WINDOW gauge
 must tell the truth about what that costs.
@@ -62,7 +63,11 @@ VERDICT_KINDS = ("capacity", "self_modify_fit")
 
 #: Kept ON when Compact mode starts.  The user may switch them off.
 KEEP_MCPS = ("System-Metrics", "Files-Search")
-KEEP_TOOLS = ("current-time",)
+KEEP_TOOLS = ("current-time", "chat-agent-tlamatini-controller")
+#: Tlamatini-Controller moves the boxes and menus of the page itself, so it is always there:
+#: kept ticked in Compact mode, across restarts, and bound even if its row is unticked.
+ALWAYS_ON_AGENTS = ("Tlamatini-Controller",)
+ALWAYS_ON_TOOLS = ("chat-agent-tlamatini-controller",)
 
 #: A wrapped agent answers with a run id; these let the model wait for it and
 #: read its status.  Ticked with the first agent ticked in Compact mode.
@@ -243,7 +248,8 @@ def _set_external_active(keys: Iterable[str]) -> None:
 # ── Entering and leaving ────────────────────────────────────────────────────
 def enter_compact(reason: str = "", *, auto: bool = False) -> Dict[str, Any]:
     """Untick every MCP / tool / agent / skill row except System-Metrics,
-    Files-Search and Current-Time, and pause the External MCPs.  Atomic."""
+    Files-Search, Current-Time and Tlamatini-Controller, and pause the
+    External MCPs.  Atomic."""
     try:
         from django.db import transaction
 
@@ -263,7 +269,9 @@ def enter_compact(reason: str = "", *, auto: bool = False) -> Dict[str, Any]:
                 if tool.toolContent != want:
                     tool.toolContent = want
                     tool.save(update_fields=["toolContent"])
-            Agent.objects.exclude(agentContent="false").update(agentContent="false")
+            Agent.objects.exclude(agentDescription__in=ALWAYS_ON_AGENTS).exclude(
+                agentContent="false").update(agentContent="false")
+            Agent.objects.filter(agentDescription__in=ALWAYS_ON_AGENTS).update(agentContent="true")
             Skill.objects.filter(enabled=True).update(enabled=False)
             row.active = True
             row.saved_external_active = json.dumps(saved_external)
@@ -277,7 +285,7 @@ def enter_compact(reason: str = "", *, auto: bool = False) -> Dict[str, Any]:
         apply_rows_to_global_state("Compact mode ON")
         print(f"--- [COMPACT] Compact mode ON ({'automatic' if auto else 'by the user'}: "
               f"{reason or 'no reason given'}) - every MCP, tool, agent and skill row is unticked "
-              f"except System-Metrics, Files-Search and Current-Time; External MCPs paused "
+              f"except System-Metrics, Files-Search, Current-Time and Tlamatini-Controller; External MCPs paused "
               f"({len(saved_external)} saved: {saved_external})")
         notify("on")
         return {"ok": True, "changed": True, "state": state()}
@@ -557,10 +565,17 @@ def _link_rows(kind: str, before: Iterable[Dict[str, Any]]) -> List[str]:
     return linked
 
 
+def keep_always_on() -> int:
+    """Tick the always-on rows again after a dialog unticked them."""
+    return _set_tools(ALWAYS_ON_TOOLS, "true") + _set_agents(ALWAYS_ON_AGENTS, "true")
+
+
 def after_toggles_saved(kind: str, before: Iterable[Dict[str, Any]] = ()) -> Dict[str, Any]:
     """A Configure dialog was saved: link, apply at once, notify.  Never raises."""
     linked: List[str] = []
     try:
+        if keep_always_on():
+            print(f"--- [TOGGLES] {', '.join(ALWAYS_ON_AGENTS)} is always on; its row stays ticked")
         linked = _link_rows(kind, before)
         if linked:
             print(f"--- [TOGGLES] chained rows: {'; '.join(linked)}")
