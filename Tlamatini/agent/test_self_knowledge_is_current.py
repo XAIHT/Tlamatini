@@ -15,6 +15,7 @@ edit is caught.
 import ast
 import os
 import re
+import runpy
 import unittest
 from pathlib import Path
 
@@ -85,6 +86,44 @@ class SelfKnowledgeCountsMatchSourceTests(unittest.TestCase):
                      "copy_source_assets.py", "build_runtime_assets.py", migration.stem):
             with self.subTest(term=term):
                 self.assertIn(term, self.text)
+
+    def test_documented_agent_names_match_templates(self):
+        # Totals alone cannot detect a duplicate replacing a missing agent.
+        root = AGENT_DIR.parents[1]
+        display = runpy.run_path(str(AGENT_DIR / "services" / "agent_paths.py"))[
+            "display_name_from_agent_type"
+        ]
+        inventory = [(display(d.name), d.name) for d in AGENTS_DIR.iterdir()
+                     if (d / f"{d.name}.py").is_file() and (d / "config.yaml").is_file()]
+        expected = [name for name, _ in inventory]
+        coverage = (root / "docs" / "agent-coverage.md").read_text(encoding="utf-8")
+        self.assertCountEqual(re.findall(r"^\| ([^|\n]+?) \(`(\w+)`\) \|", coverage, re.M), inventory)
+
+        roster = self.text.split("## 8.3 ", 1)[1].split("\n## ", 1)[0]
+        listed = []
+        for count, names in re.findall(r"\((\d+)\):\** ([^\n·]+)", roster):
+            family = names.strip().rstrip(".").split(", ")
+            self.assertEqual(len(family), int(count), names)
+            listed.extend(family)
+        self.assertCountEqual(listed, expected)
+
+        book = (root / "BookOfTlamatini.md").read_text(encoding="utf-8")
+        bestiary = book.split("# Part IV —", 1)[1].split("# Part V —", 1)[0]
+        descriptions = (root / "agents_descriptions.md").read_text(encoding="utf-8")
+        for source, table in (("Book, Part IV", bestiary), ("agent descriptions", descriptions)):
+            with self.subTest(source=source):
+                rows = re.findall(r"^\| \*\*([^*\n]+)\*\* \| (.+) \|$", table, re.M)
+                self.assertCountEqual([name for name, _ in rows], expected)
+                for name, description in rows:
+                    self.assertTrue(description.strip(), name)
+
+    def test_book_lists_each_chat_launcher_once(self):
+        registry = REGISTRY.read_text(encoding="utf-8")
+        tools = re.findall(r'tool_name="(chat_agent_\w+)"', registry)
+        self.assertEqual(len(tools), self.wrapped)
+        book = (AGENT_DIR.parents[1] / "BookOfTlamatini.md").read_text(encoding="utf-8")
+        launchers = book.split("## 28. Wrapped", 1)[1].split("## 29.", 1)[0]
+        self.assertCountEqual(re.findall(r"`(chat_agent_\w+)`", launchers), tools)
 
     def test_wrapped_count_is_correct(self):
         self.assertIn(f"{self.wrapped} wrapped", self.text,

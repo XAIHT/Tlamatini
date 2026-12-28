@@ -14,6 +14,8 @@ set model Chained reasoning = Kimi-k3.1:cloud if credits > 100
 
 ## Where you can use it
 
+For voice or text requests, choose a model that supports tool calls in Config → Models.
+
 | Place | How |
 | --- | --- |
 | Chat | Tlamatini calls it by herself (`chat_agent_tlamatini_controller`). It works with every checkbox off, with Multi-turn on or off, and in Compact mode |
@@ -48,7 +50,7 @@ Write one step per line. Names are the words you see on the page; upper and lowe
 
 ### Conditions
 
-Add `if` to any step. The step runs only when the condition is true. If not, it is skipped, and a skipped step is not an error. If the condition needs the credits, a checkbox or a model that no step has read yet, the agent reads it first.
+A false condition skips the step without an error. The controller reads any missing credit, checkbox or model value first. For messages and fields, put the condition first, as in `if credits > 100 then send message Hello`. A trailing condition becomes part of the text.
 
 ```text
 read usage
@@ -61,7 +63,8 @@ set checkbox ACPX = off if checkbox Multi-turn is off
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `steps` | empty | Your steps, one per line |
-| `action`, `name`, `value` | `run` | One single step, when `steps` is empty |
+| `action` | `run` | Single action when `steps` is empty |
+| `name`, `value` | Empty | Name and value for that action |
 | `stop_on_error` | `true` | Stop at the first step that fails |
 | `step_timeout_seconds` | `60` | Longest wait for one step |
 | `page_wait_seconds` | `30` | Longest wait for a chat page |
@@ -70,13 +73,13 @@ set checkbox ACPX = off if checkbox Multi-turn is off
 
 ## Results
 
-The agent answers after its last step, with a report of every step. Each change is read back from the page before it counts as done.
+`DONE` means the controller checked the result on the page. `SCHEDULED` means the action is queued for after the reply. Check `steps_scheduled` before confirming a change, even when the overall status is `completed`.
 
 | `status` | Meaning |
 | --- | --- |
-| `completed` | Every step is done, or was skipped by its condition |
+| `completed` | Each step ran, was scheduled or was skipped by its condition |
 | `partial` | Some steps are done and at least one is not |
-| `refused` | Tlamatini is not running, there is no chat page, or the step is not allowed |
+| `refused` | Check the reason. The chat page may be unavailable, the account unknown or ambiguous, the session ticket invalid or the step disallowed. |
 | `operator_required` | The page is waiting for you |
 | `timeout` | A step took longer than its limit |
 | `failed` | A step could not be done. The message says why |

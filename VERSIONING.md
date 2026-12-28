@@ -262,35 +262,17 @@ The build script uses that environment value (precedence #2). This is the **only
 
 For a manual local build, do **not** rely on the env var — tag first (it's two seconds and creates the audit trail you'll want when triaging a regression later).
 
-### 5.3 You ran `build.py --version 2.4.1-rc.1` on a tree that doesn't have that tag
+### 5.3 Setting the version explicitly
 
-The CLI flag wins (precedence #1). Useful for cutting a release candidate locally **before** you actually commit to the tag — build, smoke-test the `.exe`, then if happy, tag and rebuild.
+The `--version` flag takes precedence over environment variables and Git tags. The latest release is **2.4.1**. To reproduce it, use `--version 2.4.1`.
 
 ---
 
 ## 6. Pre-releases (alpha / beta / rc)
 
-SemVer allows any dot-separated identifiers in the pre-release part. Tlamatini's convention:
+For development tests, substitute the number under test for `X.Y.Z`. In increasing SemVer order, the example forms are `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1` and finally `X.Y.Z`.
 
-```
-2.4.1-alpha.1     # early, expect breakage
-2.4.1-alpha.2
-2.4.1-beta.1      # feature-complete, debugging
-2.4.1-rc.1        # release candidate — bug-fix-only from here
-2.4.1-rc.2
-2.4.1             # the actual release
-```
-
-Tag them exactly the same way:
-
-```powershell
-git tag -a v2.4.1-rc.1 -m "Release candidate 1 for 2.4.1"
-git push origin v2.4.1-rc.1
-python build.py
-# → produces dist/Tlamatini_Release_v2.4.1-rc.1/
-```
-
-**Pre-releases sort BEFORE the final release** per SemVer (`2.4.1-rc.2` < `2.4.1`). Windows' "Programs & Features" registry honors this ordering too.
+The `ProductVersion` string retains the suffix. The `semver_to_win32_tuple` function in `Tlamatini/agent/version.py` writes only `(X, Y, Z, 0)` to the numeric Windows fields. Read the full version string to distinguish builds with different suffixes.
 
 ---
 
@@ -354,8 +336,8 @@ NO TAG AT HEAD?       Build still works.  Version becomes the most recent
                       reachable v* tag, bare (no dev/sha/dirty suffix), or
                       0.0.0 if no tags at all (0.0.0+unknown if no git).
 
-OVERRIDE              python build.py --version 2.4.1-rc.1
-                      $env:TLAMATINI_VERSION = "2.4.1-rc.1"; python build.py
+OVERRIDE              python build.py --version 2.4.1
+                      $env:TLAMATINI_VERSION = "2.4.1"; python build.py
 
 CORRECT A BAD TAG     Preserve the tag and its history. Make a forward fix,
                       then use the next unused version with user authorization.

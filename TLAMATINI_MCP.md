@@ -82,7 +82,7 @@ Contracts and evidence: [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), [Canvas e
 
 ## Local connector inventory
 
-The local `stdio` server discovers **93 workflow agents** in this checkout. Together with **7 management and skill tools** and **10 ACPX tools**, it exposes **110 tools**. Each directory containing `<name>.py` and `config.yaml` contributes one tool. Restart the connector after adding a template.
+The local `stdio` server discovers **93 workflow agents** in this checkout. Together with **7 management and skill tools** and **10 ACPX tools**, it exposes **110 tools**. Of the 94 workflow agents, only Tlamatini-Controller is excluded because it requires a live Tlamatini chat page. Restart the connector after adding a template.
 
 Tlamatini chat has its own catalog of **118 built-in tools**, including **75 agent wrappers**. Both catalogs include the six file cryptography operations. Chat uses Multi-Turn to call them. The local connector runs them directly.
 

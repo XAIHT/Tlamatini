@@ -720,7 +720,7 @@ Key rules:
 
 ## Catalog of Prompts
 
-The [Catalog of Prompts](../prompt-catalog.md) starts with 133 seeded `Prompt` rows. The view filters out the two hidden rows and orders the remaining 131 by category, rank and ID. `tools_dialog.js` infers modes from the selected text. Migration `0229_compact_prompt_catalog` uses `agent/prompt_catalog_v1.py` to match the previous wording exactly, protecting local edits. Keep both files fixed for migration replay. Migration `0230_catalog_guard_corrections` corrects tool names and mode instructions only on exact stock matches. Keep `agent/prompt_catalog_v2.py` alongside the first snapshot and both migrations. Run `python/python.exe -u scripts/prompt_catalog_routes.py` in a foreground console to check routing.
+The [Catalog of Prompts](../prompt-catalog.md) starts with 135 seeded `Prompt` rows. The view filters out the two hidden rows and orders the remaining 133 by category, rank and ID. `tools_dialog.js` infers modes from the selected text. Migration `0229_compact_prompt_catalog` uses `agent/prompt_catalog_v1.py` to match the previous wording exactly, protecting local edits. Keep both files fixed for migration replay. Migration `0230_catalog_guard_corrections` corrects tool names and mode instructions only on exact stock matches. Keep `agent/prompt_catalog_v2.py` alongside the first snapshot and both migrations. Run `python/python.exe -u scripts/prompt_catalog_routes.py` in a foreground console to check routing.
 
 ## Self-Knowledge & Self-Modification (2026-05-25)
 
