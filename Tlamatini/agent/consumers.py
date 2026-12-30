@@ -978,6 +978,9 @@ class AgentConsumer(AsyncWebsocketConsumer):
         print(f"--- [AskExecs] broker registered for user {user_id}")
         return broker
 
+    # Where the requests of this consumer come from; a Remote-Controller session says "phone".
+    REQUEST_ORIGIN = 'chat'
+
     # Steering (agent/steering.py, 2026-12-01): the desktop chat lets the user
     # type while a request runs. Remote-Controller sessions turn it off, so a
     # phone request runs exactly as it did before.
@@ -1217,6 +1220,9 @@ class AgentConsumer(AsyncWebsocketConsumer):
         self._active_run = (broker_key, run_epoch)
         from .interactor import context as interactor_context
         _interactor_token = interactor_context.bind(self.scope, interactor_client_id, run_epoch)
+        # Tlachihuani-Controller asks only for its delicate steps, and only while Ask Execs is on.
+        from .exec_permission import bind_request, release_request
+        _request_token = bind_request(lambda: (ask_execs_enabled, broker), self.REQUEST_ORIGIN)
         try:
             # A real account console needs authenticated local account handling,
             # not a ready model chain. Toolbar changes can rebuild that chain
@@ -1499,13 +1505,14 @@ class AgentConsumer(AsyncWebsocketConsumer):
             # AFTER process_llm_response so the main answer reaches
             # the browser without being held up by the sweep (~100ms
             # on a busy host).
-            # A spoken answer from Voice Mode's conversation lane runs no tools, or only
-            # Tlamatini-Controller, which starts no console and ends by itself: this turn
+            # A spoken answer from Voice Mode's conversation lane runs no tools, or only the
+            # two controllers, which start no console and end by themselves: this turn
             # left nothing to clean up. The sweep (a scan of every process) is skipped
             # there: on a 4-core computer it kept the server from reading the microphone
             # for over 12 s while she was still speaking (measured 2026-12-02).
             spoken_without_tools = (voice_speaker is not None and not tier1_orphans and all(
-                str(call.get("tool_name") or "") == "chat_agent_tlamatini_controller"
+                str(call.get("tool_name") or "") in ("chat_agent_tlamatini_controller",
+                                                     "chat_agent_tlachihuani_controller")
                 for call in (tool_calls_log or [])))
             try:
                 if canvas_explanation is None and not spoken_without_tools:
@@ -1532,6 +1539,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
             print("--- Bot error message broadcast to room.")
         finally:
             interactor_context.current.reset(_interactor_token)
+            release_request(_request_token)
             # Always tear down the Ask-Execs broker so a still-pending prompt
             # can never leave the executor thread blocked after the request
             # ends (close() resolves any outstanding prompt to "deny").

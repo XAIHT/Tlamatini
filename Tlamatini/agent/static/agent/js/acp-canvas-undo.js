@@ -13,7 +13,7 @@
 // Agentic Control Panel - Canvas Undo/Redo Helpers & Keyboard Handler
 // LOAD ORDER: #8 - Depends on: acp-globals.js, acp-session.js, acp-undo-manager.js,
 //                              acp-agent-connectors.js, acp-canvas-core.js
-/* global updateLegacyBufferKeysConnection, updateKyberKeyGenConnection, updateKyberEncryptorConnection, updateKyberDecryptorConnection, updateKyberSignerConnection, updateKyberVerifSignConnection, updateKyberCertIssuerConnection, updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateLegacyBufferKeysConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateKeyboarderConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateVideoAnalyzerConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, updateWhatsapperConnection, getAgentPurposeForName, setCanvasItemMetadata, updateNetSpeedCalculatorConnection, updateTlamatiniControllerConnection */
+/* global updateLegacyBufferKeysConnection, updateKyberKeyGenConnection, updateKyberEncryptorConnection, updateKyberDecryptorConnection, updateKyberSignerConnection, updateKyberVerifSignConnection, updateKyberCertIssuerConnection, updatePptxerConnection, updateMouserConnection, updateFileInterpreterConnection, updateImageInterpreterConnection, updateFileCreatorConnection, updateFileExtractorConnection, updateLegacyBufferKeysConnection, updateKyberCipherConnection, updateKyberDecipherConnection, updateParametrizerConnection, updateFlowBackerConnection, updateBarrierConnection, updateJDecompilerConnection, updateDeCompresserConnection, updateKeyboarderConnection, updateGooglerConnection, updateTeletlamatiniConnection, updateAcpxerConnection, updatePlaywrighterConnection, updateWindowerConnection, updateKalierConnection, updateStm32erConnection, updateEsp32erConnection, updateEsphomerConnection, updateArduinerConnection, updateMcpDoctorConnection, updateInstantMessagingDoctorConnection, updateCamcorderConnection, updateVideoAnalyzerConnection, updateEditorConnection, updateGrepperConnection, updateGlobberConnection, updateRecorderConnection, updateWhispererConnection, updateAudioPlayerConnection, updateVideoPlayerConnection, updateTalkerConnection, updateWhatsapperConnection, getAgentPurposeForName, setCanvasItemMetadata, updateNetSpeedCalculatorConnection, updateTlachihuaniControllerConnection, updateTlamatiniControllerConnection */
 
 // ========================================
 // CAPTURE HELPERS (read-only snapshots)
@@ -493,6 +493,9 @@ async function removeConnectionWithoutUndo(sourceId, targetId) {
             if (targetAgentName.toLowerCase() === 'tlamatini-controller') {
                 await updateTlamatiniControllerConnection(targetId, sourceId, 'remove', 'source');
             }
+            if (targetAgentName.toLowerCase() === 'tlachihuani-controller') {
+                await updateTlachihuaniControllerConnection(targetId, sourceId, 'remove', 'source');
+            }
             if (sourceAgentName.toLowerCase() === 'kyberkeygen') {
                 await updateKyberKeyGenConnection(sourceId, targetId, 'remove', 'target');
             }
@@ -516,6 +519,9 @@ async function removeConnectionWithoutUndo(sourceId, targetId) {
             }
             if (sourceAgentName.toLowerCase() === 'tlamatini-controller') {
                 await updateTlamatiniControllerConnection(sourceId, targetId, 'remove', 'target');
+            }
+            if (sourceAgentName.toLowerCase() === 'tlachihuani-controller') {
+                await updateTlachihuaniControllerConnection(sourceId, targetId, 'remove', 'target');
             }
             if (targetAgentName.toLowerCase() === 'file-creator') {
                 await updateFileCreatorConnection(targetId, sourceId, 'remove', 'source');
@@ -948,6 +954,9 @@ async function recreateConnection(state) {
     if (targetAgentName === 'tlamatini-controller') {
         await updateTlamatiniControllerConnection(targetId, sourceId, 'add', 'source');
     }
+    if (targetAgentName === 'tlachihuani-controller') {
+        await updateTlachihuaniControllerConnection(targetId, sourceId, 'add', 'source');
+    }
     if (sourceAgentName === 'kyberkeygen') {
         await updateKyberKeyGenConnection(sourceId, targetId, 'add', 'target');
     }
@@ -971,6 +980,9 @@ async function recreateConnection(state) {
     }
     if (sourceAgentName === 'tlamatini-controller') {
         await updateTlamatiniControllerConnection(sourceId, targetId, 'add', 'target');
+    }
+    if (sourceAgentName === 'tlachihuani-controller') {
+        await updateTlachihuaniControllerConnection(sourceId, targetId, 'add', 'target');
     }
     if (targetAgentName === 'file-creator') {
         await updateFileCreatorConnection(targetId, sourceId, 'add', 'source');

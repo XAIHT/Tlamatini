@@ -144,6 +144,7 @@ ROOT_SOURCES = {
     # Terminater: the shipped self-knowledge and FlowCreator reference point at this contract.
     "docs/terminater.md": "docs/terminater.md",
     "docs/tlamatini-controller.md": "docs/tlamatini-controller.md",
+    "docs/tlachihuani-controller.md": "docs/tlachihuani-controller.md",
     "docs/torrenter.md": "docs/torrenter.md",
     # ACP pools and wrapped chat launchers use the loose agent tree. Pin its
     # transport and completion logic in the package/update integrity manifest

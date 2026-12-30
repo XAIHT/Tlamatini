@@ -19,6 +19,7 @@ from ..models import LLMProgram
 from ..chat_agent_registry import get_wrapped_agent_security_hints
 from .. import inet_determiner
 from .. import web_search_llm
+from ..tlachihuani_controller_tool import asked_by_user, concerns_tlachihuani, touches_only_tlachihuani
 from ..tlamatini_controller_tool import is_an_order, is_panel_request, touches_only_the_panel
 from ..path_guard import is_path_allowed, REJECTION_MESSAGE
 from .utils import _approx_tokens
@@ -599,6 +600,11 @@ def _validate_accesses_in_prompt(question: str):
             print("--- _validate_accesses_in_prompt: request about the chat page itself -> proceed")
             return None
 
+        # Tlachihuani's signs, flows and phone connection are worked by Tlachihuani-Controller.
+        if touches_only_tlachihuani(question):
+            print("--- _validate_accesses_in_prompt: request about Tlachihuani -> proceed")
+            return None
+
         # If the prompt references "allowed paths/locations" (or synonyms),
         # it is a valid way to indicate scope → skip indirect access check.
         if _ALLOWED_SYNONYMS.search(question):
@@ -848,6 +854,7 @@ def _ask_rag_impl(rag_chain, question, chat_history=None, inet_enabled=False):
 
     if not bypass_prompt_validation and not (
             is_valid_prompt(raw_text) or is_an_order(raw_text)
+            or concerns_tlachihuani(raw_text, chat_history)
     ):
         response = ('Please rephrase your input as a clear question or command. '
                    'Examples: "How do I...?", "What is...?", "Show me...", "Create a...", or "Explain..."')
@@ -967,7 +974,8 @@ def _ask_rag_impl(rag_chain, question, chat_history=None, inet_enabled=False):
         # Search sees the original words. Only the answer chain needs the source.
         if isinstance(question, dict) and question.get("input_origins"):
             payload = {**payload, "input_origins": question["input_origins"]}
-        response = rag_chain.invoke(payload)
+        with asked_by_user(raw_text):
+            response = rag_chain.invoke(payload)
             
     except GenerationCancelledException:
         print("--- [CANCEL] Generation cancelled during streaming ---")

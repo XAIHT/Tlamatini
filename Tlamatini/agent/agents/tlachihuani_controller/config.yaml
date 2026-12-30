@@ -1,0 +1,42 @@
+# Tlachihuani-Controller Agent Configuration
+# Explains and controls Tlachihuani: XT, HandGI (hand signs and gestures), Flow Pills,
+# the phone connection (Tlamatini-RC) and the Windows services.
+# It never types keys or passwords, and a new gesture always starts switched off.
+
+# What to do. Write one step per line in 'steps', for example:
+#   status
+#   guide phone
+#   start handgi
+#   new gesture Close with left fist = Close window
+#   stage 1: left Open hand, right Indifferent
+#   stage 2: left Closed fist, right Indifferent, finish
+#   save gesture
+# Steps: status [phone|handgi|flows|services], guide TOPIC, find WORDS, list signs|gestures|flows|
+#   runs|abilities|topics, start / stop / restart PART, hand control on|off, open handgi PAGE,
+#   open xt [PAGE], open flow PATH, check phone, connect phone, set sign NAME = ACTION, sign NAME on|off,
+#   new gesture NAME = ACTION, stage N: left SIGN, right SIGN[, finish][, left lock], save gesture,
+#   practice NAME, gesture NAME on|off, set handgi SETTING = VALUE, new pill NAME, save pill,
+#   run flow NAME, stop run N, answer run N = TEXT, read log N, do ABILITY {json}, wait SECONDS.
+#   'if CONDITION: STEP' and 'else: STEP' work too.
+steps: ""
+
+# Or one single step without a script: action + area + name + value.
+# action: run | status | guide | find | list | start | stop | restart | open | check | set | do
+action: "run"
+area: ""
+name: ""
+value: ""
+
+# Language of the guides: en or es. Empty = the language of this Tlamatini.
+language: ""
+# Stop at the first step that fails (true), or go on with the rest (false).
+stop_on_error: true
+# Longest time for one step, in seconds.
+step_timeout_seconds: 60
+# How long to wait for something only the person can do, in seconds. 0 = do not wait.
+wait_for_person_seconds: 300
+# Filled in by Tlamatini when she runs this agent from the chat. Leave it empty in a flow.
+ticket: ""
+
+source_agents: []
+target_agents: []

@@ -8,7 +8,21 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.4.1](../changes/2026-12-27-v2.4.1.md)**.
+> Latest released version: **[v2.5.0](../changes/2026-12-29-v2.5.0.md)**.
+
+## 2026-12-29 — Tlachihuani-Controller knows and works Tlachihuani (v2.5.0)
+
+New agent and chat tool that explain and control Tlachihuani: phone connection, hand signs and gestures, Flow Pills, XT and the services. Tlamatini used to answer these questions from memory and invented buttons.
+
+**Keep these rules:**
+
+1. `tlachihuani_controller_tool.py` is the one definition of a message about Tlachihuani. In Compact mode it joins only those requests.
+2. The Ask Execs box decides if she asks. With it on, the tool shows Proceed and Deny for its delicate steps only (`exec_permission.ask_if_enabled`). With it off, nothing is asked. The first version asked with the box off too, and Angela had it corrected on 29 December 2026. A request that was cut off before its answer is marked as over (`mcp_agent.build_request_messages`), so the next message never runs it.
+3. A computer key is refused before any other check, so no error message can repeat it.
+4. Answers come from the guides in `knowledge/`. A guide names only buttons that exist.
+5. **Parametrizer, both directions.** Text from another agent never becomes a step. With one `action`, a line break or `;` in `area`, `name` or `value` used to start a second step, so `turn a page` followed by `stop services` would have stopped the services (`tlachihuani_steps.plan`, corrected before release). `ParametrizerTests` covers both directions, the mapping dialog and refused keys. Give every new agent that takes steps the same class of tests.
+
+Tests: `test_tlachihuani_controller_agent`, `check_tlachihuani_controller` and the visible `scripts/tlachihuani_controller_visible.py`.
 
 ## 2026-12-27 — She works her own page in every mode (v2.4.1)
 
@@ -43,6 +57,10 @@ New agent and chat tool that work Tlamatini's own chat page: checkboxes, menus, 
 Checks: `agent/test_tlamatini_controller_agent.py`, `python manage.py check_tlamatini_controller` (also run inside every frozen build), and `scripts/tlamatini_controller_visible.py` in a visible Chrome.
 
 **With Parametrizer (same day).** A text from another agent could turn into extra steps (a line break or `;`), a marker could overwrite the agent's own `{{variable}}`, `model` carried the slot name too, and a page text with a section mark cut the result short. Now `parametrizer.controller_text()` sends such text as `{{~base64url}}`, which `controller_steps.substitute()` reads back as plain text; `_apply_controller_marker()` skips `{{variable}}`; `plain()` and `_OnlyMySections` keep section marks out of the log. A marker alone on its line is the only way to insert whole steps. The mapping dialog offers no `ticket` and no `{{variable}}`. Other target agents keep the old rules. For every source agent, `\r\r\n` in a Windows log now counts as one line break; before, each line break of a Windows file came out twice. The controller also waits up to 15 s for a menu entry that is still switched off, such as Usage right after the page loads. Tests: `ParametrizerTests` in `agent/test_tlamatini_controller_agent.py`.
+
+## v2.5.0 — Tlachihuani-Controller knows and works Tlachihuani
+
+Ask Tlamatini how to connect your phone, make a hand sign or write a flow pill. The new agent Tlachihuani-Controller answers from Tlachihuani's own guides, with the real button names, and does the steps that a program may do. It works in the chat, in Compact mode and in your flows. With Ask Execs off, she never asks for permission in the chat. [Release notes](../changes/2026-12-29-v2.5.0.md)
 
 ## v2.4.1 — She works her own page in every mode
 

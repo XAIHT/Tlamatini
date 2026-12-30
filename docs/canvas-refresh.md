@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza -->
 # Refresh the active Canvas document
 
-> Latest released version: **[v2.4.1](changes/2026-12-27-v2.4.1.md)**.
+> Latest released version: **[v2.5.0](changes/2026-12-29-v2.5.0.md)**.
 
 ## Refresh with several tabs
 

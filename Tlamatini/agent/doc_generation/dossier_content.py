@@ -150,6 +150,7 @@ AGENT_FAMILIES: list[tuple[str, str, str, list[tuple[str, str]]]] = [
         ("keyboarder", "Types Unicode into a verified foreground window."),
         ("windower", "Focuses, tiles, resizes, lists and closes windows by title."),
         ("tlamatini_controller", "Works the chat page: boxes, menus, models, Usage and dialogs, and checks each result."),
+        ("tlachihuani_controller", "Explains and controls Tlachihuani: hand signs, Flow Pills, the phone and its services."),
         ("shoter", "Whole-desktop screenshots with published capture geometry."),
         ("camcorder", "Webcam photo or video at the camera's native resolution."),
     ]),
@@ -1069,7 +1070,7 @@ def build_chapters(f: dict) -> list[Chapter]:
                 ("Remembered layout", "Collapse/reopen and window resizing retain the ratio. Saved per user, outside flow files and Undo/Redo."),
             ]),
         Section("catalog", "CATALOG OF PROMPTS", "Choose a task and review the draft",
-            f"Browse 133 cards in {sections_count} sections. Each title names a task. Start with the guided "
+            f"Browse 136 cards in {sections_count} sections. Each title names a task. Start with the guided "
             "card at the top of each section.",
             body=[
                 f"Sections include {catalog_names}. Save your current draft before choosing a card. "
@@ -1083,7 +1084,7 @@ def build_chapters(f: dict) -> list[Chapter]:
                 ["< … >", "Answer", "Space for a result in a report."],
             ]}, deck="split",
             deck_points=[
-                ("Find a task", f"133 cards in {sections_count} sections. Start with Getting Started."),
+                ("Find a task", f"136 cards in {sections_count} sections. Start with Getting Started."),
                 ("Pick a card", "It replaces your draft and sets the modes on its badges."),
                 ("Edit inputs", "Fill required [[ … ]] fields. Check optional defaults."),
                 ("Review", "Check the action and expected result before you send."),
@@ -1834,7 +1835,7 @@ def build_chapters(f: dict) -> list[Chapter]:
     ])
 
     release = Chapter("release", "VIII", "Current Release",
-        f"Latest released version {f['version']} — she works her own page in every mode.",
+        f"Latest released version {f['version']} — Tlachihuani-Controller knows and works Tlachihuani.",
         accent="gold", sections=[
         Section("release188", "CARRIED FROM v1.88.0", "Terminals you can watch, and a private release that carries your data",
             "Tlamatini v1.88.0 introduced Terminater; its tag was created on October 20.",

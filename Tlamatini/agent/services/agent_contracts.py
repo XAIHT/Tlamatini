@@ -146,6 +146,13 @@ _PARAMETRIZER_OUTPUT_FIELDS: dict[str, tuple[str, ...]] = {
         "steps_failed", "steps_scheduled", "value", "credits_available", "model",
         "checkbox", "user", "page", "message", "response_body",
     ),
+    # Tlachihuani-Controller: XT, HandGI, Flow Pills, the phone connection and the services.
+    "tlachihuani_controller": (
+        "action", "status", "success", "steps_total", "steps_done", "steps_skipped",
+        "steps_failed", "ability", "value", "state", "changed", "next_step", "gesture_id",
+        "gesture_name", "flow_path", "run_id", "tlachihuani_version", "catalog", "message",
+        "response_body",
+    ),
     "netspeed_calculator": (
         "action", "status", "success",
         "providers_attempted", "providers_ok", "providers_failed",
@@ -281,6 +288,8 @@ _BUILTIN_CONTRACTS: dict[str, AgentContract] = {
     "kalier": _contract("kalier", secret_paths=("password",)),
     # The ticket ties one chat call to one page; it never belongs in a saved flow.
     "tlamatini_controller": _contract("tlamatini_controller", secret_paths=("ticket",)),
+    # Same reason: this ticket says what the user approved in one chat call.
+    "tlachihuani_controller": _contract("tlachihuani_controller", secret_paths=("ticket",)),
     # Discoverer bridges to the ProjectDiscovery suite; its pdcp_api_key is a
     # credential, so redact it from .flw exports.
     "discoverer": _contract("discoverer", secret_paths=("pdcp_api_key",)),

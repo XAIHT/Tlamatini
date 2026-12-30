@@ -1,6 +1,6 @@
 # Troubleshooting and Diagnostics
 
-> Latest released version: **[v2.4.1](../../../../../docs/changes/2026-12-27-v2.4.1.md)**.
+> Latest released version: **[v2.5.0](../../../../../docs/changes/2026-12-29-v2.5.0.md)**.
 
 
 ## Diagnostic Tools

@@ -642,7 +642,7 @@ def bat_desc(fi):
 
 
 SPECIAL_DESC = {
-    "docs/prompt-catalog.md": "Catalog of Prompts. Choose one of 133 cards, fill the inputs and review the draft before sending.",
+    "docs/prompt-catalog.md": "Catalog of Prompts. Choose one of 136 cards, fill the inputs and review the draft before sending.",
     "Tlamatini/tests_e2e/test_prompts_catalog_visual.py": "Chrome checks for catalog search, sections, badges, unsent drafts and toolbar modes.",
     "scripts/prompt_catalog_visible.py": "Runs Python and Playwright checks in foreground Chrome against an isolated Django database.",
     A + "prompt_catalog_v1.py": "Frozen card text for the catalog migration. New revisions need their own migration.",
@@ -883,7 +883,7 @@ INTEL = {"mcp_agent.py", "tools.py", "global_execution_planner.py", "capability_
          "local_toolcall_parser.py", "ollama_stop.py", "llm_timing.py", "web_search_llm.py", "inet_determiner.py",
          "rag_enhancements.py", "prompt.pmt", "Tlamatini.md", "agent_verdict.py", "exec_permission.py",
          "chat_agent_registry.py", "chat_agent_runtime.py", "run_liveness.py", "controller_hub.py", "controller_consumer.py",
-         "controller_views.py", "tlamatini_controller_tool.py", "gpu_perf.py", "embedding_memory_guard.py",
+         "controller_views.py", "tlamatini_controller_tool.py", "tlachihuani_controller_tool.py", "gpu_perf.py", "embedding_memory_guard.py",
          "pdf_context.py", "pdf_context_jobs.py", "pdf_image_analysis.py", "visual_error_reporting.py",
          "prompt_flow_panel_runtime.py", "chat_voice_runtime.py", "chat_voice_settings.py", "usage_provider.py",
          "usage_tracking.py", "config_loader.py", "config.json"}
@@ -2462,7 +2462,7 @@ def sheet_current_release():
             'Direct MCP clients must replace kyber_keygen with legacybufferkeys.',
         ]],
         ['Prompts and Canvas', 'Lpresentation', [
-            'All 133 cards keep their own modes. Card 8 lists allowed folders.',
+            'All 136 cards keep their own modes. Card 8 lists allowed folders.',
             'Save a copy to keep your draft when the file on disk changes.',
         ]],
     ]

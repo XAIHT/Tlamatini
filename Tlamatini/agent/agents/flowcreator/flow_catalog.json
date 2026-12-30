@@ -1440,7 +1440,7 @@
       "aliases": [
         "flowcreator"
       ],
-      "purpose": "Designs a workflow from your objective. It first selects from all 94 installed agent types, then uses their detailed instructions and current configuration/connection contracts to produce a .flw file. It checks references, branches, fields and Parametrizer mappings before publishing, with bounded repair for invalid plans. The generated flow remains reviewable before you run it; catalog coverage does not guarantee every external application or service is ready.",
+      "purpose": "Designs a workflow from your objective. It first selects from all 95 installed agent types, then uses their detailed instructions and current configuration/connection contracts to produce a .flw file. It checks references, branches, fields and Parametrizer mappings before publishing, with bounded repair for invalid plans. The generated flow remains reviewable before you run it; catalog coverage does not guarantee every external application or service is ready.",
       "config_schema": {
         "flow_filename": "str",
         "prompt": "str",
@@ -3411,7 +3411,7 @@
       "aliases": [
         "parametrizer"
       ],
-      "purpose": "Carries structured results from one agent into another agent’s configuration, one segment at a time. Its parser registry follows all declared output producers (50 currently, including Keyboarder). It preserves empty fields, checks numeric and Boolean conversions, and requires every configured mapping to succeed before writing or starting the target. It backs up and restores the target config and blocks automatic replay of interrupted mouse/keyboard input until application state is checked.",
+      "purpose": "Carries structured results from one agent into another agent’s configuration, one segment at a time. Its parser registry follows all declared output producers (50 currently, including Keyboarder). It preserves empty fields, checks numeric and Boolean conversions, and requires every configured mapping to succeed before writing or starting the target. It backs up and restores the target config and blocks automatic replay of interrupted mouse/keyboard input until application state is checked. It can supply steps to Tlamatini-Controller and Tlachihuani-Controller or pass their results to the next agent.",
       "config_schema": {
         "source_agent": "str",
         "target_agent": "str",
@@ -4737,7 +4737,7 @@
       "aliases": [
         "terminater"
       ],
-      "purpose": "Raises REAL `cmd.exe` / PowerShell terminals — visible terminals inside Tlamatini's Terminals area (Views ▸ Terminals, or Ctrl+`) — where the USER watches the work, can interrupt it, answer a question the command asks, or finish a line Tlamatini only started. The visible sibling of Executer: Executer runs a command and returns text; Terminater TYPES every key like a person (default 50 words per minute, never pasted, never instant) and then reads the output back in full. Config → Live Editor & Terminater controls saved pace, shell, manual Enter, waits, narration and appearance; new flows can use account defaults while older explicit flows remain compatible. Runs ONE `action` per run (`run` is the default: open-or-reuse a terminal, type, wait, read) — `open`, `type`, `send_key`, `wait`, `read`, `commands`, `abort` (Ctrl+C, then the command's processes), `kill`, `force_kill`, `kill_all`, `list`, `focus`, `rename`, `layout` (`tabs`, `tile`, `tile-h`, `tile-v`, `grid`), `watch_user`, `warn_user` and `handover` — and terminals persist between runs, so a flow can open one in one step and close it in another. `<<USER:hint>>` inside the text hands the keyboard to the user at that point (`ping <<USER:host>> -n 2`). A command that hangs (no output for `hang_seconds`) is detected and can be aborted; a deterministic advisor warns about dangerous or mistyped commands. Emits an `INI_SECTION_TERMINATER` block (`status`, `exit_code`, `typed`, `user_part`, `terminal_id`, …) and ALWAYS starts its `target_agents`, so a downstream Forker can branch on `{status}` (`completed`, `command_failed`, `hung`, `operator_required`, `aborted`). Windows 10 1809+ (ConPTY).",
+      "purpose": "Raises REAL `cmd.exe` / PowerShell terminals — visible terminals inside Tlamatini's Terminals area (Views ▸ Terminals, or Ctrl+Backtick) — where the USER watches the work, can interrupt it, answer a question the command asks, or finish a line Tlamatini only started. The visible sibling of Executer: Executer runs a command and returns text; Terminater TYPES every key like a person (default 50 words per minute, never pasted, never instant) and then reads the output back in full. Config → Live Editor & Terminater controls saved pace, shell, manual Enter, waits, narration and appearance; new flows can use account defaults while older explicit flows remain compatible. Runs ONE `action` per run (`run` is the default: open-or-reuse a terminal, type, wait, read) — `open`, `type`, `send_key`, `wait`, `read`, `commands`, `abort` (Ctrl+C, then the command's processes), `kill`, `force_kill`, `kill_all`, `list`, `focus`, `rename`, `layout` (`tabs`, `tile`, `tile-h`, `tile-v`, `grid`), `watch_user`, `warn_user` and `handover` — and terminals persist between runs, so a flow can open one in one step and close it in another. `<<USER:hint>>` inside the text hands the keyboard to the user at that point (`ping <<USER:host>> -n 2`). A command that hangs (no output for `hang_seconds`) is detected and can be aborted; a deterministic advisor warns about dangerous or mistyped commands. Emits an `INI_SECTION_TERMINATER` block (`status`, `exit_code`, `typed`, `user_part`, `terminal_id`, …) and ALWAYS starts its `target_agents`, so a downstream Forker can branch on `{status}` (`completed`, `command_failed`, `hung`, `operator_required`, `aborted`). Windows 10 1809+ (ConPTY).",
       "config_schema": {
         "action": "str",
         "terminal": "str",
@@ -4841,12 +4841,80 @@
       "never_starts_targets": false,
       "special": ""
     },
+    "tlachihuani_controller": {
+      "display_name": "Tlachihuani-Controller",
+      "aliases": [
+        "tlachihuani_controller"
+      ],
+      "purpose": "Knows and controls Tlachihuani, the companion program on this computer. It guides the connection of a phone, creates and tests HandGI signs and gestures, writes and runs flows for Flow Pills, opens XT's windows and starts or stops its services. Ask by voice or text, with Multi-Turn on or off. New gestures are saved switched off, delicate steps ask first, and passwords and computer keys stay with you.",
+      "config_schema": {
+        "steps": "str",
+        "action": "str",
+        "area": "str",
+        "name": "str",
+        "value": "str",
+        "language": "str",
+        "stop_on_error": "bool",
+        "step_timeout_seconds": "int",
+        "wait_for_person_seconds": "int",
+        "ticket": "str",
+        "source_agents": "list",
+        "target_agents": "list"
+      },
+      "output_fields": [
+        "action",
+        "status",
+        "success",
+        "steps_total",
+        "steps_done",
+        "steps_skipped",
+        "steps_failed",
+        "ability",
+        "value",
+        "state",
+        "changed",
+        "next_step",
+        "gesture_id",
+        "gesture_name",
+        "flow_path",
+        "run_id",
+        "tlachihuani_version",
+        "catalog",
+        "message",
+        "response_body"
+      ],
+      "output_slots": {
+        "0": "target_agents"
+      },
+      "input_slots": {
+        "0": "source_agents"
+      },
+      "connection_fields": [
+        "source_agents",
+        "target_agents",
+        "output_agents",
+        "source_agent",
+        "target_agent",
+        "source_agent_1",
+        "source_agent_2",
+        "target_agents_a",
+        "target_agents_b",
+        "target_agents_l",
+        "target_agents_g"
+      ],
+      "no_input": false,
+      "no_output": false,
+      "singleton": false,
+      "long_running": false,
+      "never_starts_targets": false,
+      "special": ""
+    },
     "tlamatini_controller": {
       "display_name": "Tlamatini-Controller",
       "aliases": [
         "tlamatini_controller"
       ],
-      "purpose": "Works Tlamatini's own chat page for you: ticks checkboxes, opens menus, changes models, fills in dialogs, presses buttons and reads facts such as the Usage credits. It follows your list of steps one by one, checks each one on the page and can decide with conditions (`if credits > 100`). It works in a single thread, only inside Tlamatini, and is always available in the chat, in Compact mode too. It never types passwords or answers permission requests for you.",
+      "purpose": "Controls the open chat page by voice or text, even in Compact mode with every box off. Opens menus, reads Usage, changes models and checks each step. Chat requires a model that supports tools. In a flow, it can act on conditions such as `if credits > 100`. It leaves Ask Execs approvals, passwords and keys to you. It requires a running Tlamatini session and is unavailable in Flow Pills and standalone MCP.",
       "config_schema": {
         "steps": "str",
         "action": "str",

@@ -442,9 +442,9 @@ def release_facts(published: dict, head_short: str) -> dict:
 
 def release_statements(rel: dict, version: str) -> tuple[list[str], list[list[str]], list[tuple[str, str]]]:
     statements = [
-        f"**The latest released version is {version}.** Both editions have 94 workflow agents and 133 prompt cards.",
+        f"**The latest released version is {version}.** Both editions have 95 workflow agents and 136 prompt cards.",
         f"This guide is based on commit `{rel['head_short']}`. Each message tells the model whether it came from voice or text.",
-        "She works her own page for you in every mode, also when you talk to her.",
+        "Tlachihuani-Controller answers about Tlachihuani and works it for you.",
     ]
     points = [("Latest released version", version),
               ("Inspected base commit", rel["head_short"]),

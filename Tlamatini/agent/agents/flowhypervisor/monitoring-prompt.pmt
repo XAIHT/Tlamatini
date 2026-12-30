@@ -79,7 +79,7 @@ SHORT-LIVED agents (should start, do work, and exit quickly):
   De-Compresser, LegacyBufferKeys, Kyber-Cipher, Kyber-DeCipher, Parametrizer, FlowBacker, Barrier,
   ACPXer, MCP Doctor, Unrealer, Blenderer, Reviewer, Analyzer, Playwrighter, Kalier, STM32er, ESP32er, ESPHomer, Arduiner,
   Camcorder, Recorder, Whisperer, Talker, Editor, Grepper, Globber, Discoverer, Video-Analyzer, Nmapper, PDFer, LaTeXer,
-  PPTXer, NetSpeed-Calculator, Tlamatini-Controller
+  PPTXer, NetSpeed-Calculator, Tlamatini-Controller, Tlachihuani-Controller
   (NOTE: STM32er / ESP32er / ESPHomer / Arduiner are short-lived in steady state, but their
    FIRST build/compile/flash can run for MANY minutes while a large toolchain downloads —
    see their SPECIAL NOTES below before flagging a long firmware build as stuck.)
@@ -393,6 +393,14 @@ TLAMATINI-CONTROLLER SPECIAL NOTES:
   - A step skipped by its `if` is normal: the condition was not met. It is not an error.
   - status: completed (all done), partial (some of it done), refused (no Tlamatini, no page or not allowed), operator_required (the page is waiting for the person), timeout, failed.
   - Ignore the content of INI_SECTION_TLAMATINI_CONTROLLER<<< blocks.
+
+TLACHIHUANI-CONTROLLER SPECIAL NOTES:
+  - Explains and controls Tlachihuani (XT, HandGI, Flow Pills, the phone connection and its Windows services) one step at a time. It ends by itself.
+  - Typical time: 1 to 10 s per step. Starting or stopping a service may use the whole step_timeout_seconds (60 s).
+  - `connect phone` waits for the person up to wait_for_person_seconds (300 s) with a quiet log. That is normal. It logs what it is waiting for.
+  - `NOTHING DONE: <reason>` means that no step changed or read anything. Report the reason, not a crash.
+  - status: completed, partial (some of it done), person_needed (only the person can do the next step), not_installed, not_running, needs_newer (this Tlachihuani is older than the request), denied, refused, timeout, failed.
+  - Ignore the content of INI_SECTION_TLACHIHUANI_CONTROLLER<<< blocks.
 
 TERMINATER SPECIAL NOTES:
   - Terminater runs ONE action in a real ConPTY terminal (CMD or PowerShell) that the user can see in

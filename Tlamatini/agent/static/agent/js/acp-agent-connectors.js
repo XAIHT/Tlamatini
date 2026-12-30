@@ -1501,6 +1501,25 @@ async function updateTlamatiniControllerConnection(agentId, targetAgentId, actio
     }
 }
 
+async function updateTlachihuaniControllerConnection(agentId, targetAgentId, action, type = 'target') { // eslint-disable-line no-unused-vars
+    try {
+        const response = await fetch(`/agent/update_tlachihuani_controller_connection/${agentId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+            credentials: 'same-origin',
+            body: JSON.stringify({ target_agent: targetAgentId, action: action, type: type })
+        });
+        if (response.ok) {
+            const result = await response.json();
+            console.log(`--- TlachihuaniController ${agentId} config updated:`, result.message);
+        } else {
+            console.error(`--- Failed to update TlachihuaniController ${agentId}:`, response.statusText);
+        }
+    } catch (error) {
+        console.error(`--- Error updating TlachihuaniController ${agentId}:`, error);
+    }
+}
+
 async function updateVideoAnalyzerConnection(agentId, targetAgentId, action, type = 'target') { // eslint-disable-line no-unused-vars
     try {
         const response = await fetch(`/agent/update_video_analyzer_connection/${agentId}/`, {

@@ -10,9 +10,10 @@ releases each finished sentence to the Voice Mode session, which has it spoken w
 the next one is still being written. The whole written answer is returned, so the chat
 saves and shows it like any other answer.
 
-This lane has ONE tool, Tlamatini-Controller: she works her own page (checkboxes, menus,
-Usage, models, dialogs, context) in every mode (Angela, 2026-12-27). A request about the page
-that the model answers without the tool is held back and corrected once before it is spoken.
+This lane always has Tlamatini-Controller: she works her own page (checkboxes, menus, Usage,
+models, dialogs, context) in every mode (Angela, 2026-12-27). A turn about Tlachihuani also has
+Tlachihuani-Controller. A request about either that the model answers without the tool is held
+back and corrected once before it is spoken.
 
 With the Multi-Turn box on, the turn goes through the ordinary operator chain instead
 (Phase 3 adds the spoken summary there).
@@ -25,6 +26,7 @@ import time
 
 from . import voice_speakable as vs
 from .input_origin import model_note
+from . import tlachihuani_controller_tool as tlachihuani
 from .tlamatini_controller_tool import TOOL_NAME, concerns_the_page, correction, look_correction, only_looks
 
 log = logging.getLogger(__name__)
@@ -115,10 +117,24 @@ NO_HANDS = {
     "es": ("El modelo en uso no puede llamar herramientas, así que no puedes actuar en este turno. Si la persona te "
            "pide actuar, di en una oración corta que hay que elegir en Config, Modelos, uno que use herramientas."),
 }
+# Added to rule 7 only when the user speaks about Tlachihuani: then Tlachihuani-Controller is there too.
+TLACHIHUANI_HANDS = {
+    "en": (" In this turn you ALSO have " + tlachihuani.TOOL_NAME + " (Tlachihuani-Controller): it knows and controls "
+           "Tlachihuani, its XT icon, HandGI hand signs and gestures, Flow Pills and the phone connection. For anything "
+           "about them call it FIRST ('guide TOPIC' to answer, or the steps that do it) and say only what its result says. "
+           "Never invent a button. When the user must do something, give ONE instruction, then wait for their answer. The "
+           "transcript often mishears: \"Tlachiwani\" or \"Clachihuani\" is Tlachihuani, \"hand G I\" is HandGI, \"ex T\" is XT."),
+    "es": (" En este turno TAMBIÉN tienes " + tlachihuani.TOOL_NAME + " (Tlachihuani-Controller): conoce y maneja "
+           "Tlachihuani, su icono XT, las señas y los gestos de HandGI, Flow Pills y la conexión del teléfono. Para todo eso "
+           "llámala PRIMERO ('guide TEMA' para responder, o los pasos que lo hacen) y di solo lo que dice su resultado. "
+           "Nunca inventes un botón. Cuando la persona deba hacer algo, da UNA instrucción y espera su respuesta. La "
+           "transcripción suele equivocarse: \"Tlachiguani\" o \"Clachihuani\" es Tlachihuani, \"jand yi ai\" es HandGI, \"equis te\" es XT."),
+}
 WORKING = {"en": "One moment.", "es": "Un momento."}
 MAX_ROUNDS = 5              # model calls in one spoken turn: a few tool calls and the answer
 HOLD_SENTENCES = 3          # a request about her page: this much is read before it is spoken
 RESULT_CHARS = 6000
+GUIDE_CHARS = 14000         # a guide of Tlachihuani arrives whole
 
 WHO = {"en": ("You are speaking with {name}.", "You are speaking with the user."),
        "es": ("Estás hablando con {name}.", "Estás hablando con la persona.")}
@@ -154,15 +170,15 @@ def _now(language, now=None):
 
 
 def system_prompt(name="", language=vs.EDITION_LANGUAGE, passages=(), heard=None, now=None, cut=None,
-                  input_origins=(True,), hands=True):
+                  input_origins=(True,), hands=True, about_tlachihuani=False):
     """The lean voice prompt: who she is, the spoken-style contract, the loaded context and,
     when the user cut her last answer short, what they heard of it (``cut``)."""
     lang = vs.language_of(language)
     with_name, without = WHO[lang]
     who = with_name.format(name=name) if name else without
     speaking = SPEAKING[lang][vs.language_of(heard or lang)] if input_origins and all(input_origins) else ""
-    text = PROMPTS[lang].format(who=who, now=_now(lang, now), speaking=speaking,
-                                hands=(HANDS if hands else NO_HANDS)[lang]).rstrip()
+    can_do = (HANDS if hands else NO_HANDS)[lang] + (TLACHIHUANI_HANDS[lang] if hands and about_tlachihuani else "")
+    text = PROMPTS[lang].format(who=who, now=_now(lang, now), speaking=speaking, hands=can_do).rstrip()
     text += model_note(input_origins, lang)
     if passages:
         lines = "\n".join("[%d] %s%s" % (index, ("%s: " % source) if source else "", body)
@@ -203,7 +219,7 @@ def _without_mark(text):
 
 
 def build_messages(question, *, name="", language=vs.EDITION_LANGUAGE, history=(), passages=(),
-                   heard=None, now=None, input_origins=(True,), hands=True):
+                   heard=None, now=None, input_origins=(True,), hands=True, about_tlachihuani=False):
     from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
     question = str(question or "").strip()[:QUESTION_CHARS]
     earlier = list(history or [])
@@ -220,7 +236,7 @@ def build_messages(question, *, name="", language=vs.EDITION_LANGUAGE, history=(
         elif content:
             turns.append(HumanMessage(content=content[:HISTORY_CHARS]))
     prompt = system_prompt(name, language, passages, heard, now, cut=cut, input_origins=input_origins,
-                           hands=hands)
+                           hands=hands, about_tlachihuani=about_tlachihuani)
     return [SystemMessage(content=prompt), *turns, HumanMessage(content=question)]
 
 
@@ -372,7 +388,7 @@ def _tell(speaker, method, *args):
 
 
 def controller_tool():
-    """Tlamatini-Controller, the one tool of a spoken turn; None when it cannot be built."""
+    """Tlamatini-Controller, the tool of every spoken turn; None when it cannot be built."""
     try:
         from .chat_agent_registry import WRAPPED_CHAT_AGENT_BY_TOOL_NAME
         from .tools import _build_wrapped_chat_agent_tool
@@ -382,12 +398,24 @@ def controller_tool():
         return None
 
 
-def _with_hands(llm, tool):
-    """The model with the controller bound, still streaming; None when it takes no tools."""
-    if tool is None or not hasattr(llm, "bind_tools"):
+def tlachihuani_tool(question, history=()):
+    """Tlachihuani-Controller, only in a turn that is about Tlachihuani; else None."""
+    if not tlachihuani.concerns_tlachihuani(question, history):
         return None
     try:
-        return llm.bind_tools([tool]).bind(stream=True)
+        return tlachihuani.tool_for_chat()
+    except Exception as exc:  # noqa: BLE001 - she can still talk
+        log.error("[VOICE-BRAIN] Tlachihuani-Controller is not available: %s", exc)
+        return None
+
+
+def _with_hands(llm, *tools):
+    """The model with the controllers bound, still streaming; None when it takes no tools."""
+    tools = [tool for tool in tools if tool is not None]
+    if not tools or not hasattr(llm, "bind_tools"):
+        return None
+    try:
+        return llm.bind_tools(tools).bind(stream=True)
     except Exception as exc:  # noqa: BLE001
         log.warning("[VOICE-BRAIN] This model takes no tools: %s", exc)
         return None
@@ -398,11 +426,20 @@ def _refuses_tools(exc):
     return "tool" in text and ("support" in text or "400" in text)
 
 
-def _use_tool(tool, call):
-    """Run one call; returns (what the model reads, whether it worked)."""
+def _is_tlachihuani(call):
+    return "tlachihuani" in str(call.get("name") or "").lower()
+
+
+def _use_tool(tool, call, helper=None):
+    """Run one call; returns (what the model reads, whether it worked).
+
+    ``helper`` is Tlachihuani-Controller, when this turn has it."""
     name, args = str(call.get("name") or ""), call.get("args") or {}
-    if "controller" not in name.lower():
-        return ('{"status": "refused", "message": "Only %s exists in this turn. Nothing was done."}' % TOOL_NAME), False
+    if _is_tlachihuani(call):
+        tool = helper
+    if "controller" not in name.lower() or tool is None:
+        only = TOOL_NAME + (" and " + tlachihuani.TOOL_NAME if helper is not None else "")
+        return ('{"status": "refused", "message": "Only %s can be used in this turn. Nothing was done."}' % only), False
     started = time.monotonic()
     try:
         result = str(tool.invoke(args))
@@ -414,9 +451,9 @@ def _use_tool(tool, call):
         failed = MultiTurnToolAgentExecutor._result_is_failure(result)[0]
     except Exception:  # noqa: BLE001
         failed = False
-    log.info("[VOICE-BRAIN] Tlamatini-Controller %s in %.1f s: %s", "FAILED" if failed else "finished",
-             time.monotonic() - started, str(args)[:400])
-    return result[:RESULT_CHARS], not failed
+    log.info("[VOICE-BRAIN] %s %s in %.1f s: %s", tlachihuani.DISPLAY if tool is helper else "Tlamatini-Controller",
+             "FAILED" if failed else "finished", time.monotonic() - started, str(args)[:400])
+    return result[:GUIDE_CHARS if tool is helper else RESULT_CHARS], not failed
 
 
 def _remember_calls(user_id, calls):
@@ -444,12 +481,14 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
     if llm is None:
         llm, model, think = chat_model(config)
     tool = controller_tool() if hasattr(llm, "bind_tools") else None
-    bound = _with_hands(llm, tool)
+    helper = tlachihuani_tool(question, chat_history) if hasattr(llm, "bind_tools") else None
+    bound = _with_hands(llm, tool, helper)
     passages = passages_from(rag_chain, question)
 
     def _messages():
         return build_messages(question, name=name, language=language, history=chat_history, passages=passages,
-                              heard=language, input_origins=input_origins, hands=bound is not None)
+                              heard=language, input_origins=input_origins, hands=bound is not None,
+                              about_tlachihuani=helper is not None)
 
     messages = _messages()
     parts, sentences, calls_log = [], 0, []
@@ -457,7 +496,7 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
     first_token = first_sentence = None
     stopped, corrected = False, 0
     acted = looked_again = False        # acted: a step that can change the page has run
-    about_page = concerns_the_page(question)
+    about_page = helper is not None or concerns_the_page(question)
 
     def _cancelled():
         # Cancel, or the user talked over her: stop writing and start nothing else.
@@ -467,7 +506,12 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
         """What to tell her when this answer says more than has really happened; "" = it is fine."""
         if calls_log:                       # she only looked so far: asked once more, not twice
             return "" if looked_again else look_correction(said, question)
-        return correction(said, question, corrected > 0)
+        return _without_tool(said, corrected > 0)
+
+    def _without_tool(said, again=False):
+        if helper is not None and tlachihuani.is_tlachihuani_request(question):
+            return tlachihuani.correction(said, question, again)
+        return correction(said, question, again)
 
     def _speak(sentence):
         nonlocal sentences, first_sentence
@@ -541,7 +585,7 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
                 # Say it once, not at every step - and never "Done" before the step has run.
                 if calls and hands and calls_log and not acted and look_correction(text, question):
                     text, waiting = "", []
-                elif calls and hands and not calls_log and (not text.strip() or correction(text, question)):
+                elif calls and hands and not calls_log and (not text.strip() or _without_tool(text)):
                     text = WORKING[language]
                     waiting = [vs.Sentence(text, vs.pronounce(text, language))]
                 for sentence in waiting:
@@ -555,11 +599,13 @@ def answer(question, *, user_id=None, name="", chat_history=(), run_epoch=None, 
                 if _cancelled():
                     stopped = True
                     break
-                result, worked = _use_tool(tool, call)
-                acted = acted or not only_looks(call.get("args"))
-                calls_log.append({"tool_name": TOOL_NAME, "args": dict(call.get("args") or {}), "success": worked,
-                                  "agent_display_name": "Tlamatini-Controller"})
-                messages.append(ToolMessage(content=result, tool_call_id=str(call.get("id") or "call"), name=TOOL_NAME))
+                result, worked = _use_tool(tool, call, helper)
+                other = helper is not None and _is_tlachihuani(call)
+                acted = acted or other or not only_looks(call.get("args"))
+                used = tlachihuani.TOOL_NAME if other else TOOL_NAME
+                calls_log.append({"tool_name": used, "args": dict(call.get("args") or {}), "success": worked,
+                                  "agent_display_name": tlachihuani.DISPLAY if other else "Tlamatini-Controller"})
+                messages.append(ToolMessage(content=result, tool_call_id=str(call.get("id") or "call"), name=used))
             if stopped or _cancelled():
                 stopped = True
                 break

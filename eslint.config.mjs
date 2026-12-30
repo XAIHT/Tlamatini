@@ -441,6 +441,7 @@ export default [
                 updateVideoAnalyzerConnection: "readonly",
                 updateNetSpeedCalculatorConnection: "readonly",
                 updateTlamatiniControllerConnection: "readonly",
+                updateTlachihuaniControllerConnection: "readonly",
                 updateGlobberConnection: "readonly",
                 updateGrepperConnection: "readonly",
                 updateEditorConnection: "readonly",

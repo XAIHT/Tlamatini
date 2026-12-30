@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Agent Descriptions
 
-> Latest released version: **[v2.4.1](docs/changes/2026-12-27-v2.4.1.md)**.
+> Latest released version: **[v2.5.0](docs/changes/2026-12-29-v2.5.0.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 
@@ -98,7 +98,7 @@ Descriptions are written for **non-expert readers** — when in doubt, prefer th
 
 > **Note — the canvas PDF reader is not an agent.** Opening a PDF in the *chat* canvas and turning it into context (2026-09-16) is a page feature, not a workflow agent, so it has no row in this file: see [docs/pdf-canvas.md](docs/pdf-canvas.md). It does reuse the **Image-Interpreter** agent below for its optional image analysis, and it is distinct from **File-Extractor** (which extracts raw text from a PDF you name) and **PDFer** (which *creates* PDFs).
 
-The visual workflow designer ships with **94 agent types**, grouped below by their role in a flow. Drag any of them onto the canvas, wire connections between them, and press *Start* — the agents run as separate, log-emitting processes that talk to each other through their `config.yaml` files.
+The visual workflow designer ships with **95 agent types**, grouped below by their role in a flow. Drag any of them onto the canvas, wire connections between them, and press *Start* — the agents run as separate, log-emitting processes that talk to each other through their `config.yaml` files.
 
 ### Control Agents
 
@@ -221,9 +221,10 @@ Glue and infrastructure agents — they do not directly produce output but make 
 
 | Agent | Description |
 |-------|-------------|
-| **Parametrizer** | Carries structured results from one agent into another agent’s configuration, one segment at a time. Its parser registry follows all declared output producers (50 currently, including Keyboarder). It preserves empty fields, checks numeric and Boolean conversions, and requires every configured mapping to succeed before writing or starting the target. It backs up and restores the target config and blocks automatic replay of interrupted mouse/keyboard input until application state is checked. It can supply steps to Tlamatini-Controller or pass its results to the next agent. |
+| **Tlachihuani-Controller** | Knows and controls Tlachihuani, the companion program on this computer. It guides the connection of a phone, creates and tests HandGI signs and gestures, writes and runs flows for Flow Pills, opens XT's windows and starts or stops its services. Ask by voice or text, with Multi-Turn on or off. New gestures are saved switched off, delicate steps ask first, and passwords and computer keys stay with you. |
+| **Parametrizer** | Carries structured results from one agent into another agent’s configuration, one segment at a time. Its parser registry follows all declared output producers (60 currently, including Keyboarder and both controllers). It preserves empty fields, checks numeric and Boolean conversions, and requires every configured mapping to succeed before writing or starting the target. It backs up and restores the target config and blocks automatic replay of interrupted mouse/keyboard input until application state is checked. It can supply steps to Tlamatini-Controller and Tlachihuani-Controller or pass their results to the next agent. |
 | **FlowBacker** | A passive backup utility. When triggered (typically by Ender), it copies the entire deployed session pool directory to a configured `target_directory`, overwriting any previous backup of the same session, then launches its `target_agents` (Cleaners). The "save before you wipe" step in any flow that ends with cleanup. |
-| **FlowCreator** | Designs a workflow from your objective. It first selects from all 94 installed agent types, then uses their detailed instructions and current configuration/connection contracts to produce a .flw file. It checks references, branches, fields and Parametrizer mappings before publishing, with bounded repair for invalid plans. The generated flow remains reviewable before you run it; catalog coverage does not guarantee every external application or service is ready. |
+| **FlowCreator** | Designs a workflow from your objective. It first selects from all 95 installed agent types, then uses their detailed instructions and current configuration/connection contracts to produce a .flw file. It checks references, branches, fields and Parametrizer mappings before publishing, with bounded repair for invalid plans. The generated flow remains reviewable before you run it; catalog coverage does not guarantee every external application or service is ready. |
 
 ### Cryptography Agents
 

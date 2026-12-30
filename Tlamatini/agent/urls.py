@@ -214,6 +214,7 @@ urlpatterns = [
     # Tlamatini-Controller: loopback only, with the token its own agents inherit.
     path('tlamatini_controller/api/', controller_views.controller_api_view, name='tlamatini_controller_api'),
     path('update_tlamatini_controller_connection/<str:agent_name>/', secure_post(views.update_tlamatini_controller_connection_view), name='update_tlamatini_controller_connection'),
+    path('update_tlachihuani_controller_connection/<str:agent_name>/', secure_post(views.update_tlachihuani_controller_connection_view), name='update_tlachihuani_controller_connection'),
     path('terminater/state/', terminal_views.terminater_state_view, name='terminater_state'),
     path('update_stm32er_connection/<str:agent_name>/', secure_post(views.update_stm32er_connection_view), name='update_stm32er_connection'),
     path('update_esp32er_connection/<str:agent_name>/', secure_post(views.update_esp32er_connection_view), name='update_esp32er_connection'),

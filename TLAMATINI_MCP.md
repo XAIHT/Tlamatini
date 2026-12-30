@@ -10,7 +10,7 @@
 
 [Migrating direct tool calls in 2.0.0](docs/changes/2026-12-12-v2.0.0.md).
 
-> Latest released version: **[v2.4.1](docs/changes/2026-12-27-v2.4.1.md)**.
+> Latest released version: **[v2.5.0](docs/changes/2026-12-29-v2.5.0.md)**.
 
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 
@@ -82,9 +82,9 @@ Contracts and evidence: [v1.90.0](docs/changes/2026-10-22-v1.90.0.md), [Canvas e
 
 ## Local connector inventory
 
-The local `stdio` server discovers **93 workflow agents** in this checkout. Together with **7 management and skill tools** and **10 ACPX tools**, it exposes **110 tools**. Of the 94 workflow agents, only Tlamatini-Controller is excluded because it requires a live Tlamatini chat page. Restart the connector after adding a template.
+The local `stdio` server discovers **94 workflow agents** in this checkout. Together with **7 management and skill tools** and **10 ACPX tools**, it exposes **111 tools**. Of the 95 workflow agents, only Tlamatini-Controller is excluded because it requires a live Tlamatini chat page. Restart the connector after adding a template.
 
-Tlamatini chat has its own catalog of **118 built-in tools**, including **75 agent wrappers**. Both catalogs include the six file cryptography operations. Chat uses Multi-Turn to call them. The local connector runs them directly.
+Tlamatini chat has its own catalog of **119 built-in tools**, including **76 agent wrappers**. Both catalogs include the six file cryptography operations. Chat uses Multi-Turn to call them. The local connector runs them directly.
 
 ## Post-quantum files and signatures
 
@@ -262,7 +262,7 @@ Typical long-running pattern: call the agent (gets `run_id`) →
 
 Mouser now resolves explicit physical, window and screenshot coordinates; Keyboarder binds Unicode/key delivery to a verified window; Shoter publishes capture geometry. `input_sent` is delivery evidence, not application success, and a failed or interrupted input segment must be observed before replay.
 
-Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 94 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
+Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 95 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
 
 See [configuration, examples and limitations](docs/desktop-input-and-flow-contracts.md), the [complete generated coverage inventory](docs/agent-coverage.md), and the [GUI-Manager design](docs/GUI-Manager-design.md).
 

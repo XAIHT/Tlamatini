@@ -44,6 +44,7 @@ Safety contract (mirrors the orphan reaper's "never break the chat path"):
 import logging
 import threading
 import uuid
+from contextvars import ContextVar
 from typing import Any, Callable, Dict, Optional
 
 from .cancellation import is_generation_cancelled
@@ -57,6 +58,10 @@ logger = logging.getLogger(__name__)
 # a token through the whole chain.
 _REGISTRY_LOCK = threading.Lock()
 _BROKERS: Dict[Any, "ExecPermissionBroker"] = {}
+
+# The chat request that is running: a function that says if Ask Execs is on and which broker asks,
+# and where the request came from ("chat" or "phone"). None outside a chat, for example in a flow.
+_REQUEST: ContextVar[Optional[tuple]] = ContextVar("exec_permission_request", default=None)
 
 
 class _PendingPermission:
@@ -190,6 +195,35 @@ class ExecPermissionBroker:
                 if pending.decision is None:
                     pending.decision = "deny"
                     pending.event.set()
+
+
+def bind_request(state: Callable[[], tuple], origin: str = "chat"):
+    """``state`` returns (Ask Execs is on, broker) at that moment. Returns the token for ``release_request``."""
+    return _REQUEST.set((state, origin))
+
+
+def release_request(token) -> None:
+    _REQUEST.reset(token)
+
+
+def request_origin() -> str:
+    """"chat" or "phone" inside a chat request; "" anywhere else."""
+    bound = _REQUEST.get()
+    return bound[1] if bound else ""
+
+
+def ask_if_enabled(detail: Dict[str, Any]) -> str:
+    """Proceed / Deny for a tool that knows which of its own steps matter.
+
+    The Ask Execs box decides: with it off nothing is asked and the answer is "proceed". With it on
+    and nobody to ask, the answer is "deny"."""
+    bound = _REQUEST.get()
+    if bound is None:
+        return "deny"
+    enabled, broker = bound[0]()
+    if not enabled:
+        return "proceed"
+    return broker.request_permission(detail) if broker is not None else "deny"
 
 
 def register_broker(key: Any, broker: ExecPermissionBroker) -> None:

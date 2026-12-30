@@ -204,6 +204,8 @@ def _consumer_type():
         def _restore_connection_gauge_sink(self):
             return None
 
+        REQUEST_ORIGIN = 'phone'
+
         async def queue_llm_retrieval(self, message, conversation_user, multi_turn_enabled=False,
                                       exec_report_enabled=False, acpx_enabled=False,
                                       ask_execs_enabled=False, step_by_step_enabled=False,

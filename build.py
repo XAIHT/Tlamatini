@@ -520,6 +520,13 @@ _FROZEN_TLAMATINI_CONTROLLER_MODULES = (
     "agent.management.commands.check_tlamatini_controller",
 )
 
+# Tlachihuani-Controller: the typed chat tool and its offline release check. The agent, its step
+# language and its guides ship loose with the agents tree.
+_FROZEN_TLACHIHUANI_CONTROLLER_MODULES = (
+    "agent.tlachihuani_controller_tool",
+    "agent.management.commands.check_tlachihuani_controller",
+)
+
 _FROZEN_REMOTE_CONTROLLER_MODULES = (
     "agent.remote_controller_views", "agent.remote_controller_bridge",
     "agent.remote_controller_runtime", "agent.remote_controller_guard",
@@ -607,6 +614,7 @@ _FROZEN_REQUIRED_AGENT_MODULES = (
     *_FROZEN_PDF_MODULES,          # PDF extraction + optional Image-Interpreter
     *_FROZEN_PROMPT_FLOW_PANEL_MODULES,
     *_FROZEN_TERMINATER_MODULES, *_FROZEN_TLAMATINI_CONTROLLER_MODULES,
+    *_FROZEN_TLACHIHUANI_CONTROLLER_MODULES,
     *_FROZEN_TORRENTER_MODULES,
     *_FROZEN_REMOTE_CONTROLLER_MODULES,
     *_FROZEN_ACCOUNT_WIZARD_MODULES,
@@ -1673,6 +1681,7 @@ def main():
         *(f'--hidden-import={module}' for module in _FROZEN_PROMPT_FLOW_PANEL_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_TERMINATER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_TLAMATINI_CONTROLLER_MODULES),
+        *(f'--hidden-import={module}' for module in _FROZEN_TLACHIHUANI_CONTROLLER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_TORRENTER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_REMOTE_CONTROLLER_MODULES),
         *(f'--hidden-import={module}' for module in _FROZEN_ACCOUNT_WIZARD_MODULES),
@@ -2350,6 +2359,12 @@ def main():
             res = run_cmd(["check_tlamatini_controller"], timeout=300)
             if res.returncode != 0:
                 raise RuntimeError("Frozen Tlamatini-Controller check failed; refusing to package the agent")
+
+            # Tlachihuani-Controller: the guides, the step language and the ability list must all be in
+            # the package, and the agent must answer with no Tlachihuani on the computer.
+            res = run_cmd(["check_tlachihuani_controller"], timeout=300)
+            if res.returncode != 0:
+                raise RuntimeError("Frozen Tlachihuani-Controller check failed; refusing to package the agent")
 
             # Voice Mode (the Talk button): both workers are LOOSE scripts run by the carried Python and
             # import the settings module from the installation root, so only starting them proves they

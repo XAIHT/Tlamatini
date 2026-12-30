@@ -1828,6 +1828,15 @@ function _mapToolArgsToAgentConfig(canonicalName, rawArgs, _toolName) {
         if (pairs.stop_on_error !== undefined && pairs.stop_on_error !== '') {
             config.stop_on_error = String(pairs.stop_on_error).toLowerCase() === 'true';
         }
+    } else if (lower === 'tlachihuani-controller') {
+        // Typed tool. What the user approved in THIS chat (the ticket) is never saved: in a flow,
+        // Tlachihuani itself asks before a delicate step.
+        set('steps', Array.isArray(pairs.steps) ? pairs.steps.join('\n') : pairs.steps);
+        set('language', pairs.language);
+        if (config.steps) config.action = 'run';
+        if (pairs.stop_on_error !== undefined && pairs.stop_on_error !== '') {
+            config.stop_on_error = String(pairs.stop_on_error).toLowerCase() === 'true';
+        }
     } else if (lower === 'terminater') {
         // The chat tool takes TYPED arguments (one per setting), so every key arrives as its own
         // direct arg. A terminal ID ("t2") belongs to ONE live session: in a saved flow it would
@@ -2479,6 +2488,7 @@ function _agentPurpose(canonicalName) {
         'Executer': 'Shell commands',
         'NetSpeed-Calculator': 'Measures real Internet throughput, latency, jitter and bufferbloat across several keyless providers (RFC 6349)',
         'Tlamatini-Controller': "Operates Tlamatini's own main panel: checkboxes, menus, models and dialogs, and reads the Usage credits",
+        'Tlachihuani-Controller': 'Explains and controls Tlachihuani: hand signs and gestures, Flow Pills, the phone connection and its services',
         'Pythonxer': 'Inline Python execution',
         'Crawler': 'Web crawling with LLM analysis',
         'Googler': 'Google search and text extraction',

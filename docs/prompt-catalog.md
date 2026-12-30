@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Catalog of Prompts
 
-Each card has a short title that names the task. A fresh installation shows **133 cards in 14 sections**, starting with **Getting Started**.
+Each card has a short title that names the task. A fresh installation shows **136 cards in 14 sections**, starting with **Getting Started**.
 
 ## Try a card
 
@@ -22,7 +22,7 @@ For instance, if a card asks for `[[ folder ]]` and you want a report on your in
 
 ## Maintaining the catalog
 
-- A fresh database contains 135 seeded rows, including 133 visible cards. IDs 121 and 122 remain hidden. IDs 90–93 are retired. Card 130 keeps its original internal name, `INTERACTOR — Build a Dockerfile together`. Always append at `max(idPrompt) + 1`. Use `sort_rank` for placement, with 10 for the guided opener and 0 last.
+- A fresh database contains 138 seeded rows, including 136 visible cards. IDs 121 and 122 remain hidden. IDs 90–93 are retired. Card 130 keeps its original internal name, `INTERACTOR — Build a Dockerfile together`. Always append at `max(idPrompt) + 1`. Use `sort_rank` for placement, with 10 for the guided opener and 0 last.
 - Keep direct requests short. For a longer task, give it a clear title, put inputs first, say what happens if a field is blank, then specify the action and expected answer. Keep exact tool names, execution limits, confirmations and stop conditions.
 - [Migration 0229](../Tlamatini/agent/migrations/0229_compact_prompt_catalog.py) updates matching shipped text. It preserves local edits, identities, categories, ordering and visibility. The [catalog test](../Tlamatini/agent/test_compact_prompt_catalog.py) checks the shipped examples separately from live tool execution.
 - Run `python/python.exe -u scripts/prompt_catalog_visible.py` from the repository root in a foreground console. The [Python launcher](../scripts/prompt_catalog_visible.py) uses an isolated Django database and opens visible Chrome with Playwright by default. The optional `--browser` alias runs the same test.

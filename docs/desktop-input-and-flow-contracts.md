@@ -1,6 +1,6 @@
 # Desktop input and flow contracts
 
-> Latest released version: **[v2.4.1](changes/2026-12-27-v2.4.1.md)**.
+> Latest released version: **[v2.5.0](changes/2026-12-29-v2.5.0.md)**.
 
 
 Implementation update, 2026-09-15. GUI-Manager is still **design only**; it is not an installed agent or tool. See [its design](GUI-Manager-design.md). The [generated inventory](agent-coverage.md) lists every installed agent.
@@ -58,7 +58,7 @@ Shoter publishes `output_path`, `image_width`, `image_height`, `capture_left/top
 
 ## Parametrizer
 
-The current catalog has **50 declared structured-output producers**, including Keyboarder. Every producer's declared fields populate the parser registry. The generic parser accepts LF/CRLF, blank values, colon-bearing URLs and a body separated by a blank line. An empty value remains a field rather than disappearing.
+The current catalog has **60 declared structured-output producers**, including Keyboarder. Every producer's declared fields populate the parser registry. The generic parser accepts LF/CRLF, blank values, colon-bearing URLs and a body separated by a blank line. An empty value remains a field rather than disappearing.
 
 Mappings remain a single-source, single-target queue with backup, execution, restoration and committed source offsets. Scalar mappings preserve the target's existing Boolean, integer or floating-point type when conversion is valid; strings remain strings, and scalar-to-list wrapping remains supported. Nullable targets have no inferred scalar type. A missing field, failed marker replacement or invalid conversion rejects the segment before writing the target config or starting it. All configured mappings must succeed.
 

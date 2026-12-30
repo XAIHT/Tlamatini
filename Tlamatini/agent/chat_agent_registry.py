@@ -2383,6 +2383,43 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
         poll_window_seconds=180,
         verbatim_fields=("steps", "value"),
     ),
+    ChatWrappedAgentSpec(
+        key="tlachihuani_controller",
+        template_dir="tlachihuani_controller",
+        tool_name="chat_agent_tlachihuani_controller",
+        tool_description="Chat-Agent-Tlachihuani-Controller",
+        display_name="Tlachihuani-Controller",
+        purpose=(
+            "Know, explain and control TLACHIHUANI, the companion program on this Windows computer: its XT icon and windows, "
+            "HandGI (hand signs and gestures seen by the camera), Flow Pills, the connection of a phone through xaiht.org "
+            "(Tlamatini-RC, Remote-Controller) and its Windows services. Use it for EVERY question or request about any of "
+            "them, and read its guide BEFORE you answer: never describe a button, menu or setting from memory. "
+            "It is NOT for Tlamatini's own chat page (that is chat_agent_tlamatini_controller) and NOT for searching or "
+            "managing torrents (that is chat_agent_torrenter), but when the user asks HOW to do something in Torrenter or which "
+            "button to press, read the guide here ('guide downloads'). "
+            "Put the WHOLE job of the NEWEST message in ONE call, one step per line in 'steps', and nothing from an older one. "
+            "The result says what was really done: report exactly that. If it refuses a value, say why and ask: never save "
+            "something different from what the user asked. When it says person_needed, give the user only its "
+            "'next_step', in simple words, ONE instruction at a time, and call the tool again when the user says it is ready. "
+            "To run, open or check a flow say only its name ('run flow Nap 1'): it finds the file by itself, "
+            "so never search the disk for it. "
+            "A new gesture is always saved switched off: offer Practice first. Never ask for a password or a computer key "
+            "(xrc_...): the user pastes it in XT. If you are not sure that something is possible, run 'list abilities' or "
+            "'find WORDS' before saying no."
+        ),
+        example_request="steps='check phone\nif phone.state != online: guide phone'",
+        aliases=(
+            "tlachihuani_controller", "tlachihuani-controller", "tlachihuani controller", "tlachihuani", "handgi",
+            "flow pills", "tlamatini-rc",
+        ),
+        security_hints=(
+            "tlachihuani", "xt", "handgi", "hand sign", "hand signs", "gesture", "gestures", "camera", "flow pills",
+            "flow pill", "phone", "cellphone", "connect my phone", "tlamatini-rc", "remote-controller", "xaiht.org",
+            "computer key", "gesto", "gestos", "seña", "señas", "celular", "teléfono", "píldora",
+        ),
+        poll_window_seconds=180,
+        verbatim_fields=("steps", "name", "value"),
+    ),
 )
 
 

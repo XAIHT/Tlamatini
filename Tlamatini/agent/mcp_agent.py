@@ -314,6 +314,7 @@ _EXEC_REPORT_TOOLS: Dict[str, Tuple[str, str]] = {
     "chat_agent_netspeed_calculator": ("netspeedcalculator", "NetSpeed-Calculator"),
     # Drives Tlamatini's own page; the key gives it its obsidian and gold caption.
     "chat_agent_tlamatini_controller": ("tlamatinicontroller", "Tlamatini-Controller"),
+    "chat_agent_tlachihuani_controller": ("tlachihuanicontroller", "Tlachihuani-Controller"),
     # Playwrighter drives a real browser through a scripted flow: it submits
     # forms, clicks, logs into sites, downloads files, and otherwise changes
     # remote/web state. Read-only steps (extract_text / screenshot) share the
@@ -1024,24 +1025,26 @@ class MultiTurnToolAgentExecutor:
         return True
 
     def _controller_nudge(self, response: Any, messages: list) -> bool:
-        """Send back a reply to a request about her own page that did not use the tool.
+        """Send back a reply about her own page or about Tlachihuani that did not use the tool.
 
-        Tlamatini-Controller is bound in every mode, so "I can't, Multi-Turn must be on" and
-        "Done" with nothing run are both wrong. At most twice per request. NEVER raises.
+        Tlamatini-Controller is bound in every mode, and Tlachihuani-Controller whenever the message
+        is about Tlachihuani, so "I can't, Multi-Turn must be on" and "Done" with nothing run are
+        both wrong. At most twice per request. NEVER raises.
         """
         try:
-            from .tlamatini_controller_tool import TOOL_NAME, correction
+            from . import tlachihuani_controller_tool, tlamatini_controller_tool
             asked = int(getattr(self, "_controller_nudged", 0))
+            question = tlachihuani_controller_tool.asked_now() or getattr(self, "_request_input_text", "")
+            module = (tlachihuani_controller_tool if tlachihuani_controller_tool.is_tlachihuani_request(question)
+                      else tlamatini_controller_tool)
             if (asked >= 2 or self._tool_calls_log or self._tool_call_counts
-                    or TOOL_NAME not in self._bound_tool_names()):
+                    or module.TOOL_NAME not in self._bound_tool_names()):
                 return False
-            nudge = correction(getattr(response, "content", "") or "", getattr(self, "_request_input_text", ""),
-                               asked > 0)
+            nudge = module.correction(getattr(response, "content", "") or "", question, asked > 0)
             if not nudge:
                 return False
             self._controller_nudged = asked + 1
-            print("--- [CONTROLLER] the model answered a request about the page without the tool - "
-                  "asking it to call it")
+            print(f"--- [CONTROLLER] the model answered without {module.TOOL_NAME} - asking it to call it")
             messages.append(HumanMessage(content=nudge))
             return True
         except Exception:  # noqa: BLE001
@@ -2213,6 +2216,10 @@ class MultiTurnToolAgentExecutor:
             content = _history_content(hist_msg)
             if content:
                 messages.append(HumanMessage(content=content))
+        # A request that was cut off (the program closed) has no answer in the history. The model could
+        # then do that one instead of the new one, and with Ask Execs off nothing would stop it.
+        if "**TLACHIHUANI**" in str(self.system_prompt) and isinstance(messages[-1], HumanMessage):
+            messages.append(AIMessage(content="(That request was cut off before it was answered. It is over: I will not do it unless the user asks again.)"))
         messages.append(HumanMessage(content=input_text))
         return messages, prefix_count
 
@@ -3110,6 +3117,7 @@ def _build_system_prompt(preeliminary_prompt: str, tools, step_by_step_enabled: 
         )
 
     step_by_step_block = _STEP_BY_STEP_SYSTEM_GUIDANCE if step_by_step_enabled else ""
+    about_tlachihuani = _tlachihuani_rule(tools)
 
     return f"""{escaped_prompt}
 
@@ -3119,6 +3127,8 @@ def _build_system_prompt(preeliminary_prompt: str, tools, step_by_step_enabled: 
 You have access to the following tools. Use them proactively whenever the user's request can benefit from them:
 
 {tool_descriptions}
+
+{about_tlachihuani}
 
 **TOOL SELECTION GUIDE** (pick the right tool for the task):
 - **Run a shell/system command** → `execute_command` (install packages, build software, run any CLI command)
@@ -3406,6 +3416,15 @@ def _budget_select_tools(request_tools, *, system_prompt_text, input_text,
     except Exception:
         normalized_request, request_tokens, capability_by_name = "", set(), {}
 
+    # A message about Tlachihuani needs the one tool that knows it, however many others there are.
+    core = set(_CORE_ALWAYS_BOUND_TOOLS)
+    try:
+        from . import tlachihuani_controller_tool as controller
+        if controller.concerns_tlachihuani(controller.asked_now() or input_text, chat_history):
+            core.add(controller.TOOL_NAME)
+    except Exception:  # noqa: BLE001
+        pass
+
     def _priority(tool) -> tuple:
         name = getattr(tool, "name", "")
         capability = capability_by_name.get(name)
@@ -3415,7 +3434,7 @@ def _budget_select_tools(request_tools, *, system_prompt_text, input_text,
                 score = _score_capability(capability, normalized_request, request_tokens)
             except Exception:
                 score = 0
-        if name in _CORE_ALWAYS_BOUND_TOOLS:
+        if name in core:
             tier = 3
         elif name in planner_names:
             tier = 2
@@ -3429,7 +3448,7 @@ def _budget_select_tools(request_tools, *, system_prompt_text, input_text,
     selected, used = [], 0
     for tool in ranked:
         cost = cost_by_id[id(tool)]
-        is_core = getattr(tool, "name", "") in _CORE_ALWAYS_BOUND_TOOLS
+        is_core = getattr(tool, "name", "") in core
         if is_core or used + cost <= tool_budget:
             selected.append(tool)
             used += cost
@@ -3463,9 +3482,21 @@ def _build_compact_system_prompt(preeliminary_prompt: str, tools, *, budget_char
     step = _STEP_BY_STEP_SYSTEM_GUIDANCE if step_by_step_enabled else ""
     rule = compact_tool_rule([getattr(t, "name", "") for t in tools], model=model,
                              window_tokens=window_tokens, strict=strict)
+    about_tlachihuani = _tlachihuani_rule(tools)
+    if about_tlachihuani:
+        rule = about_tlachihuani + "\n\n" + rule
     prompt = text.rstrip() + "\n\n" + plat + "\n" + (step.strip() + "\n" if step else "") + "\n" + rule + "\n"
     info["prompt_chars"] = len(prompt)
     return prompt, info
+
+
+def _tlachihuani_rule(tools) -> str:
+    """The one line about Tlachihuani, only in a request that has its tool. Never raises."""
+    try:
+        from .tlachihuani_controller_tool import PROMPT_RULE, TOOL_NAME
+        return PROMPT_RULE if any(getattr(tool, "name", "") == TOOL_NAME for tool in tools) else ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _self_knowledge_text() -> str:
@@ -3721,6 +3752,24 @@ class CapabilityAwareToolAgentExecutor:
                 names.add(name.split("__")[1])
         return sorted(names)
 
+    @staticmethod
+    def _with_tlachihuani(tools: list, input_text: str, history: list) -> list:
+        """Compact mode: Tlachihuani-Controller joins by itself when the message is about Tlachihuani.
+
+        In any other message it uses no space. Outside Compact mode its two rows decide, as for
+        every other agent. NEVER raises.
+        """
+        try:
+            from . import tlachihuani_controller_tool as controller
+            if (any(getattr(tool, "name", "") == controller.TOOL_NAME for tool in tools)
+                    or not controller.concerns_tlachihuani(controller.asked_now() or input_text, history)):
+                return tools
+            tool = controller.tool_for_chat()
+            return [*tools, tool] if tool is not None else tools
+        except Exception as exc:  # noqa: BLE001 - the request goes on without it
+            print(f"--- [CONTROLLER] Tlachihuani-Controller could not join this request ({exc})")
+            return tools
+
     def fit_request(
         self,
         *,
@@ -3898,6 +3947,7 @@ class CapabilityAwareToolAgentExecutor:
                     # user switched OFF is never switched back on.
                     tools = [t for t in filter_acpx_tools(self.tools, False)
                              if getattr(t, "name", "") in COMPACT_TOOL_NAMES]
+                tools = self._with_tlachihuani(tools, input_text, hist)
                 prompt_budget = int(min(max(usable * 0.40, 1500), 30000))
                 system_prompt, p_info = _build_compact_system_prompt(
                     self.preeliminary_prompt, tools, budget_chars=prompt_budget,

@@ -1,0 +1,2351 @@
+{
+ "format": "tlachihuani-catalog",
+ "tlachihuani": "1.15.0",
+ "revision": 1,
+ "abilities": [
+  {
+   "id": "tlachihuani.status",
+   "area": "xt",
+   "since": 0,
+   "protection": "R",
+   "title": "Read the state of everything, or of one part",
+   "guide": "start",
+   "args": {
+    "area": {
+     "values": [
+      "phone",
+      "handgi",
+      "flows",
+      "services",
+      "xt",
+      "downloads"
+     ]
+    }
+   },
+   "example": {
+    "area": "handgi"
+   },
+   "door": false
+  },
+  {
+   "id": "guide.read",
+   "area": "xt",
+   "since": 0,
+   "protection": "R",
+   "title": "Read a guide with the exact button names",
+   "guide": "start",
+   "args": {
+    "topic": {
+     "values": [
+      "start",
+      "phone",
+      "signs",
+      "gestures",
+      "windows",
+      "teach",
+      "camera",
+      "flows",
+      "downloads",
+      "services",
+      "new"
+     ],
+     "required": true
+    }
+   },
+   "example": {
+    "topic": "phone"
+   },
+   "door": true
+  },
+  {
+   "id": "guide.find",
+   "area": "xt",
+   "since": 0,
+   "protection": "R",
+   "title": "Find the ability or the guide for something",
+   "guide": "start",
+   "args": {
+    "words": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "words": "turn a page"
+   },
+   "door": false
+  },
+  {
+   "id": "guide.topics",
+   "area": "xt",
+   "since": 0,
+   "protection": "R",
+   "title": "List the guides",
+   "guide": "start",
+   "door": false
+  },
+  {
+   "id": "abilities.list",
+   "area": "xt",
+   "since": 0,
+   "protection": "R",
+   "title": "List everything this version can do",
+   "guide": "start",
+   "args": {
+    "area": {
+     "values": [
+      "phone",
+      "handgi",
+      "flows",
+      "services",
+      "xt",
+      "downloads"
+     ]
+    }
+   },
+   "door": false,
+   "example": {
+    "area": "handgi"
+   }
+  },
+  {
+   "id": "services.start",
+   "area": "services",
+   "since": 0,
+   "protection": "C",
+   "title": "Start one Windows service",
+   "guide": "services",
+   "args": {
+    "part": {
+     "values": [
+      "tlachihuani",
+      "jobs",
+      "remote-controller"
+     ],
+     "required": true
+    }
+   },
+   "example": {
+    "part": "remote-controller"
+   },
+   "door": false
+  },
+  {
+   "id": "services.stop",
+   "area": "services",
+   "since": 0,
+   "protection": "A",
+   "title": "Stop one Windows service",
+   "guide": "services",
+   "args": {
+    "part": {
+     "values": [
+      "tlachihuani",
+      "jobs",
+      "remote-controller"
+     ],
+     "required": true
+    }
+   },
+   "example": {
+    "part": "jobs"
+   },
+   "ask": {
+    "en": "Stop the service {part}?",
+    "es": "¿Detener el servicio {part}?"
+   },
+   "door": false
+  },
+  {
+   "id": "services.restart",
+   "area": "services",
+   "since": 0,
+   "protection": "A",
+   "title": "Restart one Windows service",
+   "guide": "services",
+   "args": {
+    "part": {
+     "values": [
+      "tlachihuani",
+      "jobs",
+      "remote-controller"
+     ],
+     "required": true
+    }
+   },
+   "example": {
+    "part": "jobs"
+   },
+   "ask": {
+    "en": "Restart the service {part}?",
+    "es": "¿Reiniciar el servicio {part}?"
+   },
+   "door": false
+  },
+  {
+   "id": "services.events",
+   "area": "services",
+   "since": 0,
+   "protection": "R",
+   "title": "Read the latest events of the main service",
+   "guide": "services",
+   "door": false
+  },
+  {
+   "id": "services.start_all",
+   "area": "services",
+   "since": 1,
+   "protection": "C",
+   "title": "Start every part. HandGI turns the camera on and Flow Pills opens",
+   "guide": "services",
+   "door": true
+  },
+  {
+   "id": "services.stop_all",
+   "area": "services",
+   "since": 1,
+   "protection": "A",
+   "title": "Stop every part of Tlachihuani",
+   "guide": "services",
+   "ask": {
+    "en": "Stop everything in Tlachihuani?",
+    "es": "¿Detener todo Tlachihuani?"
+   },
+   "door": true
+  },
+  {
+   "id": "xt.open",
+   "area": "xt",
+   "since": 0,
+   "protection": "C",
+   "title": "Open XT, or one of its pages",
+   "guide": "start",
+   "args": {
+    "page": {
+     "values": [
+      "panel",
+      "services",
+      "xaiht.org",
+      "connect",
+      "accounts",
+      "remote-controller",
+      "flow pills",
+      "log",
+      "file erasure"
+     ],
+     "default": "panel"
+    }
+   },
+   "example": {
+    "page": "xaiht.org"
+   },
+   "door": true
+  },
+  {
+   "id": "xt.log",
+   "area": "xt",
+   "since": 0,
+   "protection": "R",
+   "title": "Read the last lines of Tlachihuani's log, or search them",
+   "guide": "services",
+   "args": {
+    "lines": {
+     "type": "number",
+     "min": 1,
+     "max": 200,
+     "default": 40
+    },
+    "find": {
+     "type": "text"
+    }
+   },
+   "example": {
+    "lines": 50
+   },
+   "door": false
+  },
+  {
+   "id": "phone.check",
+   "area": "phone",
+   "since": 0,
+   "protection": "R",
+   "title": "Check the phone connection step by step and say what is missing. It changes nothing",
+   "guide": "phone",
+   "door": false
+  },
+  {
+   "id": "phone.connect",
+   "area": "phone",
+   "since": 0,
+   "protection": "C",
+   "title": "Connect the phone: open XT, start Remote-Controller, open the right window and wait for the person",
+   "guide": "phone",
+   "door": false
+  },
+  {
+   "id": "phone.links",
+   "area": "phone",
+   "since": 1,
+   "protection": "R",
+   "title": "Read the state of each xaiht.org account in XT",
+   "guide": "phone",
+   "needs": [
+    "xt"
+   ],
+   "door": true
+  },
+  {
+   "id": "phone.accounts",
+   "area": "phone",
+   "since": 0,
+   "protection": "R",
+   "title": "List the Tlamatini accounts with remote access on",
+   "guide": "phone",
+   "needs": [
+    "remote-controller"
+   ],
+   "door": false
+  },
+  {
+   "id": "phone.devices",
+   "area": "phone",
+   "since": 0,
+   "protection": "R",
+   "title": "List the paired devices and the ones waiting for approval",
+   "guide": "phone",
+   "needs": [
+    "remote-controller"
+   ],
+   "door": false
+  },
+  {
+   "id": "phone.network",
+   "area": "phone",
+   "since": 0,
+   "protection": "R",
+   "title": "Read the network settings of Remote-Controller",
+   "guide": "phone",
+   "needs": [
+    "remote-controller"
+   ],
+   "door": false
+  },
+  {
+   "id": "phone.account.disconnect",
+   "area": "phone",
+   "since": 1,
+   "protection": "A",
+   "title": "Disconnect one xaiht.org account from this computer",
+   "guide": "phone",
+   "args": {
+    "account": {
+     "from": "links",
+     "required": true
+    }
+   },
+   "needs": [
+    "xt"
+   ],
+   "ask": {
+    "en": "Disconnect this xaiht.org account: {account}?",
+    "es": "¿Desconectar esta cuenta de xaiht.org: {account}?"
+   },
+   "door": true,
+   "example": {
+    "account": "1"
+   }
+  },
+  {
+   "id": "phone.device.remove",
+   "area": "phone",
+   "since": 1,
+   "protection": "A",
+   "title": "Remove one paired device",
+   "guide": "phone",
+   "args": {
+    "device": {
+     "from": "devices",
+     "required": true
+    }
+   },
+   "needs": [
+    "xt",
+    "remote-controller"
+   ],
+   "ask": {
+    "en": "Remove this device: {device}?",
+    "es": "¿Quitar este dispositivo: {device}?"
+   },
+   "door": true,
+   "example": {
+    "device": "My phone"
+   }
+  },
+  {
+   "id": "phone.accounts.erase",
+   "area": "phone",
+   "since": 1,
+   "protection": "X",
+   "title": "Erase old accounts that nobody opens. It cannot be undone",
+   "guide": "phone",
+   "needs": [
+    "xt",
+    "remote-controller"
+   ],
+   "ask": {
+    "en": "Erase the old accounts?",
+    "es": "¿Borrar las cuentas viejas?"
+   },
+   "door": true
+  },
+  {
+   "id": "phone.key",
+   "area": "phone",
+   "since": 0,
+   "protection": "U",
+   "title": "Create and paste the computer key. Only the person does it",
+   "guide": "phone",
+   "door": false
+  },
+  {
+   "id": "phone.account.allow",
+   "area": "phone",
+   "since": 0,
+   "protection": "U",
+   "title": "Give a Tlamatini account phone access. Only the person does it",
+   "guide": "phone",
+   "door": false
+  },
+  {
+   "id": "phone.device.approve",
+   "area": "phone",
+   "since": 0,
+   "protection": "U",
+   "title": "Approve or decline a device. Only the person does it",
+   "guide": "phone",
+   "door": false
+  },
+  {
+   "id": "phone.network.change",
+   "area": "phone",
+   "since": 0,
+   "protection": "U",
+   "title": "Change the address, port, certificate or limits. Only the person does it",
+   "guide": "phone",
+   "door": false
+  },
+  {
+   "id": "handgi.start",
+   "area": "handgi",
+   "since": 0,
+   "protection": "C",
+   "title": "Start HandGI. This turns the camera on",
+   "guide": "camera",
+   "door": false
+  },
+  {
+   "id": "handgi.stop",
+   "area": "handgi",
+   "since": 0,
+   "protection": "C",
+   "title": "Stop HandGI and turn the camera off",
+   "guide": "camera",
+   "door": false
+  },
+  {
+   "id": "handgi.restart",
+   "area": "handgi",
+   "since": 0,
+   "protection": "C",
+   "title": "Restart HandGI",
+   "guide": "camera",
+   "door": false
+  },
+  {
+   "id": "handgi.control",
+   "area": "handgi",
+   "since": 0,
+   "protection": "C",
+   "title": "Turn hand control on, or pause it",
+   "guide": "gestures",
+   "args": {
+    "on": {
+     "type": "switch",
+     "required": true
+    }
+   },
+   "example": {
+    "on": true
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": false
+  },
+  {
+   "id": "handgi.show",
+   "area": "handgi",
+   "since": 0,
+   "protection": "C",
+   "title": "Open HandGI at Gestures (signs), Camera, Try it or Expert view",
+   "guide": "signs",
+   "args": {
+    "page": {
+     "values": [
+      "signs",
+      "camera",
+      "try",
+      "expert"
+     ],
+     "default": "signs"
+    }
+   },
+   "example": {
+    "page": "try"
+   },
+   "door": false
+  },
+  {
+   "id": "handgi.signs.list",
+   "area": "handgi",
+   "since": 1,
+   "protection": "R",
+   "title": "List the signs, their actions and which ones are on",
+   "guide": "signs",
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.actions.list",
+   "area": "handgi",
+   "since": 0,
+   "protection": "R",
+   "title": "List what a sign and a gesture can do",
+   "guide": "signs",
+   "door": false
+  },
+  {
+   "id": "handgi.sign.set",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Give a sign an action. It also switches the sign on",
+   "guide": "signs",
+   "args": {
+    "sign": {
+     "from": "signs",
+     "required": true
+    },
+    "action": {
+     "from": "static_actions",
+     "required": true
+    }
+   },
+   "example": {
+    "sign": "Peace and love",
+    "action": "MuteToggle"
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.sign.switch",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Switch a sign on or off",
+   "guide": "signs",
+   "args": {
+    "sign": {
+     "from": "signs",
+     "required": true
+    },
+    "on": {
+     "type": "switch",
+     "required": true
+    }
+   },
+   "example": {
+    "sign": "Thumb up",
+    "on": false
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.sign.tune",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Tune one sign",
+   "guide": "signs",
+   "args": {
+    "sign": {
+     "from": "signs",
+     "required": true
+    },
+    "setting": {
+     "from": "static_settings",
+     "required": true
+    },
+    "value": {
+     "type": "number",
+     "required": true
+    }
+   },
+   "example": {
+    "sign": "Thumb up",
+    "setting": "Confirmation",
+    "value": 3
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.sign.teach",
+   "area": "handgi",
+   "since": 0,
+   "protection": "U",
+   "title": "Teach the camera your own sign. Only the person can show it",
+   "guide": "teach",
+   "door": false
+  },
+  {
+   "id": "handgi.gestures.list",
+   "area": "handgi",
+   "since": 1,
+   "protection": "R",
+   "title": "List the gestures and which ones are on",
+   "guide": "gestures",
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.gesture.read",
+   "area": "handgi",
+   "since": 1,
+   "protection": "R",
+   "title": "Read one gesture with its stages and times",
+   "guide": "gestures",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    }
+   },
+   "example": {
+    "gesture": "Move Window"
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.gesture.save",
+   "area": "handgi",
+   "since": 0,
+   "protection": "C",
+   "title": "Create or replace a gesture. It is always saved switched off",
+   "guide": "gestures",
+   "args": {
+    "name": {
+     "type": "text",
+     "max": 80,
+     "required": true
+    },
+    "action": {
+     "from": "gesture_actions",
+     "required": true
+    },
+    "stages": {
+     "type": "stages",
+     "required": true
+    },
+    "confidence": {
+     "type": "number",
+     "min": 25,
+     "max": 99,
+     "default": 55,
+     "unit": "%"
+    },
+    "time_seconds": {
+     "type": "number",
+     "min": 0.1,
+     "max": 300,
+     "default": 5,
+     "unit": "s"
+    },
+    "lock_ms": {
+     "type": "number",
+     "min": 0,
+     "max": 5000,
+     "default": 150,
+     "unit": "ms"
+    },
+    "replace": {
+     "type": "switch",
+     "default": false
+    }
+   },
+   "example": {
+    "name": "Close with left fist",
+    "action": "CloseWindow",
+    "stages": [
+     {
+      "left": "Open hand",
+      "right": "Indifferent"
+     },
+     {
+      "left": "Closed fist",
+      "right": "Indifferent",
+      "finish": true
+     }
+    ]
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.gesture.switch",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Switch a gesture on or off",
+   "guide": "gestures",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    },
+    "on": {
+     "type": "switch",
+     "required": true
+    }
+   },
+   "example": {
+    "gesture": "Move Window",
+    "on": true
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.gesture.change",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Change the action, confidence, time limit or lock time of a gesture",
+   "guide": "gestures",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    },
+    "setting": {
+     "values": [
+      "action",
+      "confidence",
+      "time limit",
+      "lock time"
+     ],
+     "required": true
+    },
+    "value": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "gesture": "Move Window",
+    "setting": "confidence",
+    "value": "60"
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.gesture.motion",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Tune the movement of one hand in one stage",
+   "guide": "windows",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    },
+    "stage": {
+     "type": "number",
+     "min": 1,
+     "required": true
+    },
+    "hand": {
+     "values": [
+      "left",
+      "right"
+     ],
+     "required": true
+    },
+    "setting": {
+     "from": "motion_settings",
+     "required": true
+    },
+    "value": {
+     "type": "number",
+     "required": true
+    }
+   },
+   "example": {
+    "gesture": "Move Window",
+    "stage": 2,
+    "hand": "right",
+    "setting": "Horizontal travel",
+    "value": 1.2
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.gesture.rename",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Rename a gesture",
+   "guide": "gestures",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    },
+    "new_name": {
+     "type": "text",
+     "max": 80,
+     "required": true
+    }
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true,
+   "example": {
+    "gesture": "Close it",
+    "new_name": "Close window"
+   }
+  },
+  {
+   "id": "handgi.gesture.duplicate",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Duplicate a gesture. The copy is off",
+   "guide": "gestures",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    }
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true,
+   "example": {
+    "gesture": "Close it"
+   }
+  },
+  {
+   "id": "handgi.gesture.preset",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Add a ready gesture: close with the right hand, or move and resize with both",
+   "guide": "gestures",
+   "args": {
+    "preset": {
+     "values": [
+      "close",
+      "resize"
+     ],
+     "required": true
+    }
+   },
+   "example": {
+    "preset": "resize"
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.gesture.import",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Import a gesture file. It arrives switched off",
+   "guide": "gestures",
+   "args": {
+    "path": {
+     "type": "file",
+     "required": true
+    }
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true,
+   "example": {
+    "path": "C:/Users/me/Documents/Close it.handgi.json"
+   }
+  },
+  {
+   "id": "handgi.gesture.export",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Save a gesture in a file",
+   "guide": "gestures",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    },
+    "path": {
+     "type": "file",
+     "required": true
+    }
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true,
+   "example": {
+    "gesture": "Close it",
+    "path": "C:/Users/me/Documents/Close it.handgi.json"
+   }
+  },
+  {
+   "id": "handgi.gesture.delete",
+   "area": "handgi",
+   "since": 1,
+   "protection": "X",
+   "title": "Delete a gesture. It cannot be undone",
+   "guide": "gestures",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    }
+   },
+   "needs": [
+    "handgi"
+   ],
+   "ask": {
+    "en": "Delete the gesture \"{gesture}\"?",
+    "es": "¿Borrar el gesto «{gesture}»?"
+   },
+   "door": true,
+   "example": {
+    "gesture": "Close it"
+   }
+  },
+  {
+   "id": "handgi.practice",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Open Practice for a gesture. It shows the match and changes nothing",
+   "guide": "gestures",
+   "args": {
+    "gesture": {
+     "from": "gestures",
+     "required": true
+    }
+   },
+   "example": {
+    "gesture": "Move Window"
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.last_signs",
+   "area": "handgi",
+   "since": 1,
+   "protection": "R",
+   "title": "Read the last signs the camera saw",
+   "guide": "signs",
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.settings.list",
+   "area": "handgi",
+   "since": 1,
+   "protection": "R",
+   "title": "Read HandGI's settings",
+   "guide": "camera",
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "handgi.setting.set",
+   "area": "handgi",
+   "since": 1,
+   "protection": "C",
+   "title": "Change one HandGI setting",
+   "guide": "camera",
+   "args": {
+    "setting": {
+     "from": "settings",
+     "required": true
+    },
+    "value": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "setting": "Mirror",
+    "value": "off"
+   },
+   "needs": [
+    "handgi"
+   ],
+   "door": true
+  },
+  {
+   "id": "flows.list",
+   "area": "flows",
+   "since": 1,
+   "protection": "R",
+   "title": "List the flows open in Flow Pills",
+   "guide": "flows",
+   "needs": [
+    "flow pills"
+   ],
+   "door": true
+  },
+  {
+   "id": "flows.start",
+   "area": "flows",
+   "since": 0,
+   "protection": "C",
+   "title": "Open Flow Pills",
+   "guide": "flows",
+   "door": false
+  },
+  {
+   "id": "flows.close",
+   "area": "flows",
+   "since": 0,
+   "protection": "A",
+   "title": "Stop every flow and close Flow Pills",
+   "guide": "flows",
+   "ask": {
+    "en": "Close Flow Pills? Every running flow stops.",
+    "es": "¿Cerrar Flow Pills? Se detienen todos los flujos en marcha."
+   },
+   "door": false
+  },
+  {
+   "id": "flows.restart",
+   "area": "flows",
+   "since": 0,
+   "protection": "A",
+   "title": "Close Flow Pills, stopping its flows, and open it again",
+   "guide": "flows",
+   "ask": {
+    "en": "Restart Flow Pills? Every running flow stops.",
+    "es": "¿Reiniciar Flow Pills? Se detienen todos los flujos en marcha."
+   },
+   "door": false
+  },
+  {
+   "id": "flows.open",
+   "area": "flows",
+   "since": 0,
+   "protection": "C",
+   "title": "Open a .flw or .fpmt file in Flow Pills. It never runs it",
+   "guide": "flows",
+   "args": {
+    "path": {
+     "type": "file",
+     "required": true
+    }
+   },
+   "example": {
+    "path": "C:/flows/site.flw"
+   },
+   "door": false
+  },
+  {
+   "id": "flows.check",
+   "area": "flows",
+   "since": 0,
+   "protection": "R",
+   "title": "Check that a flow will work in Flow Pills",
+   "guide": "flows",
+   "args": {
+    "path": {
+     "type": "file",
+     "required": true
+    }
+   },
+   "example": {
+    "path": "C:/flows/site.flw"
+   },
+   "door": false
+  },
+  {
+   "id": "flows.pill.save",
+   "area": "flows",
+   "since": 0,
+   "protection": "C",
+   "title": "Create a flow pill (.fpmt)",
+   "guide": "flows",
+   "args": {
+    "name": {
+     "type": "text",
+     "max": 120,
+     "required": true
+    },
+    "steps": {
+     "type": "pill steps",
+     "required": true
+    },
+    "path": {
+     "type": "file"
+    }
+   },
+   "example": {
+    "name": "Say hello",
+    "steps": [
+     {
+      "type": "prompt",
+      "text": "Say hello."
+     }
+    ]
+   },
+   "door": false
+  },
+  {
+   "id": "flows.run",
+   "area": "flows",
+   "since": 1,
+   "protection": "A",
+   "title": "Run a flow in Flow Pills",
+   "guide": "flows",
+   "args": {
+    "flow": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "flow": "site.flw"
+   },
+   "needs": [
+    "flow pills"
+   ],
+   "ask": {
+    "en": "Run the flow {flow}?",
+    "es": "¿Ejecutar el flujo {flow}?"
+   },
+   "door": true
+  },
+  {
+   "id": "flows.runs.list",
+   "area": "flows",
+   "since": 0,
+   "protection": "R",
+   "title": "List the runs, the running ones and the finished ones",
+   "guide": "flows",
+   "door": true
+  },
+  {
+   "id": "flows.run.read",
+   "area": "flows",
+   "since": 0,
+   "protection": "R",
+   "title": "Read the result and the log of a run",
+   "guide": "flows",
+   "args": {
+    "run": {
+     "type": "text",
+     "required": true
+    },
+    "lines": {
+     "type": "number",
+     "min": 1,
+     "max": 200,
+     "default": 40
+    }
+   },
+   "example": {
+    "run": "3"
+   },
+   "door": true
+  },
+  {
+   "id": "flows.run.pause",
+   "area": "flows",
+   "since": 1,
+   "protection": "C",
+   "title": "Pause a run",
+   "guide": "flows",
+   "args": {
+    "run": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "run": "3"
+   },
+   "needs": [
+    "flow pills"
+   ],
+   "door": true
+  },
+  {
+   "id": "flows.run.resume",
+   "area": "flows",
+   "since": 1,
+   "protection": "C",
+   "title": "Go on with a paused run",
+   "guide": "flows",
+   "args": {
+    "run": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "run": "3"
+   },
+   "needs": [
+    "flow pills"
+   ],
+   "door": true
+  },
+  {
+   "id": "flows.run.stop",
+   "area": "flows",
+   "since": 1,
+   "protection": "C",
+   "title": "Stop a run",
+   "guide": "flows",
+   "args": {
+    "run": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "run": "3"
+   },
+   "needs": [
+    "flow pills"
+   ],
+   "door": true
+  },
+  {
+   "id": "flows.run.answer",
+   "area": "flows",
+   "since": 1,
+   "protection": "C",
+   "title": "Answer the question of a run",
+   "guide": "flows",
+   "args": {
+    "run": {
+     "type": "text",
+     "required": true
+    },
+    "text": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "run": "3",
+    "text": "yes"
+   },
+   "needs": [
+    "flow pills"
+   ],
+   "door": true
+  },
+  {
+   "id": "flows.limits",
+   "area": "flows",
+   "since": 0,
+   "protection": "R",
+   "title": "Read how many flows can run at once and why",
+   "guide": "flows",
+   "door": true
+  },
+  {
+   "id": "flows.limit.set",
+   "area": "flows",
+   "since": 1,
+   "protection": "A",
+   "title": "Change a limit of Flow Pills",
+   "guide": "flows",
+   "args": {
+    "setting": {
+     "values": [
+      "max_runs",
+      "reserve_mb",
+      "python",
+      "agents_root"
+     ],
+     "required": true
+    },
+    "value": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "example": {
+    "setting": "max_runs",
+    "value": "64"
+   },
+   "needs": [
+    "flow pills"
+   ],
+   "ask": {
+    "en": "Change the Flow Pills limit {setting} to {value}?",
+    "es": "¿Cambiar el límite {setting} de Flow Pills a {value}?"
+   },
+   "door": true
+  }
+ ],
+ "signs": [
+  {
+   "name": "Thumb up",
+   "hand": "both",
+   "how": "Make a fist and point your thumb up.",
+   "default_action": "VolumeUp",
+   "default_on": true
+  },
+  {
+   "name": "Thumb down",
+   "hand": "both",
+   "how": "Make a fist and point your thumb down.",
+   "default_action": "VolumeDown",
+   "default_on": true
+  },
+  {
+   "name": "Peace and love",
+   "hand": "both",
+   "how": "Index and middle fingers up in a V.",
+   "default_action": "MuteToggle",
+   "default_on": true
+  },
+  {
+   "name": "Open hand",
+   "hand": "both",
+   "how": "Face your palm toward the camera and point your fingers straight up.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Back of the hand",
+   "hand": "both",
+   "how": "Show the back of your hand with your fingers pointing straight up.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Closed fist",
+   "hand": "both",
+   "how": "Every finger folded into the palm.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Claw open",
+   "hand": "both",
+   "how": "Thumb apart from the index fingertip, other fingers up.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Claw closed",
+   "hand": "both",
+   "how": "Thumb tip on the index fingertip, other fingers up.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Front Left Hand Frame",
+   "hand": "left",
+   "how": "Left hand, palm to the camera: index pointing right, thumb down.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Back Left Hand Frame",
+   "hand": "left",
+   "how": "Left hand, its back to the camera: index pointing right, thumb up.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Front Right Hand Frame",
+   "hand": "right",
+   "how": "Right hand, palm to the camera: index pointing left, thumb down.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Back Right Hand Frame",
+   "hand": "right",
+   "how": "Right hand, its back to the camera: index pointing left, thumb up.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Left tilted palm",
+   "hand": "left",
+   "how": "Show your left palm. Extend your thumb and tilt your straight fingers to either side.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Right tilted palm",
+   "hand": "right",
+   "how": "Show your right palm. Extend your thumb and tilt your straight fingers to either side.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Left tilted back of hand",
+   "hand": "left",
+   "how": "Show the back of your left hand. Extend your thumb and tilt your straight fingers to either side.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Right tilted back of hand",
+   "hand": "right",
+   "how": "Show the back of your right hand. Extend your thumb and tilt your straight fingers to either side.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Left-side Hand",
+   "hand": "left",
+   "how": "Turn your left hand edge-on to the camera. Keep your fingers together and pointing up.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Right-side Hand",
+   "hand": "right",
+   "how": "Turn your right hand edge-on to the camera. Keep your fingers together and pointing up.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Left-Palm-Up Hand",
+   "hand": "left",
+   "how": "Hold your left hand open and flat with your palm facing the ceiling.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Left-Palm-Down Hand",
+   "hand": "left",
+   "how": "Hold your left hand open and flat with your palm facing the floor.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Right-Palm-Up Hand",
+   "hand": "right",
+   "how": "Hold your right hand open and flat with your palm facing the ceiling.",
+   "default_action": "None",
+   "default_on": false
+  },
+  {
+   "name": "Right-Palm-Down Hand",
+   "hand": "right",
+   "how": "Hold your right hand open and flat with your palm facing the floor.",
+   "default_action": "None",
+   "default_on": false
+  }
+ ],
+ "conditions": [
+  "Present",
+  "Not present",
+  "Indifferent"
+ ],
+ "gesture_actions": [
+  {
+   "id": "MoveWindow",
+   "label": "Move window"
+  },
+  {
+   "id": "ResizeWindow",
+   "label": "Resize window"
+  },
+  {
+   "id": "CloseWindow",
+   "label": "Close window"
+  },
+  {
+   "id": "MinimizeWindow",
+   "label": "Minimize window"
+  },
+  {
+   "id": "MaximizeWindow",
+   "label": "Maximize window"
+  },
+  {
+   "id": "RestoreWindow",
+   "label": "Restore window"
+  },
+  {
+   "id": "OpenStart",
+   "label": "Open Start"
+  },
+  {
+   "id": "PageUp",
+   "label": "Page Up"
+  },
+  {
+   "id": "PageDown",
+   "label": "Page Down"
+  },
+  {
+   "id": "AltTab",
+   "label": "Alt+Tab"
+  },
+  {
+   "id": "CtrlTab",
+   "label": "Ctrl+Tab"
+  },
+  {
+   "id": "None",
+   "label": "Does nothing"
+  }
+ ],
+ "static_actions": [
+  {
+   "id": "VolumeUp",
+   "label": "Volume up"
+  },
+  {
+   "id": "VolumeDown",
+   "label": "Volume down"
+  },
+  {
+   "id": "MuteToggle",
+   "label": "Mute / unmute"
+  },
+  {
+   "id": "VolumeLever",
+   "label": "Volume lever"
+  },
+  {
+   "id": "PageUp",
+   "label": "Page Up"
+  },
+  {
+   "id": "PageDown",
+   "label": "Page Down"
+  },
+  {
+   "id": "AltTab",
+   "label": "Alt+Tab"
+  },
+  {
+   "id": "CtrlTab",
+   "label": "Ctrl+Tab"
+  },
+  {
+   "id": "None",
+   "label": "Does nothing"
+  }
+ ],
+ "static_settings": [
+  {
+   "name": "New sample weight",
+   "how": "Higher values react faster and smooth less.",
+   "unit": "%",
+   "min": 5,
+   "max": 100,
+   "default": 55,
+   "for": "every sign"
+  },
+  {
+   "name": "Start confidence",
+   "how": "The score must reach this level to start.",
+   "unit": "%",
+   "min": 0.1,
+   "max": 100,
+   "default": 65,
+   "for": "every sign"
+  },
+  {
+   "name": "Release confidence",
+   "how": "A lower score ends the active sign.",
+   "unit": "%",
+   "min": 0,
+   "max": 99.9,
+   "default": 40,
+   "for": "every sign"
+  },
+  {
+   "name": "Confirmation",
+   "how": "Consecutive frames at or above the start level.",
+   "unit": "frames",
+   "min": 1,
+   "max": 300,
+   "default": 2,
+   "for": "every sign"
+  },
+  {
+   "name": "Cooldown",
+   "how": "Wait after a sign ends before this one can start.",
+   "unit": "ms",
+   "min": 0,
+   "max": 60000,
+   "default": 150,
+   "for": "every sign"
+  },
+  {
+   "name": "Volume step",
+   "how": "Volume change when the sign starts.",
+   "unit": "pts",
+   "min": 0,
+   "max": 100,
+   "default": 4,
+   "for": "Volume up and down"
+  },
+  {
+   "name": "Held step",
+   "how": "Volume change per repeat after the delay.",
+   "unit": "pts",
+   "min": 0,
+   "max": 100,
+   "default": 6,
+   "for": "Volume up and down"
+  },
+  {
+   "name": "Repeat interval",
+   "how": "Time between repeats while you hold the sign.",
+   "unit": "ms",
+   "min": 1,
+   "max": 60000,
+   "default": 250,
+   "for": "volume and page keys"
+  },
+  {
+   "name": "Held step delay",
+   "how": "When repeats switch to the held step.",
+   "unit": "ms",
+   "min": 0,
+   "max": 60000,
+   "default": 1000,
+   "for": "Volume up and down"
+  },
+  {
+   "name": "First repeat delay",
+   "how": "Wait at least one repeat interval before repeating.",
+   "unit": "ms",
+   "min": 0,
+   "max": 60000,
+   "default": 1000,
+   "for": "page keys"
+  },
+  {
+   "name": "Lever gain",
+   "how": "1× covers the volume range over one frame height.",
+   "unit": "×",
+   "min": 0,
+   "max": 100,
+   "default": 1.6,
+   "for": "Volume lever"
+  },
+  {
+   "name": "Volume ceiling",
+   "how": "Highest volume this sign can set.",
+   "unit": "%",
+   "min": 0,
+   "max": 100,
+   "default": 100,
+   "for": "volume"
+  }
+ ],
+ "motion_settings": [
+  {
+   "name": "Lock time",
+   "group": "Recognition",
+   "how": "Use −1 for the gesture’s lock time. Otherwise this sign uses its own steady time and tolerance for missing samples.",
+   "unit": "ms",
+   "min": -1,
+   "max": 5000,
+   "step": 1
+  },
+  {
+   "name": "Confirm sign",
+   "group": "Recognition",
+   "how": "Consecutive matching observations needed to start this sign. Higher values reject short false detections.",
+   "unit": "frames",
+   "min": 1,
+   "max": 12,
+   "step": 1
+  },
+  {
+   "name": "Classifier confidence",
+   "group": "Recognition",
+   "how": "0 inherits the gesture setting. Use 25–99 for classifier signs. Claws and frames use measured joints.",
+   "unit": "%",
+   "min": 0,
+   "max": 99,
+   "step": 1
+  },
+  {
+   "name": "Confirmation gap",
+   "group": "Signal",
+   "how": "Bridge brief unclear readings of this same tracked sign before confirmation. Zero requires consecutive matches.",
+   "unit": "ms",
+   "min": 0,
+   "max": 200,
+   "step": 1
+  },
+  {
+   "name": "Missing samples",
+   "group": "Signal",
+   "how": "Use −1 for lock time plus recovery from one unclear picture on a short lock. Set 0 for no gaps or a positive value for an exact limit.",
+   "unit": "ms",
+   "min": -1,
+   "max": 5000,
+   "step": 1
+  },
+  {
+   "name": "Keep confidence",
+   "group": "Signal",
+   "how": "Percentage of entry confidence needed to retain a classified sign. Hand frames and claws use joint geometry.",
+   "unit": "%",
+   "min": 1,
+   "max": 100,
+   "step": 1
+  },
+  {
+   "name": "Evidence threshold",
+   "group": "Signal",
+   "how": "Required fraction of supporting observations since this sign started. Zero uses timing alone. A missing hand cannot finish.",
+   "unit": "%",
+   "min": 0,
+   "max": 100,
+   "step": 1
+  },
+  {
+   "name": "Release samples",
+   "group": "Tracking",
+   "how": "A single grip releases once both the sample count and release time are met.",
+   "unit": "frames",
+   "min": 1,
+   "max": 30,
+   "step": 1
+  },
+  {
+   "name": "Release time",
+   "group": "Tracking",
+   "how": "How long a single grip must show that it has let go.",
+   "unit": "ms",
+   "min": 0,
+   "max": 2500,
+   "step": 1
+  },
+  {
+   "name": "Two-hand release samples",
+   "group": "Tracking",
+   "how": "Consecutive samples needed before this hand lets go of a paired resize.",
+   "unit": "frames",
+   "min": 1,
+   "max": 30,
+   "step": 1
+  },
+  {
+   "name": "Two-hand release time",
+   "group": "Tracking",
+   "how": "Minimum time this hand must show release during a resize.",
+   "unit": "ms",
+   "min": 0,
+   "max": 2500,
+   "step": 1
+  },
+  {
+   "name": "Lost in view",
+   "group": "Tracking",
+   "how": "Wait for a single hand whose joints are unclear in the middle of the picture.",
+   "unit": "ms",
+   "min": 0,
+   "max": 5000,
+   "step": 10
+  },
+  {
+   "name": "Out of view",
+   "group": "Tracking",
+   "how": "Wait for a hand that disappeared at the edge during Move.",
+   "unit": "ms",
+   "min": 0,
+   "max": 10000,
+   "step": 10
+  },
+  {
+   "name": "Resize tracking gap",
+   "group": "Tracking",
+   "how": "Freeze the window for up to this long if this hand disappears or its frame becomes unclear.",
+   "unit": "ms",
+   "min": 0,
+   "max": 10000,
+   "step": 10
+  },
+  {
+   "name": "Overlapping hands",
+   "group": "Tracking",
+   "how": "How long to wait if the two visible hands obscure one another.",
+   "unit": "ms",
+   "min": 0,
+   "max": 10000,
+   "step": 10
+  },
+  {
+   "name": "Edge band",
+   "group": "Tracking",
+   "how": "Fraction of each axis that counts as near a camera edge.",
+   "unit": "ratio",
+   "min": 0,
+   "max": 0.5,
+   "step": 0.01
+  },
+  {
+   "name": "Spike threshold",
+   "group": "Response",
+   "how": "Check isolated jumps larger than this fraction of the screen against the next observation. Zero bypasses the check.",
+   "unit": "ratio",
+   "min": 0,
+   "max": 1,
+   "step": 0.005
+  },
+  {
+   "name": "Steady band",
+   "group": "Response",
+   "how": "Ignore motion smaller than this fraction of one screen axis while at rest. Set to zero to disable the adaptive band.",
+   "unit": "ratio",
+   "min": 0,
+   "max": 0.05,
+   "step": 0.0005
+  },
+  {
+   "name": "Noise multiplier",
+   "group": "Response",
+   "how": "Widen the steady band by the measured back-and-forth motion. Increase for shaky hands.",
+   "unit": "×",
+   "min": 0,
+   "max": 5,
+   "step": 0.1
+  },
+  {
+   "name": "Noise memory",
+   "group": "Response",
+   "how": "Time over which the filter estimates small reversals near a stationary contact.",
+   "unit": "ms",
+   "min": 10,
+   "max": 1500,
+   "step": 5
+  },
+  {
+   "name": "Steady filter",
+   "group": "Response",
+   "how": "Lower values smooth small shakes more strongly.",
+   "unit": "Hz",
+   "min": 0.05,
+   "max": 60,
+   "step": 0.05
+  },
+  {
+   "name": "Speed response",
+   "group": "Response",
+   "how": "Increase to follow faster movement more closely.",
+   "unit": "gain",
+   "min": 0,
+   "max": 200,
+   "step": 0.5
+  },
+  {
+   "name": "Velocity filter",
+   "group": "Response",
+   "how": "Lower values smooth the velocity estimate over a longer interval.",
+   "unit": "Hz",
+   "min": 0.1,
+   "max": 60,
+   "step": 0.1
+  },
+  {
+   "name": "Acceleration",
+   "group": "Response",
+   "how": "Increase to respond sooner to starts and reversals. Zero disables the acceleration boost.",
+   "unit": "×",
+   "min": 0,
+   "max": 10,
+   "step": 0.05
+  },
+  {
+   "name": "Acceleration interval",
+   "group": "Response",
+   "how": "Maximum time used to convert acceleration to a speed adjustment.",
+   "unit": "ms",
+   "min": 0,
+   "max": 200,
+   "step": 1
+  },
+  {
+   "name": "Noise threshold",
+   "group": "Response",
+   "how": "Slower changes use the steady filter without a speed boost.",
+   "unit": "span/s",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "name": "Response ceiling",
+   "group": "Response",
+   "how": "Speed where the filter stops increasing its responsiveness.",
+   "unit": "span/s",
+   "min": 0.1,
+   "max": 20,
+   "step": 0.1
+  },
+  {
+   "name": "Catch-up speed",
+   "group": "Response",
+   "how": "Maximum travel per second after a tracking gap. First lock is always immediate.",
+   "unit": "span/s",
+   "min": 0.1,
+   "max": 40,
+   "step": 0.1
+  },
+  {
+   "name": "Catch-up step",
+   "group": "Response",
+   "how": "Largest elapsed time used for one recovery step.",
+   "unit": "ms",
+   "min": 1,
+   "max": 250,
+   "step": 1
+  },
+  {
+   "name": "Camera margin",
+   "group": "Scaling",
+   "how": "Extra space reserved at the edges after allowing for the current hand size.",
+   "unit": "ratio",
+   "min": 0,
+   "max": 0.4,
+   "step": 0.005
+  },
+  {
+   "name": "Minimum usable span",
+   "group": "Scaling",
+   "how": "Use the full camera axis if the visible range is smaller than this fraction.",
+   "unit": "ratio",
+   "min": 0.05,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "name": "Horizontal travel",
+   "group": "Scaling",
+   "how": "Scale horizontal movement about the camera center.",
+   "unit": "×",
+   "min": 0.1,
+   "max": 5,
+   "step": 0.01
+  },
+  {
+   "name": "Vertical travel",
+   "group": "Scaling",
+   "how": "Scale vertical movement about the camera center.",
+   "unit": "×",
+   "min": 0.1,
+   "max": 5,
+   "step": 0.01
+  },
+  {
+   "name": "Horizontal offset",
+   "group": "Scaling",
+   "how": "Shift the tracked point right for positive values or left for negative values.",
+   "unit": "ratio",
+   "min": -1,
+   "max": 1,
+   "step": 0.005
+  },
+  {
+   "name": "Vertical offset",
+   "group": "Scaling",
+   "how": "Shift the tracked point down for positive values or up for negative values.",
+   "unit": "ratio",
+   "min": -1,
+   "max": 1,
+   "step": 0.005
+  },
+  {
+   "name": "Active screen width",
+   "group": "Metric",
+   "how": "Visible panel width excluding the bezel. Measure the monitor where this gesture starts.",
+   "unit": "mm",
+   "min": 0,
+   "max": 10000,
+   "step": 0.1
+  },
+  {
+   "name": "Active screen height",
+   "group": "Metric",
+   "how": "Visible panel height in its current orientation. Both dimensions together override physical PPI.",
+   "unit": "mm",
+   "min": 0,
+   "max": 10000,
+   "step": 0.1
+  },
+  {
+   "name": "Physical pixel density",
+   "group": "Metric",
+   "how": "Alternative to measured dimensions, for the current resolution. Windows display scaling is separate.",
+   "unit": "ppi",
+   "min": 0,
+   "max": 2000,
+   "step": 0.1
+  },
+  {
+   "name": "Stride",
+   "group": "Metric",
+   "how": "Spacing between steps on the display. Zero uses the pixel stride.",
+   "unit": "mm",
+   "min": 0,
+   "max": 250,
+   "step": 0.01
+  },
+  {
+   "name": "Speed limit",
+   "group": "Metric",
+   "how": "Maximum target travel along the screen after first lock. Zero follows movement without a speed cap.",
+   "unit": "mm/s",
+   "min": 0,
+   "max": 20000,
+   "step": 0.1
+  },
+  {
+   "name": "Acceleration limit",
+   "group": "Metric",
+   "how": "Maximum change in tracking velocity per second. Zero disables this limit. The first lock and release stay immediate.",
+   "unit": "mm/s²",
+   "min": 0,
+   "max": 100000,
+   "step": 0.1
+  },
+  {
+   "name": "Edge gravity",
+   "group": "Metric",
+   "how": "Pull toward nearby screen edges during a hold. Zero disables physical attraction.",
+   "unit": "mm/s²",
+   "min": 0,
+   "max": 100000,
+   "step": 0.1
+  },
+  {
+   "name": "Gravity radius",
+   "group": "Metric",
+   "how": "Physical distance from the screen boundary where edge gravity starts.",
+   "unit": "mm",
+   "min": 0,
+   "max": 500,
+   "step": 0.1
+  },
+  {
+   "name": "Gravity response",
+   "group": "Metric",
+   "how": "Time constant for edge attraction. Longer values let the pull build farther before it settles.",
+   "unit": "ms",
+   "min": 1,
+   "max": 500,
+   "step": 1
+  },
+  {
+   "name": "Stride",
+   "group": "Output",
+   "how": "Spacing of output steps. One pixel gives continuous pixel positioning. Screen edges remain reachable.",
+   "unit": "px",
+   "min": 1,
+   "max": 256,
+   "step": 1
+  },
+  {
+   "name": "Reference DPI",
+   "group": "Output",
+   "how": "0 uses physical pixels. Set 48–768 to scale stride and gravity radius with the display DPI. At 96 dpi, a 150% display scales them by 1.5.",
+   "unit": "dpi",
+   "min": 0,
+   "max": 768,
+   "step": 1
+  },
+  {
+   "name": "Aspect ratio",
+   "group": "Output",
+   "how": "0 maps both axes independently. Otherwise enter the width divided by height of the desired movement space. For 16:9 use 1.778.",
+   "unit": "W/H",
+   "min": 0,
+   "max": 10,
+   "step": 0.001
+  },
+  {
+   "name": "Inertia",
+   "group": "Output",
+   "how": "Smoothing time for movement after the first lock. Increase to damp abrupt direction changes.",
+   "unit": "ms",
+   "min": 0,
+   "max": 500,
+   "step": 1
+  },
+  {
+   "name": "Edge gravity",
+   "group": "Output",
+   "how": "Pull toward the nearest screen edge. 0 disables attraction and 100 snaps inside the entire radius.",
+   "unit": "%",
+   "min": 0,
+   "max": 100,
+   "step": 1
+  },
+  {
+   "name": "Gravity radius",
+   "group": "Output",
+   "how": "Distance from a screen edge where attraction starts, in pixels at the reference DPI.",
+   "unit": "px",
+   "min": 0,
+   "max": 1024,
+   "step": 1
+  },
+  {
+   "name": "Near horizontal span",
+   "group": "Resize",
+   "how": "Allowance for the inward reach of this index finger when the frame closes.",
+   "unit": "×",
+   "min": 0,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "name": "Near vertical span",
+   "group": "Resize",
+   "how": "Allowance for the inward reach of this thumb when the frame closes.",
+   "unit": "×",
+   "min": 0,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "name": "Outer horizontal reserve",
+   "group": "Resize",
+   "how": "Increase to reach full width with less separation. Scales with the visible finger span.",
+   "unit": "×",
+   "min": 0,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "name": "Outer vertical reserve",
+   "group": "Resize",
+   "how": "Increase to reach full height earlier as the thumb span changes.",
+   "unit": "×",
+   "min": 0,
+   "max": 1.5,
+   "step": 0.01
+  },
+  {
+   "name": "Hand size smoothing",
+   "group": "Resize",
+   "how": "Smooth the measured finger lengths as the hand moves in depth. Zero follows every measurement directly.",
+   "unit": "ms",
+   "min": 0,
+   "max": 1000,
+   "step": 5
+  },
+  {
+   "name": "End stability",
+   "group": "Resize",
+   "how": "Hold the size at either limit until the hands move clearly away from that limit.",
+   "unit": "ratio",
+   "min": 0,
+   "max": 0.25,
+   "step": 0.005
+  },
+  {
+   "name": "Minimum width",
+   "group": "Resize",
+   "how": "Smallest requested visible width. The larger of the two settings and the app’s minimum applies.",
+   "unit": "px",
+   "min": 10,
+   "max": 8192,
+   "step": 1
+  },
+  {
+   "name": "Minimum height",
+   "group": "Resize",
+   "how": "Smallest requested visible height. The larger of the two settings and the app’s minimum applies.",
+   "unit": "px",
+   "min": 10,
+   "max": 8192,
+   "step": 1
+  },
+  {
+   "name": "Slow movement",
+   "group": "Window",
+   "how": "Display smoothing during slow movement. Zero follows the target immediately.",
+   "unit": "ms",
+   "min": 0,
+   "max": 500,
+   "step": 1
+  },
+  {
+   "name": "Fast movement",
+   "group": "Window",
+   "how": "Display smoothing at high speed. Zero follows the target immediately.",
+   "unit": "ms",
+   "min": 0,
+   "max": 500,
+   "step": 1
+  },
+  {
+   "name": "Redraw wait",
+   "group": "Window",
+   "how": "Maximum time to wait for a resize before sending another. The shorter hand setting wins.",
+   "unit": "ms",
+   "min": 1,
+   "max": 2000,
+   "step": 1
+  },
+  {
+   "name": "Hold limit",
+   "group": "Window",
+   "how": "Longest continuous hold before a fresh lock is required. Either hand can end the hold.",
+   "unit": "s",
+   "min": 1,
+   "max": 3600,
+   "step": 1
+  }
+ ],
+ "settings": [
+  {
+   "name": "Mirror",
+   "type": "switch",
+   "default": "on",
+   "how": "Mirror the preview, like a mirror."
+  },
+  {
+   "name": "Preview",
+   "type": "switch",
+   "default": "on",
+   "how": "Show the camera picture in HandGI's window."
+  },
+  {
+   "name": "Volume display",
+   "type": "switch",
+   "default": "on",
+   "how": "Show the volume on the screen when a sign changes it."
+  },
+  {
+   "name": "Gesture banner",
+   "type": "switch",
+   "default": "on",
+   "how": "Show the name of the gesture on the screen."
+  },
+  {
+   "name": "Start with hand control on",
+   "type": "switch",
+   "default": "off",
+   "how": "HandGI acts on Windows as soon as it starts, instead of starting paused."
+  },
+  {
+   "name": "Share the camera",
+   "type": "switch",
+   "default": "off",
+   "how": "Let other programs use the camera at the same time."
+  },
+  {
+   "name": "Camera",
+   "type": "camera",
+   "default": "first camera found",
+   "how": "The camera HandGI uses."
+  },
+  {
+   "name": "Camera format",
+   "type": "format",
+   "default": "automatic",
+   "how": "Size and speed of the camera picture."
+  },
+  {
+   "name": "Device",
+   "type": "device",
+   "default": "automatic",
+   "how": "The chip that reads the hands: automatic, processor, or a graphics card."
+  }
+ ],
+ "limits": {
+  "gestures": 1000,
+  "name_length": 80,
+  "stages": 100,
+  "time_seconds": [
+   0.1,
+   300
+  ],
+  "time_seconds_default": 5,
+  "hold_ms": [
+   1,
+   10000
+  ],
+  "hold_ms_default": 200,
+  "confidence": [
+   25,
+   99
+  ],
+  "confidence_default": 55,
+  "lock_ms": [
+   0,
+   5000
+  ],
+  "lock_ms_default": 150,
+  "xaiht_accounts": 8
+ }
+}

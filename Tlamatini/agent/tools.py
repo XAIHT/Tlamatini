@@ -1634,6 +1634,14 @@ _PROMOTE_SECTION_FIELDS_BY_TEMPLATE_DIR: dict = {
         "steps_scheduled", "value", "credits_available", "model", "checkbox", "user",
         "page", "message", "status",
     ),
+    # Tlachihuani-Controller: `status` tells a finished step from one that waits for the
+    # person (person_needed) or that this Tlachihuani cannot do yet (needs_newer), and
+    # `next_step` is the one thing to tell the user.
+    "tlachihuani_controller": (
+        "action", "steps_total", "steps_done", "steps_skipped", "steps_failed", "ability",
+        "value", "state", "changed", "next_step", "gesture_name", "flow_path", "run_id",
+        "tlachihuani_version", "message", "status",
+    ),
     "terminater": (
         "terminal_id", "kind", "title", "terminal_state", "command", "exit_code",
         "duration_seconds", "output_chars", "truncated", "hung", "aborted_by", "typed",
@@ -2328,7 +2336,7 @@ def _seed_global_agent_defaults(template_dir, runtime_config):
         except Exception as exc:  # pragma: no cover - best-effort
             logger.warning("[tools._seed_global_agent_defaults] terminal hub not ready: %s", exc)
 
-    if template_dir == "tlamatini_controller":
+    if template_dir in ("tlamatini_controller", "tlachihuani_controller"):
         # Same reason: the address and the key of this Tlamatini reach the agent ONLY through the
         # environment it inherits. Without them it refuses, which is what it must do anywhere else.
         try:
@@ -2928,6 +2936,9 @@ _PRE_LAUNCH_PREVIEW_BY_TEMPLATE = {
     'tlamatini_controller': {'title': 'TLAMATINI-CONTROLLER STEPS TO DO ON THIS PAGE',
                              'params': ('action', 'name', 'value', 'stop_on_error'),
                              'body': ('steps', 'steps')},
+    'tlachihuani_controller': {'title': 'TLACHIHUANI-CONTROLLER STEPS TO DO IN TLACHIHUANI',
+                               'params': ('action', 'area', 'name', 'value', 'stop_on_error'),
+                               'body': ('steps', 'steps')},
     'netspeed_calculator': {'title': 'NETSPEED-CALCULATOR MEASUREMENT TO RUN',
                             'params': ('action', 'providers', 'test_duration_seconds',
                                        'parallel_streams')},
@@ -3600,6 +3611,13 @@ def _build_wrapped_chat_agent_tool(spec):
         # anything runs (tlamatini_controller_tool.py).
         from . import tlamatini_controller_tool
         typed = tlamatini_controller_tool.build_tool(spec, _launch_wrapped_chat_agent, _tool_output)
+        _WRAPPED_CHAT_AGENT_TOOLS[spec.tool_name] = typed
+        return typed
+
+    if spec.template_dir == "tlachihuani_controller":
+        # One literal text too; this tool also asks for permission and seals the ticket.
+        from . import tlachihuani_controller_tool
+        typed = tlachihuani_controller_tool.build_tool(spec, _launch_wrapped_chat_agent, _tool_output)
         _WRAPPED_CHAT_AGENT_TOOLS[spec.tool_name] = typed
         return typed
 

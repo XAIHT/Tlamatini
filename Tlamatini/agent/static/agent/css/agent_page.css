@@ -2035,6 +2035,17 @@ body.resizing-vertical iframe {
     border-left: 3px solid #d4af37;
 }
 
+/* Tlachihuani-Controller — jade and copper, like its node in agentic_control_panel.css. */
+.exec-report-caption-tlachihuanicontroller {
+    background: linear-gradient(135deg, #04231c 0%, #0f8f6b 100%);
+    color: #ffffff;
+    border-bottom: 2px solid #d97a32;
+}
+
+.exec-report-tlachihuanicontroller .exec-report-cmd {
+    border-left: 3px solid #0f8f6b;
+}
+
 /* ESP32er — charcoal -> Espressif red, mirrors .canvas-item.esp32er-agent in
    agentic_control_panel.css. State-changing because it scaffolds / writes / builds
    / uploads (flashes) ESP32 firmware through the PlatformIO `pio` CLI. */
@@ -2121,6 +2132,7 @@ body.resizing-vertical iframe {
 .exec-report-videoanalyzer thead th,
 .exec-report-netspeedcalculator thead th,
 .exec-report-tlamatinicontroller thead th,
+.exec-report-tlachihuanicontroller thead th,
 .exec-report-pdfer thead th,
 .exec-report-terminater thead th,
 .exec-report-latexer thead th,

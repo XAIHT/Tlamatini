@@ -35,8 +35,8 @@ def _snapshot():
 
 class CompactPromptCatalogTests(TestCase):
     # Cards added by later migrations are not part of the revisions checked here
-    # (Tlamatini-Controller, 2026-12-27: test_tlamatini_controller_agent covers them).
-    LATER_CARDS = {"getting_started": (45, 46)}
+    # (Tlamatini-Controller and Tlachihuani-Controller: their own tests cover them).
+    LATER_CARDS = {"getting_started": (45, 46, 47, 48, 49)}
 
     def setUp(self):
         for category, ranks in self.LATER_CARDS.items():

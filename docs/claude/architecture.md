@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v2.4.1](../changes/2026-12-27-v2.4.1.md)**.
+> Latest released version: **[v2.5.0](../changes/2026-12-29-v2.5.0.md)**.
 
 ## Voice Mode — the sound gate for long requests (v1.105.1)
 
@@ -720,7 +720,7 @@ Key rules:
 
 ## Catalog of Prompts
 
-The [Catalog of Prompts](../prompt-catalog.md) starts with 135 seeded `Prompt` rows. The view filters out the two hidden rows and orders the remaining 133 by category, rank and ID. `tools_dialog.js` infers modes from the selected text. Migration `0229_compact_prompt_catalog` uses `agent/prompt_catalog_v1.py` to match the previous wording exactly, protecting local edits. Keep both files fixed for migration replay. Migration `0230_catalog_guard_corrections` corrects tool names and mode instructions only on exact stock matches. Keep `agent/prompt_catalog_v2.py` alongside the first snapshot and both migrations. Run `python/python.exe -u scripts/prompt_catalog_routes.py` in a foreground console to check routing.
+The [Catalog of Prompts](../prompt-catalog.md) starts with 138 seeded `Prompt` rows. The view filters out the two hidden rows and orders the remaining 136 by category, rank and ID. `tools_dialog.js` infers modes from the selected text. Migration `0229_compact_prompt_catalog` uses `agent/prompt_catalog_v1.py` to match the previous wording exactly, protecting local edits. Keep both files fixed for migration replay. Migration `0230_catalog_guard_corrections` corrects tool names and mode instructions only on exact stock matches. Keep `agent/prompt_catalog_v2.py` alongside the first snapshot and both migrations. Run `python/python.exe -u scripts/prompt_catalog_routes.py` in a foreground console to check routing.
 
 ## Self-Knowledge & Self-Modification (2026-05-25)
 
@@ -831,7 +831,7 @@ startup must not pass its return value to `asyncio.run`.
 - Defined in `tools.py` as synchronous `@tool` functions
 - Returned by `get_mcp_tools()` (misnamed - returns LangChain tools, NOT MCP services)
 - Only active when unified-agent chain is selected
-- The local chat catalog contains **118 built-in tools** before dynamic `ext__*` tools. It combines 21 direct or module tools, 75 wrapped agent launchers, 12 ACPX and skill tools and 10 external MCP supervisors. The six [post-quantum file agents](../post-quantum-agents.md) use `chat_agent_registry.WRAPPED_CHAT_AGENT_SPECS` and the local cryptographic engine. The [stdio connector](../../TLAMATINI_MCP.md) discovers templates independently.
+- The local chat catalog contains **119 built-in tools** before dynamic `ext__*` tools. It combines 21 direct or module tools, 76 wrapped agent launchers, 12 ACPX and skill tools and 10 external MCP supervisors. The six [post-quantum file agents](../post-quantum-agents.md) use `chat_agent_registry.WRAPPED_CHAT_AGENT_SPECS` and the local cryptographic engine. The [stdio connector](../../TLAMATINI_MCP.md) discovers templates independently.
 - Googler tool must run Playwright inside a `ThreadPoolExecutor` — `sync_playwright()` is incompatible with Django Channels' running event loop
 
 ---
@@ -1000,7 +1000,7 @@ Every chat card has a **Drop** button beside Copy (`agent_page_chat.js`). After 
 
 Mouser now resolves explicit physical, window and screenshot coordinates; Keyboarder binds Unicode/key delivery to a verified window; Shoter publishes capture geometry. `input_sent` is delivery evidence, not application success, and a failed or interrupted input segment must be observed before replay.
 
-Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 94 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
+Parametrizer derives its parser registry from current contracts and validates complete typed mappings. FlowCreator selects from all 95 installed agents and validates the generated graph before publishing; FlowHypervisor separates execution, kill and observation relationships and uses current desktop receipts/timing. GUI-Manager remains design only.
 
 See [configuration, examples and limitations](../desktop-input-and-flow-contracts.md), the [complete generated coverage inventory](../agent-coverage.md), and the [GUI-Manager design](../GUI-Manager-design.md).
 

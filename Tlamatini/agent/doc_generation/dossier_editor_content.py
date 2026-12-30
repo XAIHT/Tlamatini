@@ -282,6 +282,21 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release250", f"RELEASED · v{facts['version']}", "Tlachihuani-Controller knows and works Tlachihuani",
+                "Ask Tlamatini about your phone, your hand signs or your flow pills.",
+                body=[
+                    "She answers from Tlachihuani's own guides, with the real button names, one instruction at a "
+                    "time. She also does the steps that a program may do: she checks the phone connection, saves a "
+                    "gesture, writes a flow pill or opens the right window.",
+                    "A new gesture is saved switched off. She never reads or types a computer key, and what cannot be "
+                    "undone is approved in Tlachihuani's own window. With Ask Execs off, she does not ask for "
+                    "permission in the chat.",
+                ], deck_points=[
+                    ("Your phone", "She says what is missing and what to press."),
+                    ("Your hands", "She makes and tests signs and gestures."),
+                    ("Your flows", "She writes and runs flow pills."),
+                    ("With Parametrizer", "It takes and hands over results."),
+                ]),
         section("release241", f"RELEASED · v{facts['version']}", "She works her own page in every mode",
                 "Talk or type, with every checkbox off: Tlamatini can still work her own chat page.",
                 body=[

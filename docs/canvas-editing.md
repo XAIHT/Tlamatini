@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Angela López Mendoza -->
 # Editing and saving canvas files
 
-> Latest released version: **[v2.4.1](changes/2026-12-27-v2.4.1.md)**.
+> Latest released version: **[v2.5.0](changes/2026-12-29-v2.5.0.md)**.
 
 Introduced in v1.89.0 (2026-10-21), carried by v1.91.0 with configurable editor behavior. The tests below retain their actual dates; source verification does not certify a newly rebuilt installed executable.
 

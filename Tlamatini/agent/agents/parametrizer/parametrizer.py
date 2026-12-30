@@ -840,17 +840,17 @@ def _coerce_value_for_target(existing_value, value):
     return value
 
 
-# Tlamatini-Controller works the chat page from a list of steps. Text that comes from another agent
+# Tlamatini-Controller and Tlachihuani-Controller work from a list of steps. Text that comes from another agent
 # must stay text there: it travels as {{~base64}}, which its step language reads back as plain text,
 # so a line break or a ';' in it can never become a click of its own.
-CONTROLLER_TYPE = 'tlamatini_controller'
+CONTROLLER_TYPES = ('tlamatini_controller', 'tlachihuani_controller')
 _ONE_WORD = re.compile(r"[\w./\\@+%-]+(?::[\w./\\@+%-]+)*")
 _STEP_WORDS = {'if', 'then', 'and', 'or', 'else', 'otherwise', 'to', 'as',
                'si', 'entonces', 'y', 'o', 'sino', 'a', 'como'}
 
 
 def controller_text(value, one_word_only=True):
-    """The text as Tlamatini-Controller may receive it: as it is when harmless, else as {{~base64}}."""
+    """The text as a controller may receive it: as it is when harmless, else as {{~base64}}."""
     text = str(value)
     if one_word_only:
         harmless = _ONE_WORD.fullmatch(text) and text.lower() not in _STEP_WORDS
@@ -862,7 +862,7 @@ def controller_text(value, one_word_only=True):
 
 
 def _apply_controller_marker(config, target_param, marker_name, value):
-    """Fill {marker} in a Tlamatini-Controller setting; its own {{variables}} stay untouched."""
+    """Fill {marker} in a controller's setting; its own {{variables}} stay untouched."""
     current_value = _get_config_value(config, target_param)
     token = '{' + marker_name + '}'
     if not isinstance(current_value, str):
@@ -961,7 +961,7 @@ def apply_mappings_to_config(target_agent_name, mappings, output_block, base_con
     if config is None:
         return False
 
-    to_controller = get_source_base_name(target_agent_name) == CONTROLLER_TYPE
+    to_controller = get_source_base_name(target_agent_name) in CONTROLLER_TYPES
     applied_count = 0
     for mapping in mappings:
         source_field = mapping['source_field']
