@@ -101,6 +101,18 @@ In a flow, a Forker can use `status`, and a Parametrizer can use `state`, `next_
 
 **From Tlachihuani-Controller to another agent.** Connect Tlachihuani-Controller → Parametrizer → the other agent, and map any field of the result, for example `status` or `flow_path`. The full answer is `response_body`.
 
+For example, to save what she answers in a file, give File-Creator this `content` and map two fields to it:
+
+```text
+Status: {status}
+{body}
+```
+
+| Field from Tlachihuani-Controller | Setting of File-Creator | Marker |
+| --- | --- | --- |
+| `status` | `content` | `{status}` |
+| `response_body` | `content` | `{body}` |
+
 **From another agent to Tlachihuani-Controller.** Write a marker such as `{text}` in `steps` and map a field to it:
 
 ```text
@@ -149,3 +161,5 @@ Rules to keep when you change it:
 5. An ability's name is never given another meaning.
 6. The agent reads the state again after each change and reports what it saw.
 7. A guide only names buttons that exist. Change it when Tlachihuani changes.
+
+8. The build check never uses the Tlachihuani installed on the computer. It works in its own folder and fails if it finds another one.

@@ -964,3 +964,19 @@ the numbered phases still applies; these are the additional traps it exposed. Co
   event and let the page close the dialog itself.
 * **Mixed line endings:** many tracked files hold both CRLF and LF-only lines. Edit by bytes (or restore the committed endings
   from `git show HEAD:<file>`) and read `git diff --numstat`; see gotcha 41 in `docs/claude/gotchas.md`.
+
+## A new agent that works another program: Tlachihuani-Controller's lessons (2026-12-29)
+
+Tlachihuani-Controller (agent #95) explains and controls a program that has its own releases. Contract: `docs/tlachihuani-controller.md`.
+
+* **Ask the program what it can do.** The agent reads the ability list of the installed program and carries a copy for computers
+  without it. An older program gives `needs_newer` and the name of the button, never an error.
+* **Answer from guides, not from memory.** The guides ship with the agent in both languages and name only buttons that exist.
+* **Test Parametrizer in both directions.** As a source: every field of the `INI_SECTION`. As a target: text from another agent stays
+  text, so a line break or a `;` inside a value never starts another step. Cover the mapping dialog too, and run one real flow each way.
+  `ParametrizerTests` in `test_tlachihuani_controller_agent.py` is the model.
+* **Ask Execs decides.** With the box off, nothing is asked in the chat. With it on, the tool asks for its delicate steps only.
+* **One definition of the topic.** Compact mode, the voice and the chat share `concerns_tlachihuani()`, so the tool joins exactly the
+  requests that need it.
+* **Keep the release check away from the installed program.** Point it to a program that does not exist and to its own folder, and make
+  it prove that. Otherwise the build works on every computer except the one that has the program.

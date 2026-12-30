@@ -107,3 +107,18 @@ boot repopulate uses. Everything else is lowercase: the directory `agents/termin
 class `.canvas-item.terminater-agent`, the connection check `'terminater'`, the tool `chat_agent_terminater`, the Exec Report
 key `terminater`. The ALL-CAPS tokens `INI_SECTION_TERMINATER` and `TERMINATER SPECIAL NOTES:` stay as they are. Quick check:
 `grep -rnE "Terminator|TerminaTer" --include=*.py --include=*.md --include=*.js --include=*.html .`.
+
+## Worked example with a hyphen — Tlachihuani-Controller (2026-12-29)
+
+The display name is exactly `Tlachihuani-Controller`, with both capitals and the hyphen, pinned in `display_name_from_agent_type`
+(`"tlachihuani_controller": "Tlachihuani-Controller"`). Its sibling `Tlamatini-Controller` follows the same pattern:
+
+| Surface | Form |
+|---|---|
+| Directory, script and pool name | `tlachihuani_controller` (underscore) |
+| CSS class and JS classMap key | `tlachihuani-controller-agent`, `'tlachihuani-controller'` (hyphen) |
+| Connection checks | `'tlachihuani-controller'` |
+| Connector symbol | `updateTlachihuaniControllerConnection` |
+| Chat tool and its Tool row | `chat_agent_tlachihuani_controller`, `Chat-Agent-Tlachihuani-Controller` |
+| Exec Report key | `tlachihuanicontroller` (no separator) |
+| Protocol tokens | `INI_SECTION_TLACHIHUANI_CONTROLLER`, `TLACHIHUANI-CONTROLLER SPECIAL NOTES:` |

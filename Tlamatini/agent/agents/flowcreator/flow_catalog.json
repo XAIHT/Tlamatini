@@ -3411,7 +3411,7 @@
       "aliases": [
         "parametrizer"
       ],
-      "purpose": "Carries structured results from one agent into another agent’s configuration, one segment at a time. Its parser registry follows all declared output producers (50 currently, including Keyboarder). It preserves empty fields, checks numeric and Boolean conversions, and requires every configured mapping to succeed before writing or starting the target. It backs up and restores the target config and blocks automatic replay of interrupted mouse/keyboard input until application state is checked. It can supply steps to Tlamatini-Controller and Tlachihuani-Controller or pass their results to the next agent.",
+      "purpose": "Carries structured results from one agent into another agent’s configuration, one segment at a time. Its parser registry follows all declared output producers (60 currently, including Keyboarder and both controllers). It preserves empty fields, checks numeric and Boolean conversions, and requires every configured mapping to succeed before writing or starting the target. It backs up and restores the target config and blocks automatic replay of interrupted mouse/keyboard input until application state is checked. It can supply steps to Tlamatini-Controller and Tlachihuani-Controller or pass their results to the next agent.",
       "config_schema": {
         "source_agent": "str",
         "target_agent": "str",

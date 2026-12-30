@@ -79,7 +79,10 @@ SHORT-LIVED agents (should start, do work, and exit quickly):
   De-Compresser, LegacyBufferKeys, Kyber-Cipher, Kyber-DeCipher, Parametrizer, FlowBacker, Barrier,
   ACPXer, MCP Doctor, Unrealer, Blenderer, Reviewer, Analyzer, Playwrighter, Kalier, STM32er, ESP32er, ESPHomer, Arduiner,
   Camcorder, Recorder, Whisperer, Talker, Editor, Grepper, Globber, Discoverer, Video-Analyzer, Nmapper, PDFer, LaTeXer,
-  PPTXer, NetSpeed-Calculator, Tlamatini-Controller, Tlachihuani-Controller
+  PPTXer, NetSpeed-Calculator, Tlamatini-Controller, Tlachihuani-Controller, Terminater, Torrenter,
+  AudioPlayer, VideoPlayer
+  (NOTE: AudioPlayer / VideoPlayer last as long as the file they play. Torrenter with
+   wait_for_completion: true stays until its download is published, which can take hours.)
   (NOTE: STM32er / ESP32er / ESPHomer / Arduiner are short-lived in steady state, but their
    FIRST build/compile/flash can run for MANY minutes while a large toolchain downloads —
    see their SPECIAL NOTES below before flagging a long firmware build as stuck.)

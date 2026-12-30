@@ -464,3 +464,12 @@ Carry the updated panel template, `prompt-flow-panel.js`, `prompt_flow_panel.css
 ## v1.85.0 Views and Refresh carriage
 
 Require `agent_page.html`, `agent_page_layout.js`, `avatar_size.js`, `agent_page_canvas.js` and `agent_page_init.js` through the shared runtime inventory. The self-modify snapshot also requires both Views harnesses. Keep Refresh support, the avatar stylesheet and the existing PDF/Markdown assets together. Verify these from a confirmed visible foreground console.
+
+### Tlachihuani-Controller carrier gate (2026-12-29, shipped in `v2.5.0`)
+
+- The agent, its step language and its guides travel loose with the `agents/` tree, and an update replaces them together. `build_runtime_assets.ROOT_SOURCES` carries `docs/tlachihuani-controller.md`. `build.py::_FROZEN_TLACHIHUANI_CONTROLLER_MODULES` names `agent.tlachihuani_controller_tool` and `agent.management.commands.check_tlachihuani_controller` for the hidden imports and the archive check.
+- Migration `0233_tlachihuani_controller.py` adds the Agent row, the Tool row and three prompt cards. An existing installation receives them on the first start after the update. In Compact mode the new rows start unticked.
+- What she writes for the user goes to `Templates\Tlachihuani`, and `Templates` is preserved. Never add the agent or its guides to `$Preserve`.
+- Tlachihuani is a separate program with its own installer. A Tlamatini release never carries, installs or updates it. Without it the agent answers from its own guides.
+- ⚠️ **A release check must never reach a program installed on the computer that builds.** On 2026-12-30 the build stopped at `check_tlachihuani_controller` because the computer already had Tlachihuani 1.15.0, and the check's test gesture went to the real HandGI instead of the test folder. `run_agent` now points `TLACHIHUANI_CONTROL_EXE` to a program that does not exist and `TLACHIHUANI_USER_DIR` to its own folder, and fails unless the log says `catalog: bundled`. `ReleaseCheckTests` guards this. Give every agent that works another program the same isolation, and run its check once on a computer that has that program.
+- Checked on 2026-12-30: the sweep is clean, and the private 2.5.0 release was built from start to finish with Tlachihuani 1.15.0 installed.

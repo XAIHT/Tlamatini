@@ -423,6 +423,7 @@ The tool executor is synchronous and runs in a worker thread (`sync_to_async(ask
 | **B** — messaging / reaches real people | **no-ask (ON PURPOSE, 2026-07-26)** | Emailer, Whatsapper, Telegrammer, Instant Messaging Doctor |
 | **D** — remote systems / network | **ASK** | SCPer, Apirer, Nmapper, Discoverer, Crawler, NetSpeed-Calculator (reaches remote hosts AND deliberately saturates the link with ~100-200 MB of metered traffic per full run) |
 | **C** — desktop UI + hardware | **no-ask (ON PURPOSE)** | Keyboarder, Mouser, Windower, Playwrighter, STM32er, ESP32er, Arduiner, ESPHomer, Blenderer, Unrealer |
+| **its own steps** | **ASK, by the tool itself** | Tlachihuani-Controller: only before it runs a flow, stops a service, closes Flow Pills or removes a connection (`exec_permission.ask_if_enabled`). It is not in the allowlist, so reading and explaining never ask |
 | read-only / observational / management-polling / crypto / `invoke_skill` / ACPX | no-ask | Globber, Grepper, the interpreters, the media agents, `chat_agent_run_*`, … |
 
 **Tier C is not an oversight.** Angela: *"I need the AI moves fast and they are operations of visible proceding: so don't make C set ask"* — you SEE the pointer move, the window shift, the board flash, so a prompt buys no safety and only costs speed. **Do not "helpfully" gate tier C.**
@@ -503,7 +504,7 @@ Contract: `docs/claude/architecture.md` → *Chat history and the Drop button*; 
 
 ## Unified Section Format (Parametrizer)
 
-All declared section-generating agents (53 currently) use a single output format:
+All declared section-generating agents (60 currently) use a single output format:
 
 ```
 INI_SECTION_<AGENT_TYPE><<<
@@ -532,7 +533,7 @@ The generic parser (`_parse_section_content` + `_section_regex`) in `parametrize
 
 The generated catalog contains **60 Parametrizer sources**. Each agent below has structured output fields in the [coverage inventory](../agent-coverage.md).
 
-`acpxer`, `analyzer`, `apirer`, `arduiner`, `audioplayer`, `blenderer`, `camcorder`, `crawler`, `de_compresser`, `discoverer`, `editor`, `esp32er`, `esphomer`, `file_extractor`, `file_interpreter`, `flowcreator`, `gitter`, `globber`, `googler`, `grepper`, `image_interpreter`, `instant_messaging_doctor`, `kalier`, `keyboarder`, `kuberneter`, `kyber_cipher`, `kyber_decipher`, `kybercertissuer`, `kyberdecryptor`, `kyberencryptor`, `kyberkeygen`, `kybersigner`, `kyberverifsign`, `latexer`, `legacybufferkeys`, `mcp_doctor`, `mouser`, `netspeed_calculator`, `nmapper`, `pdfer`, `playwrighter`, `pptxer`, `prompter`, `recorder`, `reviewer`, `shoter`, `stm32er`, `summarizer`, `talker`, `telegrammer`, `terminater`, `torrenter`, `unrealer`, `video_analyzer`, `videoplayer`, `whatsapper`, `whisperer`, `windower`.
+`acpxer`, `analyzer`, `apirer`, `arduiner`, `audioplayer`, `blenderer`, `camcorder`, `crawler`, `de_compresser`, `discoverer`, `editor`, `esp32er`, `esphomer`, `file_extractor`, `file_interpreter`, `flowcreator`, `gitter`, `globber`, `googler`, `grepper`, `image_interpreter`, `instant_messaging_doctor`, `kalier`, `keyboarder`, `kuberneter`, `kyber_cipher`, `kyber_decipher`, `kybercertissuer`, `kyberdecryptor`, `kyberencryptor`, `kyberkeygen`, `kybersigner`, `kyberverifsign`, `latexer`, `legacybufferkeys`, `mcp_doctor`, `mouser`, `netspeed_calculator`, `nmapper`, `pdfer`, `playwrighter`, `pptxer`, `prompter`, `recorder`, `reviewer`, `shoter`, `stm32er`, `summarizer`, `talker`, `telegrammer`, `terminater`, `tlachihuani_controller`, `tlamatini_controller`, `torrenter`, `unrealer`, `video_analyzer`, `videoplayer`, `whatsapper`, `whisperer`, `windower`.
 
 For the [six post-quantum file agents](../post-quantum-agents.md) each result has 17 header fields and no body. Map `public_key_path` from `kyberkeygen` to `recipient_public_key_path` in `kyberencryptor`. Preserve `private_key_ref` as an account-bound file path. Check `success` before consuming results, since a refusal also triggers downstream steps.
 

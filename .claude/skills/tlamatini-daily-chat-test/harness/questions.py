@@ -140,6 +140,10 @@ AGENTS = [
     ("Nmapper", ["nmap", "scan", "port"]),
     ("MCP Doctor", ["mcp", "catalog", "triage"]),
     ("Instant Messaging Doctor", ["telegram", "whatsapp", "diagnos"]),
+    ("Terminater", ["terminal", "powershell", "type"]),
+    ("Torrenter", ["torrent", "download", "seed"]),
+    ("Tlamatini-Controller", ["page", "menu", "checkbox"]),
+    ("Tlachihuani-Controller", ["handgi", "flow pills", "phone"]),
 ]
 
 # --- Curated system / architecture knowledge questions --------------------

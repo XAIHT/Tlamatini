@@ -590,3 +590,19 @@ or tool is registered. These carriage changes do not modify DB backup/restore.
 ## Updating a 1.92 installation
 
 The installer and in-app updater preserve an existing `data.keys`. The package carries `Uninstaller.exe` under its runtime receipt. The update swapper can install that copy even for a client that staged only the inner ZIP. The self-modify payload includes the build inputs and the Torrenter workspace needed for a rebuild. Builds with different dependency fingerprints can run side by side. A shared environment is locked for preparation and the full build.
+
+## Tlachihuani-Controller carriage (2026-12-29, shipped in `v2.5.0`)
+
+The agent needs no new dependency and no new carried package. What must travel, and who proves it:
+
+| Piece | Carrier | Proof |
+| --- | --- | --- |
+| `agents/tlachihuani_controller/*`: the agent, four helper modules, the ability list and 22 guides | the existing `agents/` tree copy | `check_tlachihuani_controller` finds every file and runs the agent |
+| `agent.tlachihuani_controller_tool` and the check itself | `_FROZEN_TLACHIHUANI_CONTROLLER_MODULES` in `build.py` | `verify_frozen_agent_modules()` |
+| `docs/tlachihuani-controller.md` | `ROOT_SOURCES` in `build_runtime_assets.py` | the runtime receipt |
+| all of them in the self-modify snapshot | `REQUIRED_SNAPSHOT_FILES` in `copy_source_assets.py` | the self-modify inclusion sweep |
+| migration 0233: the agent, its chat tool and three prompt cards | the normal post-update `migrate` | the database inside the package |
+
+Files she writes for the user go to `Templates\Tlachihuani`, and an update keeps `Templates`. Tlachihuani itself is a separate program: a Tlamatini release never carries or updates it.
+
+The check runs inside the freshly built program and never reaches the Tlachihuani installed on the computer that builds. Both inclusion sweeps are clean, and on 30 December 2026 the private 2.5.0 packages of both editions were built from start to finish with the agent's files inside. Installing them and updating an older installation were not tested.

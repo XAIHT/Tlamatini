@@ -109,3 +109,16 @@ repository's tracked-skill inventory check.
 | T10 | Frozen build: `check_terminater` passes inside the frozen app, the engine loads by path from the shipped agents tree, and the pool agent runs under the carried Python. |
 | T11 | No shell, console host or ConPTY survives Tlamatini's exit; the reapers never kill a parked prompt while the app runs. |
 | T12 | `terminater_enabled: false` switches the feature off everywhere (WebSocket 4404, API refusal, state view). |
+
+## Tlachihuani-Controller (added in v2.5.0; observe it on the actual compiled artifacts)
+
+| ID | Required observation |
+| --- | --- |
+| K01 | Frozen build: `check_tlachihuani_controller` passes on a computer with Tlachihuani and on one without it. The log says `catalog: bundled`, and no test gesture appears in the real HandGI. |
+| K02 | A question about the phone, a sign or Flow Pills is answered from the guides with real button names, with Multi-Turn on and off. |
+| K03 | Compact mode: a message about Tlachihuani has the tool, and any other message does not. |
+| K04 | Ask Execs off: a flow runs with no question. On: Deny stops it and Proceed runs it. |
+| K05 | A new gesture is saved switched off and can be tried in Practice. |
+| K06 | Agentic Control Panel: Parametrizer carries its results to another agent, and text from another agent never becomes a step. |
+| K07 | A computer key in a step is refused, and no message or log repeats it. |
+| K08 | Without Tlachihuani, or with an older one, she explains, writes gestures and flow pills as files and names the button for the rest. |

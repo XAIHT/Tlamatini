@@ -21,6 +21,7 @@ New agent and chat tool that explain and control Tlachihuani: phone connection, 
 3. A computer key is refused before any other check, so no error message can repeat it.
 4. Answers come from the guides in `knowledge/`. A guide names only buttons that exist.
 5. **Parametrizer, both directions.** Text from another agent never becomes a step. With one `action`, a line break or `;` in `area`, `name` or `value` used to start a second step, so `turn a page` followed by `stop services` would have stopped the services (`tlachihuani_steps.plan`, corrected before release). `ParametrizerTests` covers both directions, the mapping dialog and refused keys. Give every new agent that takes steps the same class of tests.
+6. **The release check stays away from the installed Tlachihuani.** On 30 December 2026 the private build stopped at `check_tlachihuani_controller`: the computer already had Tlachihuani 1.15.0, and the test gesture went to the real HandGI instead of the test folder. The check now uses a program path that does not exist and its own folder, and fails unless the log says `catalog: bundled`. After the fix both private releases were built from start to finish. `ReleaseCheckTests` guards it.
 
 Tests: `test_tlachihuani_controller_agent`, `check_tlachihuani_controller` and the visible `scripts/tlachihuani_controller_visible.py`.
 

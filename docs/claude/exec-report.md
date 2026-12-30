@@ -177,6 +177,9 @@ _EXEC_REPORT_TOOLS: Dict[str, Tuple[str, str]] = {
     # contract is absolute: EVERY Multi-Turn agent gets a row. agent_key drops
     # the dash to match .exec-report-caption-netspeedcalculator.
     "chat_agent_netspeed_calculator": ("netspeedcalculator", "NetSpeed-Calculator"),
+    # The two controllers: her own chat page, and Tlachihuani.
+    "chat_agent_tlamatini_controller": ("tlamatinicontroller", "Tlamatini-Controller"),
+    "chat_agent_tlachihuani_controller": ("tlachihuanicontroller", "Tlachihuani-Controller"),
     # ACPX child-process launchers and the Skill harness invoker —
     # spawn / send / send_and_wait / kill / relay all share the ``acpx``
     # agent_key so they merge into one "List of ACPx Operations" table;

@@ -246,6 +246,20 @@ class TicketTests(SimpleTestCase):
         agent.Runner({}, {"origin": "chat", "approved": True}).allow("services.stop", {"part": "jobs"}, ABILITIES["services.stop"])
 
 
+class ReleaseCheckTests(SimpleTestCase):
+    def test_the_release_check_never_reaches_an_installed_tlachihuani(self):
+        from agent.management.commands import check_tlachihuani_controller as check
+        with mock.patch.dict(os.environ, {"TLACHIHUANI_CONTROL_EXE": sys.executable, "TLACHIHUANI_USER_DIR": "C:/Real"}), \
+                mock.patch.object(check.subprocess, "run", side_effect=OSError("stop here")) as run:
+            with self.assertRaises(OSError):
+                check.Command().run_agent(False, POOL_DIR)
+        env = run.call_args.kwargs["env"]
+        gate = Path(env["TLAMATINI_TEMPLATES"]).parent
+        with mock.patch.dict(os.environ, env):
+            self.assertFalse(client.Door().ready())
+            self.assertTrue(Path(client.user_folder()).is_relative_to(gate))
+
+
 class FlowByNameTests(SimpleTestCase):
     """A person says the name of a flow; Tlachihuani needs its file."""
 

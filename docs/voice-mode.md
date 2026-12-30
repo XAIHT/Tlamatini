@@ -69,6 +69,8 @@ With Multi-Turn off, Tlamatini can work her own chat page while you talk to her.
 the Config menu" or "Hide your canvas". She uses Tlamatini-Controller, waits for the page to confirm the change and then
 tells you the result. The [Tlamatini-Controller guide](tlamatini-controller.md) lists what she can do there.
 
+- Since v2.5.0 you can also ask about [Tlachihuani](tlachihuani-controller.md) the same way, for example "Connect my phone"
+  or "Turn on HandGI".
 - For work outside her page, such as files, commands or other agents, she offers to turn Multi-Turn on. Then say your
   request again.
 - The model you chose must be able to use tools. If it cannot, she tells you to choose another one in **Config → Models**.
