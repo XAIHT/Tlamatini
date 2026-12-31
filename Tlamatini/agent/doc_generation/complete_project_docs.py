@@ -445,6 +445,7 @@ def release_statements(rel: dict, version: str) -> tuple[list[str], list[list[st
         f"**The latest released version is {version}.** Both editions have 95 workflow agents and 136 prompt cards.",
         f"This guide is based on commit `{rel['head_short']}`. Each message tells the model whether it came from voice or text.",
         "Tlachihuani-Controller answers about Tlachihuani and works it for you.",
+        "At its time limit, a program and everything it started are stopped, for every agent.",
     ]
     points = [("Latest released version", version),
               ("Inspected base commit", rel["head_short"]),

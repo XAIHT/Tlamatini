@@ -456,6 +456,7 @@ ChatWrappedAgentSpec(
     # long_running=True,                     # optional
     # runs_until_stopped=True,               # it watches and never finishes by itself
     # quiet_while_waiting=True,              # doing nothing is its job
+    # runs_a_script=True,                    # it runs the user's script: one printed line is a sign of life
 ),
 ```
 

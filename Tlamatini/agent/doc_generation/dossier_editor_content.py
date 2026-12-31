@@ -282,6 +282,22 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release251", f"RELEASED · v{facts['version']}", "When the time is over, the program stops",
+                "One limit for each kind of work, and it really ends the program.",
+                body=[
+                    "When an agent runs a program and its time limit is reached, Tlamatini stops that program and "
+                    "everything it started, also in its own window. The stop comes within about two seconds, the text "
+                    "written until then is kept, and the message names the limit. Three general entries in config.json "
+                    "serve all the agents.",
+                    "Long work is safe. A script that prints a line now and then counts as working, and a quiet step "
+                    "inside it is left alone. A question in the chat does not close a running flow or the script of "
+                    "another chat. In a flow, Undo right after Delete brings the agent back with its settings.",
+                ], deck_points=[
+                    ("It really stops", "The program and all it started."),
+                    ("Three limits", "24 hours, 5 minutes or 30 minutes."),
+                    ("One run", "Say another limit in the chat."),
+                    ("Long scripts", "One printed line shows it works."),
+                ]),
         section("release250", f"RELEASED · v{facts['version']}", "Tlachihuani-Controller knows and works Tlachihuani",
                 "Ask Tlamatini about your phone, your hand signs or your flow pills.",
                 body=[

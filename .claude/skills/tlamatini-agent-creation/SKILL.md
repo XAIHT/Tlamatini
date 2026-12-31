@@ -237,7 +237,7 @@ Run `agent.test_pqc_integration` and `agent.test_pqc_surface_documentation`. Che
 105. If the agent spawns console child processes (`cmd`/`powershell`/external CLI), understand it is subject to the **command watchdog** (`agent/command_watchdog.py`).
 106. Know the watchdog kills only console interpreters + descendants that make NO PROGRESS (CPU-seconds + IO bytes across the whole subtree) for N idle ticks past `hang_grace_seconds` — it is progress-based, NOT duration-based.
 107. Ensure the agent's children make observable progress (CPU or IO) while working so the watchdog never kills a long-but-working job.
-108. If the agent legitimately runs a long quiet external job, document expected behavior and consider that `command_watchdog_*` config keys are tunable (do not weaken the watchdog contract for one agent).
+108. If the agent legitimately runs a long quiet external job, document expected behavior and consider that `command_watchdog_*` config keys are tunable (do not weaken the watchdog contract for one agent). The watchdog leaves alone the shells of a running agent script: the agent's own time limit ends them, so the agent must have one (`_run_bounded`).
 109. Confirm the agent never relies on a child that blocks on stdin with zero CPU+IO for the full grace window (that is exactly the hang class the watchdog targets — feed `DEVNULL`/EOF to children).
 110. For an in-process `@tool` that runs a command, use the bounded `_run_command_bounded` pattern (Popen + stdin=DEVNULL + `communicate(timeout=...)` + whole-tree kill), not a naive `subprocess.run` (which is a fake guarantee for `shell=True` grandchildren).
 111. Understand the **orphan reaper** (`agent/orphan_reaper.py`) Tier 1/2/3: if the new agent spawns console children via a NEW tool name, either add that tool name to `_PROCESS_SPAWNING_TOOL_NAMES` in `mcp_agent.py` (Tier-1 reap after it) or rely on Tier-2's pool-cmdline scan.
@@ -500,7 +500,7 @@ Run `agent.test_pqc_integration` and `agent.test_pqc_surface_documentation`. Che
 259. Set `security_hints=(...)` with keywords that help capability scoring select it.
 260. Set `poll_window_seconds=N` only if the default 8 is wrong (short agents can lower it).
 261. Set `long_running=True` only for watch-loop agents.
-261b. Set `runs_until_stopped=True` for an agent that watches and never finishes by itself, and `quiet_while_waiting=True` for one whose job is to wait. Otherwise `chat_agent_run_wait` calls it stuck after three minutes without a sign of life (v2.3.2).
+261b. Set `runs_until_stopped=True` for an agent that watches and never finishes by itself, and `quiet_while_waiting=True` for one whose job is to wait. Otherwise `chat_agent_run_wait` calls it stuck after three minutes without a sign of life (v2.3.2). Set `runs_a_script=True` for an agent that runs the user's own script, so one printed line is a sign of life.
 261c. If the agent can end without doing the work, make it log `NOTHING DONE: <reason>` or an ERROR line; without a `status:` its Exec Report row would be green. Log a repaired attempt as a WARNING.
 262. Confirm the spec is picked up via `WRAPPED_CHAT_AGENT_BY_TOOL_NAME` — no edits needed in `mcp_agent.py`/`tools.py` for the launcher itself.
 263. Seed `Tool` in the agent migration or a dependent migration. Apply the wrapper gate and preserve existing preferences.

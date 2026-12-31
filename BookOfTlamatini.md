@@ -2378,7 +2378,7 @@ After launching a wrapped agent, you can monitor and control it:
 | `chat_agent_run_wait` | **Wait** until a run finishes, however long it needs. It also returns when the agent shows no sign of life, when you press Cancel or write to her, and after the longest total wait. |
 | `window_present(title)` | Fast (<100 ms) yes/no helper for "is this window open?" — use this instead of `chat_agent_image_interpreter` for window-presence gates. |
 
-**How long does she wait?** Until the agent finishes. An agent that uses a model on your own computer can need many minutes, and that is fine as long as something is happening: its log grows, its process works, or a program it is talking to, such as Ollama, works. After **three minutes** without any sign of life she stops waiting and tells you that the agent looks stuck. She does not close it unless you ask.
+**How long does she wait?** Until the agent finishes. An agent that uses a model on your own computer can need many minutes, and that is fine as long as something is happening: its log grows, its process works, or a program it is talking to, such as Ollama, works. For your own scripts in Executer and Pythonxer, one printed line is enough. After **three minutes** without any sign of life she stops waiting and tells you that the agent looks stuck. She does not close it unless you ask.
 
 Both limits are in `config.json`: `chat_agent_run_wait_hang_seconds` (180; `0` turns the check off) and `chat_agent_run_wait_max_seconds` (1800, the longest total wait for one agent in one request).
 
@@ -2393,6 +2393,8 @@ Both limits are in `config.json`: `chat_agent_run_wait_hang_seconds` (180; `0` t
 One agent can have another limit. In the chat, name it (`timeout='900'`, in seconds). In a flow, set `command_timeout_seconds` or `command_timeout` on the agent; `null` means the general entry. The most is one week. For Executer and Pythonxer, the variable `TLAMATINI_COMMAND_TIMEOUT` comes before the general entry.
 
 At the limit, the program and everything it started are stopped, also in its own window. The run is reported as FAILED, the log names the real limit, for example `timed out (900s limit)`, and the output written before it is kept. Nmapper and Discoverer scans are different: a scan that keeps writing may run on, and one that goes silent is stopped.
+
+The limit is exact: the program stops within about two seconds of it. A run that finishes at the last moment keeps its real result. Pythonxer returns when your script ends, also if the script leaves another program open. Asking something else in the chat does not close a running flow, or a script that still works for another chat.
 
 ## 30. ACPX & Skills tools (12)
 

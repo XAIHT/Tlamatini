@@ -45,7 +45,7 @@ Migration `0227_post_quantum_agents.py` seeds the Agent, Tool and Prompt rows to
 18. **`agents_descriptions.md` is the canvas tooltip, not just documentation (2026-10-19).** `views._load_agent_purpose_map()` parses the `## Workflow Agents` tables of that file and the canvas shows each `| **Name** | Description |` cell as the sidebar tooltip and the Description dialog. An agent without a row has a tile with no purpose text (Terminater shipped without one and a visible check caught it). Add the row in the same pass as the migration; the README table below is only the legacy fallback.
 19. **A hub-backed agent needs the frozen layout proven, not assumed (2026-10-19).** If the agent has a service in the Django process (Terminater's terminal hub), keep its engine files as flat stdlib-only siblings loaded by path, name the hub/consumer/views and a `check_<agent>` command in `build.py` (`_FROZEN_*_MODULES` and `--hidden-import`), run that command inside the frozen app and refuse to package when it fails. See `docs/terminater.md` and the `tlamatini-agent-creation` skill.
 20. **An agent that takes steps or works another program needs two more proofs (2026-12-29).** Parametrizer in both directions: text from another agent must stay text, so a line break or a `;` inside a value never starts another step (`ParametrizerTests` in `test_tlachihuani_controller_agent.py`). And a release check that stays away from the program installed on the computer that builds: `check_tlachihuani_controller` stopped a real build on 30 December 2026 because it reached the installed Tlachihuani.
-21. **An agent that runs a program uses the shared limits (2026-12-31).** Take one of the three general entries in `config.json` (`command_timeout_seconds`, `quick_task_timeout_seconds`, `long_task_timeout_seconds`) and never add an entry for your agent. Copy the block between the `SHARED TIME LIMIT HELPERS` markers from a sibling and run the program with `_run_bounded`: on Windows, `subprocess.run(timeout=…)` leaves the children open. Give the agent its own optional value in `config.yaml` (`null` = the general entry), and add it to `test_shared_time_limits.py`.
+21. **An agent that runs a program uses the shared limits (2026-12-31).** Take one of the three general entries in `config.json` (`command_timeout_seconds`, `quick_task_timeout_seconds`, `long_task_timeout_seconds`) and never add an entry for your agent. Copy the block between the `SHARED TIME LIMIT HELPERS` markers from a sibling and run the program with `_run_bounded`: on Windows, `subprocess.run(timeout=…)` leaves the children open. Give the agent its own optional value in `config.yaml` (`null` = the general entry), and add it to `test_shared_time_limits.py`. If it runs the user's own script, set `runs_a_script=True` in its `ChatWrappedAgentSpec`, start the script with `_script_environment()`, and read the result before you look at the clock.
 
 ---
 
@@ -482,6 +482,7 @@ ChatWrappedAgentSpec(
     # long_running=True,                           # for watch-loop agents
     # runs_until_stopped=True,                     # it watches and never finishes by itself (Monitor-Log)
     # quiet_while_waiting=True,                    # doing nothing is its job (Sleeper, Asker)
+    # runs_a_script=True,                          # it runs the user's script: one printed line is a sign of life
 ),
 ```
 
@@ -668,6 +669,8 @@ the updater preserve lists stay coherent, and new migrations reach users. Full r
     [ ] Nothing done => one `NOTHING DONE: <reason>` line or an ERROR line; a repaired
         attempt => WARNING. Watches forever or waits on purpose => runs_until_stopped /
         quiet_while_waiting in its ChatWrappedAgentSpec (Step 7.5)
+    [ ] Runs a program => the shared time limit block and one of the three general entries;
+        runs the user's own script => also runs_a_script=True (Pitfall 21)
 [ ] 2. update_<agent_name>_connection_view in views.py + URL in urls.py
 [ ] 3. Migration → `python manage.py migrate`
     [ ] Decide single-word vs multi-word display name (drives all name forms)

@@ -604,7 +604,7 @@ When a `chat_agent_*` call returns `status="running"`, call `chat_agent_run_wait
 
 The wait can end before the agent does. `wait_ended` says why, and `message` says what to do:
 
-- `no_sign_of_life` — for three minutes its log did not grow, its processes did nothing, and no program on this computer that it talks to (such as Ollama) was working. Tell the user that it looks stuck. Do not close it unless the user asks. After the third look your request ends.
+- `no_sign_of_life` — for three minutes its log did not grow, its processes did nothing, and no program on this computer that it talks to (such as Ollama) was working. Tell the user that it looks stuck. Do not close it unless the user asks. After the third look your request ends. For a script in `chat_agent_executer` or `chat_agent_pythonxer`, one printed line is enough to show that it works.
 - `total_limit` — thirty minutes in total for one agent in one request. It is still working: say so.
 - `cancelled`, `steer`, `time_limit` — the user pressed Cancel, wrote to you, or named that limit.
 
@@ -620,7 +620,9 @@ The limits are `chat_agent_run_wait_hang_seconds` (180; `0` turns the check off)
 
 I pass `timeout='900'` (seconds) only when the user names a limit; the most is one week. If the user wants another general limit, they change the entry in `config.json`; there is no entry per agent.
 
-When the log says `timed out (900s limit)`, the number is the real limit and the work did not finish. Tell the user so. Pythonxer stopped its script. Executer only stopped waiting: a program that the command started can still be running, so check before you run the command again. When `chat_agent_run_wait` ends early, the command goes on. The code is `agents/executer/executer.py` and `agents/pythonxer/pythonxer.py`.
+When the log says `timed out (900s limit)`, the number is the real limit and the work did not finish. Tell the user so. The agent stopped the program and everything that it started, within about two seconds, also in its own window. The text written before the limit is in the log. A program that finished just before the limit keeps its real result. I can write other settings after a script of several lines too: `timeout`, `execute_forked_window` or any other setting of that agent. The shared code is the `SHARED TIME LIMIT HELPERS` block in each agent.
+
+When `chat_agent_run_wait` ends early, the program goes on. The clean-up after my answer closes only leftovers: it leaves alone the agents of a running flow and the scripts of another chat. The watchdog also leaves alone a quiet shell inside a working script, because the agent's own limit ends it.
 
 **A green row means the work was done.** `agent/agent_verdict.py` also reads the agent's own log: an ERROR line or a `NOTHING DONE: ` line makes the row red when the agent gave no status of its own. When a tool result says that the work was not done, tell the user the reason instead of reporting success.
 
