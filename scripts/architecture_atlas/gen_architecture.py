@@ -2270,7 +2270,7 @@ def sheet_torrenter():
     ], h=72, size=15, tsize=14)
     box(sh.body, 215, TOP - 164, 193, "Lplatform", "Build and run on Windows", [
         "Isolate build environments by requirements fingerprint. The OS lock covers preparation and use.",
-        "Executer preserves shell assignments such as PLAYWRIGHT_BROWSERS_PATH. A command may run for 24 hours unless you set a limit.",
+        "Executer preserves shell assignments such as PLAYWRIGHT_BROWSERS_PATH. A command may run for 24 hours unless you set a limit; then it is stopped with every program it started.",
     ], h=72, size=15, tsize=14)
     return sh
 

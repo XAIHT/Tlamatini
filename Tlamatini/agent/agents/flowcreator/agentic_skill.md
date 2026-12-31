@@ -8,7 +8,7 @@
 -->
 # Tlamatini Flow Creation Skill
 
-> Latest released version: **[v2.5.0](../../../../docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../../../../docs/changes/2026-12-31-v2.5.1.md)**.
 
 
 You are an expert flow designer for the Tlamatini platform. Your task is to design an agent flow (a directed graph of connected agents) that accomplishes a user-specified objective.
@@ -595,7 +595,7 @@ system_prompt: |
   - `script`: "" (shell command to execute — formulate based on the flow's objective)
   - `non_blocking`: false (if true, does not wait for the command to finish before triggering downstream)
   - `execute_forked_window`: false (if true, runs in a visible console window)
-  - `command_timeout_seconds`: null (seconds the command may run; null = 24 hours, at most 604800. At the limit the run fails and downstream agents still start; a program that the command started can keep running)
+  - `command_timeout_seconds`: null (seconds the command may run; null = `command_timeout_seconds` in config.json, 24 hours; at most 604800. At the limit the command and every program it started are stopped, the run fails and downstream agents still start). Leave it null unless the user names a limit. The same key and rule: Pythonxer, SQLer, Mongoxer. SSHer, SCPer, Dockerer, Kuberneter, Gitter, J-Decompiler and Analyzer use the same key with `quick_task_timeout_seconds` (300) as the general entry; De-Compresser, with `long_task_timeout_seconds` (1800)
   - `source_agents`: [] (upstream agents — for canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after execution)
 
@@ -1650,7 +1650,7 @@ system_prompt: |
   - `preflight`: true (safety preflight — validate `pio`/`platformio.ini`/serial port and REFUSE a build/upload that cannot succeed)
   - `project_dir`: "" (PlatformIO project root, holds `platformio.ini` — used by build/upload/monitor/clean/...)
   - `board`: "esp32dev" / `framework`: "" ("arduino" | "espidf"; blank = arduino) (create_project / preflight)
-  - `environment`: "" (platformio.ini [env:NAME] to target; choose one environment or the unique default) / `command_timeout`: 900 (seconds for a single `pio` run)
+  - `environment`: "" (platformio.ini [env:NAME] to target; choose one environment or the unique default) / `command_timeout`: null (seconds; null = `long_task_timeout_seconds` in config.json, 1800)
   - `rel_path`: "" / `content`: "" (write_source / read_source)
   - `port`: "" / `baud`: 115200 / `monitor_seconds`: 10 (upload / monitor / monitor_session; require one matching port)
   - `boards_query`: "" (boards search) / `pkg_spec`: "" (pkg_install library spec)
@@ -1674,7 +1674,7 @@ system_prompt: |
   - `auto_core_install`: true (install the FQBN's platform/core before a build when missing) / `additional_urls`: "" (package_*_index.json for third-party cores)
   - `rel_path`: "" / `content`: "" (write_source / read_source)
   - `core_spec`: "" (core_install/uninstall/search target, e.g. `arduino:avr`) / `lib_spec`: "" (lib_install/search target) / `boards_query`: "" (search filter)
-  - `warnings`: "none" / `build_property`: "" / `extra_compile_args`: "" / `command_timeout`: 900 (build knobs)
+  - `warnings`: "none" / `build_property`: "" / `extra_compile_args`: "" / `command_timeout`: null (seconds; null = `long_task_timeout_seconds` in config.json, 1800)
   - `port`: "" / `programmer`: "" / `baud`: 115200 / `monitor_seconds`: 10 (upload / monitor; require one matching port)
   - `source_agents`: [] (upstream agents — for canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after the run)
@@ -1904,7 +1904,7 @@ system_prompt: |
   - `config_path`: "" (path to the device `.yaml` — used by config/compile/upload/logs/clean/list_artifacts)
   - `content`: "" (write_config: full device YAML contents)
   - `name`: "tlamatini-light" / `platform`: "esp32" (esp32|esp8266|rp2040|bk72xx) / `board`: "" / `led_pin`: "" / `wifi_ssid`: "" / `wifi_password`: "" (new_config generator params)
-  - `command_timeout`: 1200 (seconds for a single `esphome` run)
+  - `command_timeout`: null (seconds; null = `long_task_timeout_seconds` in config.json, 1800)
   - `port`: "" / `monitor_seconds`: 10 (upload/logs/run; require one matching port)
   - `source_agents`: [] (upstream agents — for canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after the run)
@@ -1919,7 +1919,7 @@ system_prompt: |
 - **Config parameters**:
   - `tool`: "subfinder" (subfinder|httpx|naabu|katana|nuclei|cvemap, or meta bootstrap|validate|update_templates|list_tools)
   - `target`: "" / `targets_file`: "" (one target, or a file of targets; targets_file overrides target)
-  - `json_output`: true / `output_dir`: "" / `rate_limit`: 0 / `concurrency`: 0 / `command_timeout`: 1800 / `extra_args`: ""
+  - `json_output`: true / `output_dir`: "" / `rate_limit`: 0 / `concurrency`: 0 / `command_timeout`: null (seconds; null = `long_task_timeout_seconds` in config.json, 1800) / `extra_args`: ""
   - subfinder: `subfinder_all_sources`: false / `subfinder_sources`: "" / `subfinder_include_ip`: false / `subfinder_provider_config`: ""
   - httpx: `httpx_probes`: "status_code,title,tech_detect" / `httpx_follow_redirects`: false
   - naabu: `naabu_ports`: "" / `naabu_top_ports`: "100" / `naabu_scan_type`: "c" (c=connect, Windows-safe; s=SYN needs Npcap)
@@ -1959,7 +1959,7 @@ system_prompt: |
   - `ports`: "" / `top_ports`: 1000 / `timing`: "T4" (T0..T5) / `min_rate`: 0
   - `scan_technique`: "connect" (connect | syn) / `version_detect`: true / `default_scripts`: true / `nse_scripts`: "" / `os_detect`: false / `skip_host_discovery`: true
   - `custom_args`: "" (action=custom; shell metacharacters rejected)
-  - `nmap_executable`: "" (auto-resolve) / `auto_install`: false / `nmap_install_url`: "" / `nmap_version`: "7.99" / `preflight`: true / `command_timeout`: 900 / `output_dir`: ""
+  - `nmap_executable`: "" (auto-resolve) / `auto_install`: false / `nmap_install_url`: "" / `nmap_version`: "7.99" / `preflight`: true / `command_timeout`: null (seconds; null = `long_task_timeout_seconds` in config.json, 1800) / `output_dir`: ""
   - `source_agents`: [] (upstream agents — canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after the scan)
 
@@ -2031,7 +2031,7 @@ system_prompt: |
   - `latex_executable`: "" / `latexmk_executable`: "" / `biber_executable`: "" / `bibtex_executable`: "" / `makeindex_executable`: "" (all empty = auto-resolve, MiKTeX first)
   - `output_dir`: "" (empty = Documents/TlamatiniLaTeX) / `filename`: "" (empty = a timestamped name) / `overwrite`: false / `keep_aux`: false / `open_pdf`: false
   - `projects_dir`: "" (empty = <app>/Templates/LaTeXer — where scaffolded projects are created)
-  - `preflight`: true (fail-safe: REFUSE rather than mis-typeset) / `command_timeout`: 600 (per external tool invocation, not the whole multi-pass/repair run) / `max_log_chars`: 20000
+  - `preflight`: true (fail-safe: REFUSE rather than mis-typeset) / `command_timeout`: null (per external tool invocation, not the whole multi-pass/repair run; null = `long_task_timeout_seconds` in config.json, 1800) / `max_log_chars`: 20000
   - `miktex_install_url`: "https://miktex.org/download/win/basic-miktex-x64.exe" (used by `action: install`)
   - `source_agents`: [] (upstream agents — canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after the typesetting run)

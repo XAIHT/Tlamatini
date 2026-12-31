@@ -7,7 +7,7 @@ metadata:
   originSessionId: b00b2424-75f3-4d5e-a470-90bfb886bb53
   modified: 2026-08-05T06:35:49.469Z
 ---
-> Latest released version: **[v2.5.0](../../docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../../docs/changes/2026-12-31-v2.5.1.md)**.
 
 
 

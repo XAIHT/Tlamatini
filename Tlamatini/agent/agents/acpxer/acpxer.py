@@ -72,6 +72,126 @@ if os.name == 'nt' and not getattr(subprocess, '_conhost_guard_applied', False):
     subprocess._conhost_guard_applied = True
 from queue import Queue, Empty
 
+
+# >>> SHARED TIME LIMIT HELPERS (keep byte-identical in every agent that runs programs) >>>
+def _shared_limit(own_value, entry, default):
+    """Seconds a program may run.
+
+    The agent's own setting wins. Without one, the general entry in Tlamatini's
+    main config.json decides. ``default`` is used when neither holds a number.
+    """
+    import json
+    import math
+    values = [own_value]
+    try:
+        path = (os.environ.get('CONFIG_PATH') or '').strip()
+        folder = os.path.dirname(os.path.abspath(__file__))
+        while not path:
+            parent = os.path.dirname(folder)
+            if parent == folder:
+                break
+            if os.path.basename(folder).lower() == 'agents':
+                candidate = os.path.join(parent, 'config.json')
+                if os.path.isfile(candidate):
+                    path = candidate
+            folder = parent
+        if path:
+            with open(path, 'r', encoding='utf-8-sig') as stream:
+                values.append(json.load(stream).get(entry))
+    except Exception:
+        pass
+    for value in values:
+        if value is None or isinstance(value, bool):
+            continue
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(seconds) and seconds > 0:
+            return min(seconds, 604800.0)
+    return float(default)
+
+
+def _stop_tree(process):
+    """Stop a program and every program it started. Never raises."""
+    victims = []
+    try:
+        import psutil
+        by_parent = {}
+        for item in psutil.process_iter(['pid', 'ppid', 'create_time']):
+            by_parent.setdefault(item.info['ppid'], []).append(item)
+        started = getattr(process, '_tlm_started', 0) or 0
+        pending = [process.pid]
+        seen = {process.pid, os.getpid()}
+        while pending:
+            for item in by_parent.get(pending.pop(), []):
+                if item.pid in seen or (item.info['create_time'] or 0) < started - 2:
+                    continue
+                seen.add(item.pid)
+                pending.append(item.pid)
+                victims.append(item)
+    except Exception:
+        pass
+    if os.name == 'nt':
+        try:
+            if process.poll() is None:
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=15,
+                               creationflags=0x08000000)
+        except Exception:
+            pass
+    for victim in victims + [process]:
+        try:
+            victim.kill()
+        except Exception:
+            pass
+    try:
+        process.wait(timeout=5)
+    except Exception:
+        pass
+
+
+def _run_bounded(cmd, timeout=None, input=None, capture_output=False, check=False, **options):
+    """``subprocess.run`` that really stops the whole program at the time limit."""
+    if input is not None:
+        options['stdin'] = subprocess.PIPE
+    if capture_output:
+        options['stdout'] = subprocess.PIPE
+        options['stderr'] = subprocess.PIPE
+    started = __import__('time').time()
+    process = subprocess.Popen(cmd, **options)
+    process._tlm_started = started
+    try:
+        output, errors = process.communicate(input, timeout=timeout)
+    except subprocess.TimeoutExpired as expired:
+        _stop_tree(process)
+        output, errors = expired.output, expired.stderr
+        try:
+            output, errors = process.communicate(timeout=5)
+        except Exception:
+            pass
+        raise subprocess.TimeoutExpired(cmd, timeout, output=output, stderr=errors) from None
+    except BaseException:
+        _stop_tree(process)
+        raise
+    finished = subprocess.CompletedProcess(cmd, process.returncode, output, errors)
+    if check:
+        finished.check_returncode()
+    return finished
+
+
+def _partial_output(expired):
+    """The text a stopped program had written, or an empty string."""
+    parts = []
+    for part in (expired.output, expired.stderr):
+        if isinstance(part, bytes):
+            part = part.decode('utf-8', 'replace')
+        if part and part.strip():
+            parts.append(part.strip())
+    return '\n'.join(parts)
+# <<< SHARED TIME LIMIT HELPERS <<<
+
 # Set working directory to script location
 try:
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -597,10 +717,7 @@ def run_oneshot_prompt(argv: list, prompt_flag, prompt_subargs: list,
             stdout_text, stderr_text = process.communicate(timeout=timeout_s)
             settle = "child_exited"
         except subprocess.TimeoutExpired:
-            try:
-                process.kill()
-            except Exception:
-                pass
+            _stop_tree(process)
             try:
                 stdout_text, stderr_text = process.communicate(timeout=5)
             except Exception:
@@ -766,10 +883,7 @@ def run_acpx_session(config: dict) -> dict:
                 pass
     except Exception as e:
         logging.error(f"❌ Dispatch failed: {e}")
-        try:
-            process.terminate()
-        except Exception:
-            pass
+        _stop_tree(process)
         return {
             "ok": False, "session_id": session_id, "agent_id": agent_id,
             "transport": transport, "transcript_path": transcript_path,
@@ -791,11 +905,7 @@ def run_acpx_session(config: dict) -> dict:
     # Kill (always - graceful close).
     try:
         if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                process.kill()
+            _stop_tree(process)
         logging.info(f"🛑 Session killed: PID was {process.pid}")
     except Exception as e:
         logging.error(f"⚠️ Kill warning: {e}")

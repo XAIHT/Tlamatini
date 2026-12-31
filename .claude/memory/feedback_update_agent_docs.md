@@ -12,7 +12,7 @@ originSessionId: b8a2266e-dd47-49d9-8f3f-a4e91da6f11b
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v2.5.0](../../docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../../docs/changes/2026-12-31-v2.5.1.md)**.
 
 
 When any workflow agent (in `Tlamatini/agent/agents/<name>/`) is added, renamed, or has its behavior/connection semantics changed, update the documentation files in the same commit:

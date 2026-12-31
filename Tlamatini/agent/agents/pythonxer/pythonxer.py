@@ -48,6 +48,126 @@ if os.name == 'nt' and not getattr(subprocess, '_conhost_guard_applied', False):
     subprocess._conhost_guard_applied = True
 from typing import Dict
 
+
+# >>> SHARED TIME LIMIT HELPERS (keep byte-identical in every agent that runs programs) >>>
+def _shared_limit(own_value, entry, default):
+    """Seconds a program may run.
+
+    The agent's own setting wins. Without one, the general entry in Tlamatini's
+    main config.json decides. ``default`` is used when neither holds a number.
+    """
+    import json
+    import math
+    values = [own_value]
+    try:
+        path = (os.environ.get('CONFIG_PATH') or '').strip()
+        folder = os.path.dirname(os.path.abspath(__file__))
+        while not path:
+            parent = os.path.dirname(folder)
+            if parent == folder:
+                break
+            if os.path.basename(folder).lower() == 'agents':
+                candidate = os.path.join(parent, 'config.json')
+                if os.path.isfile(candidate):
+                    path = candidate
+            folder = parent
+        if path:
+            with open(path, 'r', encoding='utf-8-sig') as stream:
+                values.append(json.load(stream).get(entry))
+    except Exception:
+        pass
+    for value in values:
+        if value is None or isinstance(value, bool):
+            continue
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(seconds) and seconds > 0:
+            return min(seconds, 604800.0)
+    return float(default)
+
+
+def _stop_tree(process):
+    """Stop a program and every program it started. Never raises."""
+    victims = []
+    try:
+        import psutil
+        by_parent = {}
+        for item in psutil.process_iter(['pid', 'ppid', 'create_time']):
+            by_parent.setdefault(item.info['ppid'], []).append(item)
+        started = getattr(process, '_tlm_started', 0) or 0
+        pending = [process.pid]
+        seen = {process.pid, os.getpid()}
+        while pending:
+            for item in by_parent.get(pending.pop(), []):
+                if item.pid in seen or (item.info['create_time'] or 0) < started - 2:
+                    continue
+                seen.add(item.pid)
+                pending.append(item.pid)
+                victims.append(item)
+    except Exception:
+        pass
+    if os.name == 'nt':
+        try:
+            if process.poll() is None:
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=15,
+                               creationflags=0x08000000)
+        except Exception:
+            pass
+    for victim in victims + [process]:
+        try:
+            victim.kill()
+        except Exception:
+            pass
+    try:
+        process.wait(timeout=5)
+    except Exception:
+        pass
+
+
+def _run_bounded(cmd, timeout=None, input=None, capture_output=False, check=False, **options):
+    """``subprocess.run`` that really stops the whole program at the time limit."""
+    if input is not None:
+        options['stdin'] = subprocess.PIPE
+    if capture_output:
+        options['stdout'] = subprocess.PIPE
+        options['stderr'] = subprocess.PIPE
+    started = __import__('time').time()
+    process = subprocess.Popen(cmd, **options)
+    process._tlm_started = started
+    try:
+        output, errors = process.communicate(input, timeout=timeout)
+    except subprocess.TimeoutExpired as expired:
+        _stop_tree(process)
+        output, errors = expired.output, expired.stderr
+        try:
+            output, errors = process.communicate(timeout=5)
+        except Exception:
+            pass
+        raise subprocess.TimeoutExpired(cmd, timeout, output=output, stderr=errors) from None
+    except BaseException:
+        _stop_tree(process)
+        raise
+    finished = subprocess.CompletedProcess(cmd, process.returncode, output, errors)
+    if check:
+        finished.check_returncode()
+    return finished
+
+
+def _partial_output(expired):
+    """The text a stopped program had written, or an empty string."""
+    parts = []
+    for part in (expired.output, expired.stderr):
+        if isinstance(part, bytes):
+            part = part.decode('utf-8', 'replace')
+        if part and part.strip():
+            parts.append(part.strip())
+    return '\n'.join(parts)
+# <<< SHARED TIME LIMIT HELPERS <<<
+
 # Set working directory to script location
 try:
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -324,7 +444,7 @@ def validate_with_ruff(script_path: str) -> bool:
     fallback_cmd = ['ruff', 'check', script_path]
 
     def _run(cmd):
-        return subprocess.run(
+        return _run_bounded(
             cmd,
             capture_output=True,
             text=True,
@@ -481,7 +601,7 @@ def execute_python_script(script_content: str, execute_forked_window: bool = Fal
             return _execute_in_forked_window(cmd, script_path)
 
         logging.info("🚀 Executing Python script...")
-        result = subprocess.run(
+        result = _run_bounded(
             cmd,
             capture_output=True,
             text=True,
@@ -511,7 +631,10 @@ def execute_python_script(script_content: str, execute_forked_window: bool = Fal
             logging.info(f"⛔ Script returned False (exit code: {result.returncode})")
             return False
 
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as expired:
+        partial = _partial_output(expired)
+        if partial:
+            logging.warning(f"Output before the limit:\n{partial}")
         logging.error(f"❌ Script execution timed out ({_TIMEOUT:g}s limit)")
         return False
     except Exception as e:
@@ -520,41 +643,27 @@ def execute_python_script(script_content: str, execute_forked_window: bool = Fal
 
 
 def _resolve_command_timeout(config=None) -> float:
-    """Seconds a command may run before the agent gives up. NEVER raises.
+    """Seconds a command may run before it is stopped. NEVER raises.
 
-    Was a hardcoded ``300`` (5 min) in every execution path, which silently
-    killed any legitimate long job - a build, a big scrape, a training run -
-    at the five minute mark and reported it as a failure. The ceiling is now
-    DAY-LONG by default. Pythonxer reads only the environment, because
-    nothing passes its config here:
+    First match wins:
 
-        env          TLAMATINI_COMMAND_TIMEOUT=3600
+        config.yaml       command_timeout_seconds: 3600   (this agent only)
+        environment       TLAMATINI_COMMAND_TIMEOUT=3600
+        main config.json  command_timeout_seconds         (general entry)
 
-    Fail-open: a missing/nonsense value yields the 24 h default rather than
-    resurrecting a short cap by accident.
+    A missing or invalid value is skipped; without any, the limit is 24 hours.
+    The longest limit is one week.
     """
-    _DEFAULT = 86400.0
-    raw = None
     try:
-        if isinstance(config, dict):
-            raw = config.get("command_timeout_seconds")
+        own = config.get("command_timeout_seconds") if isinstance(config, dict) else None
+        from_env = _shared_limit(os.environ.get("TLAMATINI_COMMAND_TIMEOUT"),
+                                 "command_timeout_seconds", 86400)
+        return _shared_limit(own, "", from_env)
     except Exception:
-        raw = None
-    if raw in (None, ""):
-        raw = os.environ.get("TLAMATINI_COMMAND_TIMEOUT")
-    if raw in (None, ""):
-        return _DEFAULT
-    try:
-        val = float(raw)
-    except (TypeError, ValueError):
-        return _DEFAULT
-    if val <= 0:
-        return _DEFAULT
-    return min(val, 604800.0)          # one week hard ceiling, sanity only
+        return 86400.0
 
 
-# Resolved once at import (env + default). A per-run override can be applied by
-# re-calling _resolve_command_timeout(config) where a config dict is in scope.
+# The general value; main() resolves it again with the agent's own config.
 _TIMEOUT = _resolve_command_timeout()
 
 
@@ -668,26 +777,35 @@ def _execute_in_forked_window(cmd: list, script_path: str) -> bool:
         # BY HAND. The sentinel file says the work is done while the console
         # stays on screen, readable.
         if sys.platform.startswith('win'):
-            # Wait for the SENTINEL - with NO artificial cap. This agent always
-            # had unbounded patience (it used to sit in a bare `process.wait()`),
-            # and a long build or a slow scrape is a perfectly valid reason to
-            # take hours; capping it at 300s only produced a FALSE failure for a
-            # script that was still working.
+            # Wait for the SENTINEL, up to the same limit as a run without a
+            # window (24 hours unless the user sets another one). A long build
+            # is a valid reason to take hours, so never shorten that default.
+            # At the limit the script is stopped and its window closes.
             #
             # The wait is keyed on the WORK, not on the window: the wrapper
             # writes the exit code the moment the script ends, so the agent
             # continues while the console stays on screen. It cannot hang
             # forever either - the wrapper's hold is BOUNDED, so the console
             # always exits in the end and `process.poll()` sees it.
+            deadline = time.time() + _TIMEOUT
             while True:
                 if os.path.exists(exitcode_file):
                     break
+                if time.time() >= deadline and process.poll() is None:
+                    _stop_tree(process)
+                    logging.error(f"❌ Forked window script execution timed out ({_TIMEOUT:g}s limit)")
+                    return False
                 if process.poll() is not None:
                     # Console closed before the script wrote its code.
                     break
                 time.sleep(0.25)
         else:
-            process.wait()
+            try:
+                process.wait(timeout=_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                _stop_tree(process)
+                logging.error(f"❌ Forked window script execution timed out ({_TIMEOUT:g}s limit)")
+                return False
 
         # Determine the script result.
         # If the exit code file exists, the script actually finished and
@@ -754,7 +872,9 @@ def remove_pid_file():
 
 
 def main():
+    global _TIMEOUT
     config = load_config()
+    _TIMEOUT = _resolve_command_timeout(config)
 
     # Write PID file immediately
     write_pid_file()

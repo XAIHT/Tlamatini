@@ -65,7 +65,8 @@
         "min_severity": "str",
         "max_report_chars": "int",
         "target_agents": "list",
-        "source_agents": "list"
+        "source_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [
         "target_path",
@@ -220,7 +221,7 @@
         "warnings": "str",
         "build_property": "str",
         "extra_compile_args": "str",
-        "command_timeout": "int",
+        "command_timeout": "nullable",
         "port": "str",
         "programmer": "str",
         "baud": "int",
@@ -723,7 +724,8 @@
         "output": "str",
         "passwordless": "bool",
         "source_agents": "list",
-        "target_agents": "list"
+        "target_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [
         "operation",
@@ -819,7 +821,7 @@
         "output_dir": "str",
         "rate_limit": "int",
         "concurrency": "int",
-        "command_timeout": "int",
+        "command_timeout": "nullable",
         "extra_args": "str",
         "OOB_shift_reaper": "int",
         "hang_detect_idle_seconds": "int",
@@ -901,6 +903,7 @@
       "purpose": "A Docker / docker-compose front-end. Runs `up`, `down`, `restart`, `stop`, `build`, `logs`, `ps`, `pull`, etc. against a configured `compose_file` or against the local Docker daemon. Use it to spin a container up before a test runs, stream logs into a flow, or tear down environments at the end of a run.",
       "config_schema": {
         "command": "str",
+        "command_timeout_seconds": "nullable",
         "source_agents": "list",
         "target_agents": "list"
       },
@@ -1097,7 +1100,7 @@
         "environment": "str",
         "rel_path": "str",
         "content": "str",
-        "command_timeout": "int",
+        "command_timeout": "nullable",
         "port": "str",
         "baud": "int",
         "monitor_seconds": "int",
@@ -1172,7 +1175,7 @@
         "wifi_password": "str",
         "use_secrets": "bool",
         "framework": "str",
-        "command_timeout": "int",
+        "command_timeout": "nullable",
         "port": "str",
         "monitor_seconds": "int",
         "expected_output": "str",
@@ -1225,7 +1228,7 @@
       "aliases": [
         "executer"
       ],
-      "purpose": "Runs an arbitrary shell command and triggers its `target_agents` when the command finishes. The command's stdout and stderr are captured to its log file. The simplest, most flexible \"do something on this machine\" agent — anywhere you would have typed a command into a terminal, an Executer can do it for you. A command may run for 24 hours; set `command_timeout_seconds` for another limit. At the limit the run counts as failed, and a program that the command started can keep running. **Preferred over Keyboarder / Mouser whenever a command or build step needs to run; never type a command into a terminal window through Keyboarder — give it to Executer instead.**",
+      "purpose": "Runs an arbitrary shell command and triggers its `target_agents` when the command finishes. The command's stdout and stderr are captured to its log file. The simplest, most flexible \"do something on this machine\" agent — anywhere you would have typed a command into a terminal, an Executer can do it for you. A command may run for 24 hours; set `command_timeout_seconds` for another limit. At the limit the command and every program it started are stopped, and the run counts as failed. **Preferred over Keyboarder / Mouser whenever a command or build step needs to run; never type a command into a terminal window through Keyboarder — give it to Executer instead.**",
       "config_schema": {
         "script": "str",
         "non_blocking": "bool",
@@ -1591,7 +1594,8 @@
         "remote": "str",
         "custom_command": "str",
         "target_agents": "list",
-        "source_agents": "list"
+        "source_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [
         "git_command",
@@ -1974,7 +1978,8 @@
         "directory": "str",
         "recursive": "bool",
         "source_agents": "list",
-        "target_agents": "list"
+        "target_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [],
       "output_slots": {
@@ -2184,6 +2189,7 @@
         "extra_args": "str",
         "custom_command": "str",
         "target_agents": "list",
+        "command_timeout_seconds": "nullable",
         "source_agents": "list"
       },
       "output_fields": [
@@ -2730,7 +2736,7 @@
         "open_pdf": "bool",
         "projects_dir": "str",
         "preflight": "bool",
-        "command_timeout": "int",
+        "command_timeout": "nullable",
         "max_log_chars": "int",
         "miktex_install_url": "str",
         "repair": "bool",
@@ -2899,7 +2905,8 @@
         },
         "script": "str",
         "source_agents": "list",
-        "target_agents": "list"
+        "target_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [],
       "output_slots": {
@@ -3263,7 +3270,7 @@
         "nmap_install_url": "str",
         "nmap_version": "str",
         "preflight": "bool",
-        "command_timeout": "int",
+        "command_timeout": "nullable",
         "host_timeout": "str",
         "output_dir": "str",
         "OOB_shift_reaper": "int",
@@ -3841,7 +3848,8 @@
         "execute_forked_window": "bool",
         "ruff_blocking": "bool",
         "source_agents": "list",
-        "target_agents": "list"
+        "target_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [],
       "output_slots": {
@@ -4086,7 +4094,8 @@
         "file": "str",
         "direction": "str",
         "source_agents": "list",
-        "target_agents": "list"
+        "target_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [],
       "output_slots": {
@@ -4224,7 +4233,8 @@
         },
         "script": "str",
         "source_agents": "list",
-        "target_agents": "list"
+        "target_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [],
       "output_slots": {
@@ -4264,7 +4274,8 @@
         "ip": "str",
         "script": "str",
         "source_agents": "list",
-        "target_agents": "list"
+        "target_agents": "list",
+        "command_timeout_seconds": "nullable"
       },
       "output_fields": [],
       "output_slots": {
@@ -4356,7 +4367,7 @@
         "platform_profile": "str",
         "pio_core_dir": "str",
         "pio_install_method": "str",
-        "command_timeout": "int",
+        "command_timeout": "nullable",
         "boards_query": "str",
         "pkg_spec": "str",
         "programmer_cli": "str",

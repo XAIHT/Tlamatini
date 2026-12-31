@@ -12,7 +12,7 @@ originSessionId: 156f0765-c90e-440e-a266-922659ec55f5
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v2.5.0](../../docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../../docs/changes/2026-12-31-v2.5.1.md)**.
 
 
 **2026-06-04 update — WhatsTlamatini parity DONE + both bots adapted to "Ask Execs".** WhatsTlamatini now has the same `acpx_enabled` end-to-end wiring as TeleTlamatini (it previously carried none), and BOTH bots were hardened against everything since Ask Execs (2026-05-29):

@@ -535,6 +535,8 @@ REQUIRED_SNAPSHOT_FILES = (
     "Tlamatini/agent/migrations/0233_tlachihuani_controller.py",
     "Tlamatini/agent/test_tlachihuani_controller_agent.py",
     "scripts/tlachihuani_controller_visible.py",
+    "Tlamatini/agent/test_shared_time_limits.py",
+    "scripts/time_limits_panels_visible.py",
     "docs/tlachihuani-controller.md",
     "docs/prompt-catalog.md",
     "docs/user-creation-wizard.md",

@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v2.5.0](../../docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../../docs/changes/2026-12-31-v2.5.1.md)**.
 
 
 2026-05-21: Playwrighter closed the browser the instant the last step returned

@@ -25,3 +25,7 @@ target_agents: []
 
 # Source agents (auto-populated via canvas connections)
 source_agents: []
+
+# Seconds the command may run. null = the general entry in config.json
+# (quick_task_timeout_seconds). At the limit the program is stopped.
+command_timeout_seconds: null

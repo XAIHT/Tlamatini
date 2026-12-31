@@ -18,3 +18,7 @@ script: |
 
 source_agents: []
 target_agents: []
+
+# Seconds the command may run. null = the general entry in config.json
+# (command_timeout_seconds). At the limit the program is stopped.
+command_timeout_seconds: null

@@ -13,7 +13,7 @@ description: Sweep the whole codebase and keep the SELF-UPDATE pipeline complete
 
 # Tlamatini — Self-Update Inclusion Sweep
 
-> Latest released version: **[v2.5.0](../../../docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../../../docs/changes/2026-12-31-v2.5.1.md)**.
 
 
 > **HEADLESS IS FORBIDDEN. VISIBLE FOREGROUND EXECUTION ONLY.** Every command, automated test, diagnostic, script, build, agent and browser must run in a visible foreground window on Angela's real desktop. Use forked CMD/PowerShell windows, `execute_forked_window: true`, and `headless: false`. Monitor live; if visibility cannot be confirmed, do not run. Read the [mandatory execution policy](../../../TestsVisiblesAndVisibleExecutionFromClaude2Codex.md).
@@ -473,3 +473,8 @@ Require `agent_page.html`, `agent_page_layout.js`, `avatar_size.js`, `agent_page
 - Tlachihuani is a separate program with its own installer. A Tlamatini release never carries, installs or updates it. Without it the agent answers from its own guides.
 - ⚠️ **A release check must never reach a program installed on the computer that builds.** On 2026-12-30 the build stopped at `check_tlachihuani_controller` because the computer already had Tlachihuani 1.15.0, and the check's test gesture went to the real HandGI instead of the test folder. `run_agent` now points `TLACHIHUANI_CONTROL_EXE` to a program that does not exist and `TLACHIHUANI_USER_DIR` to its own folder, and fails unless the log says `catalog: bundled`. `ReleaseCheckTests` guards this. Give every agent that works another program the same isolation, and run its check once on a computer that has that program.
 - Checked on 2026-12-30: the sweep is clean, and the private 2.5.0 release was built from start to finish with Tlachihuani 1.15.0 installed.
+
+### Shared time limits gate (2026-12-31, shipped in `v2.5.1`)
+
+- `config.json` is preserved, so an existing installation does not receive the three general limits. Each agent must hold the same number as its entry; run `agent.test_shared_time_limits`.
+- Never add a limit entry for one agent, and never put the helper block in a shared module: an agent folder is copied alone.

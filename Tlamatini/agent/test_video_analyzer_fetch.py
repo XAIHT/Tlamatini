@@ -363,7 +363,7 @@ class DownloaderResolutionTests(SimpleTestCase):
             (staging / 'yt_dlp' / '__init__.py').write_text('', encoding='utf-8')
             return SimpleNamespace(returncode=0, stdout='Successfully installed yt-dlp', stderr='')
 
-        with (patch.object(fetch.subprocess, 'run', side_effect=fake_run),
+        with (patch.object(fetch, '_run_bounded', side_effect=fake_run),
               patch.object(fetch, '_probe_version', return_value='2026.10.01')):
             self.assertEqual(fetch.install_private(), '2026.10.01')
         self.assertTrue((Path(fetch.private_dir()) / 'yt_dlp' / '__init__.py').is_file())
@@ -377,7 +377,7 @@ class DownloaderResolutionTests(SimpleTestCase):
         package.mkdir(parents=True)
         (package / '__init__.py').write_text('# working copy', encoding='utf-8')
         failed = SimpleNamespace(returncode=1, stdout='', stderr='ERROR: No matching distribution')
-        with patch.object(fetch.subprocess, 'run', return_value=failed):
+        with patch.object(fetch, '_run_bounded', return_value=failed):
             with self.assertRaises(fetch.FetchError):
                 fetch.install_private()
         self.assertEqual((package / '__init__.py').read_text(encoding='utf-8'), '# working copy')

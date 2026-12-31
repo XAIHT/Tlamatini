@@ -144,7 +144,7 @@ pio_core_dir: ""
 pio_install_method: "pip"
 # command_timeout — seconds per `pio` subcommand. The FIRST build downloads the board
 # toolchain (can be minutes), so keep this generous.
-command_timeout: 900
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json
 # boards_query — action='list_boards' filter (blank = "stm32").
 boards_query: ""
 # pkg_spec — library spec for action='pkg_install' (e.g. "bblanchon/ArduinoJson").

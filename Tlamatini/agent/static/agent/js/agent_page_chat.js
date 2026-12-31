@@ -2297,6 +2297,16 @@ function _mapToolArgsToAgentConfig(canonicalName, rawArgs, _toolName) {
         Object.assign(config, pairs);
     }
 
+    // The time limit named in the chat stays on the flow node, as a number.
+    const timed = ['executer', 'pythonxer', 'sqler', 'mongoxer', 'ssher', 'scper', 'dockerer',
+        'kuberneter', 'gitter', 'analyzer', 'j-decompiler', 'j decompiler', 'de-compresser',
+        'de compresser', 'decompresser'];
+    const limit = Number(pairs.command_timeout_seconds ?? pairs.timeout);
+    if (Number.isInteger(limit) && limit > 0 && timed.includes(lower)) {
+        config.command_timeout_seconds = limit;
+        delete config.timeout;
+    }
+
     return config;
 }
 

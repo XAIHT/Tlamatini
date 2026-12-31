@@ -12,7 +12,11 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v2.5.0](docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](docs/changes/2026-12-31-v2.5.1.md)**.
+
+## v2.5.1 — When the time is over, the program stops
+
+When an agent runs a program and its time limit is reached, Tlamatini now stops that program and everything it started, also in its own window. Three general limits in `config.json` serve all the agents: `command_timeout_seconds` (24 hours), `quick_task_timeout_seconds` (5 minutes) and `long_task_timeout_seconds` (30 minutes). To use another limit once, name it in the chat or set it on the agent in your flow. [Release notes](docs/changes/2026-12-31-v2.5.1.md)
 
 ## v2.5.0 — Tlachihuani-Controller knows and works Tlachihuani
 
@@ -749,7 +753,7 @@ Key config keys:
 - `chat_agent_limit_runs` — wrapped-run listing limit.
 - `chat_agent_run_wait_hang_seconds` — how long a running agent may show no sign of life before the wait ends (180; `0` = off).
 - `chat_agent_run_wait_max_seconds` — longest total wait for one agent in one request (1800).
-- `command_timeout_seconds` — not in `config.json`: it is on the Executer agent (`timeout='900'` in the chat). How long its command may run: 24 hours by default, one week at most. `TLAMATINI_COMMAND_TIMEOUT` changes the default, also for Pythonxer.
+- `command_timeout_seconds` (86400), `quick_task_timeout_seconds` (300), `long_task_timeout_seconds` (1800) — general time limits for the programs that agents run, shared by all agents; there is no entry per agent. An agent's own value wins (`timeout='900'` in the chat); one week at most. At the limit the program and everything it started are stopped. For Executer and Pythonxer, `TLAMATINI_COMMAND_TIMEOUT` comes before the general entry.
 - `image_interpreter_model` / `image_interpreter_base_url` — vision model settings.
 - Chunking: `chunk_size` (2000), `chunk_overlap`, `max_chunks_per_file`.
 - Retrieval: `k_vector` (40), `k_bm25` (40), `k_fused`, `enable_bm25`, `rrf_k` (60).
@@ -1140,8 +1144,8 @@ Ground truth: `Tlamatini/agent/agents/` (95 dirs, each `<name>.py` + `config.yam
 ### Action Agents (56)
 | Agent | Purpose |
 |---|---|
-| **Executer** | Arbitrary shell command runner (`non_blocking`, `execute_forked_window` for a visible console, `command_timeout_seconds`, 24 h by default) |
-| **Pythonxer** | Inline Python behind a `compile()` + **Ruff** correctness gate; always triggers downstream; limit 24 h or `TLAMATINI_COMMAND_TIMEOUT` |
+| **Executer** | Arbitrary shell command runner (`non_blocking`, `execute_forked_window` for a visible console, stopped with its whole tree at `command_timeout_seconds`, 24 h by default) |
+| **Pythonxer** | Inline Python behind a `compile()` + **Ruff** correctness gate; always triggers downstream; limit `command_timeout_seconds`, 24 h by default |
 | **SQLer** | Python block against MS SQL Server via pyodbc |
 | **Mongoxer** | Python block against MongoDB via pymongo |
 | **Crawler** | HTTP fetch + optional link-walk + Ollama page analysis |

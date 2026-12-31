@@ -1,6 +1,6 @@
 # Self-modify and self-update carriage review
 
-> Latest released version: **[v2.5.0](changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](changes/2026-12-31-v2.5.1.md)**.
 
 ## Catalog of Prompts
 
@@ -606,3 +606,9 @@ The agent needs no new dependency and no new carried package. What must travel, 
 Files she writes for the user go to `Templates\Tlachihuani`, and an update keeps `Templates`. Tlachihuani itself is a separate program: a Tlamatini release never carries or updates it.
 
 The check runs inside the freshly built program and never reaches the Tlachihuani installed on the computer that builds. Both inclusion sweeps are clean, and on 30 December 2026 the private 2.5.0 packages of both editions were built from start to finish with the agent's files inside. Installing them and updating an older installation were not tested.
+
+## Shared time limits carriage (2026-12-31, shipped in `v2.5.1`)
+
+- The three entries (`command_timeout_seconds`, `quick_task_timeout_seconds`, `long_task_timeout_seconds`) travel in `config.json`, which an update preserves. An existing installation therefore has no such entries: every agent carries the same numbers, and `test_shared_time_limits` compares them with the entries.
+- The helper block travels inside each agent file, because an agent folder is copied alone and cannot import from Tlamatini. An update replaces the whole `agents/` tree, so all the copies change together.
+- The self-modify snapshot carries the agents, the test and `scripts/time_limits_panels_visible.py`.

@@ -161,7 +161,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
         tool_name="chat_agent_executer",
         tool_description="Chat-Agent-Executer",
         display_name="Executer",
-        purpose="Execute any shell command or program in an isolated subprocess. Use for running scripts, build tools, system commands, or any CLI operation. PREFERRED over chat_agent_keyboarder for running anything: invoke `python script.py`, `gcc`, `npm`, `dotnet`, `git`, etc. directly — never drive Keyboarder to type a command into a terminal window. For creating source files first, pair with chat_agent_file_creator (write the file, then execute it here). A command may run for 24 hours: pass timeout='900' (seconds) ONLY when the user names a time limit. A result that says 'timed out' did not finish, and a program it started can still be running.",
+        purpose="Execute any shell command or program in an isolated subprocess. Use for running scripts, build tools, system commands, or any CLI operation. PREFERRED over chat_agent_keyboarder for running anything: invoke `python script.py`, `gcc`, `npm`, `dotnet`, `git`, etc. directly — never drive Keyboarder to type a command into a terminal window. For creating source files first, pair with chat_agent_file_creator (write the file, then execute it here). A command may run for 24 hours: pass timeout='900' (seconds) ONLY when the user names a time limit. A result that says 'timed out' did not finish: the command and every program it started were stopped.",
         example_request="Execute with script='npm run build' and non_blocking=false",
         aliases=("executer", "executor", "execute"),
         security_hints=("execute", "run command", "launch program"),
@@ -216,7 +216,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
         tool_name="chat_agent_pythonxer",
         tool_description="Chat-Agent-Pythonxer",
         display_name="Pythonxer",
-        purpose="Run inline Python code directly. Use when the user needs a quick computation, data transformation, file parsing, code generation, or any task best solved with Python code. PREFERRED over chat_agent_keyboarder for executing ad-hoc Python: pass the code in `script` and it runs in one shot — never drive Keyboarder to type Python into Notepad, IDLE, or any editor. To author a `.py` file on disk, use chat_agent_file_creator instead (atomic and exact); use Pythonxer to RUN code or to generate computed content. A script may run for 24 hours; there is no timeout setting.",
+        purpose="Run inline Python code directly. Use when the user needs a quick computation, data transformation, file parsing, code generation, or any task best solved with Python code. PREFERRED over chat_agent_keyboarder for executing ad-hoc Python: pass the code in `script` and it runs in one shot — never drive Keyboarder to type Python into Notepad, IDLE, or any editor. To author a `.py` file on disk, use chat_agent_file_creator instead (atomic and exact); use Pythonxer to RUN code or to generate computed content. A script may run for 24 hours: pass timeout='900' (seconds) ONLY when the user names a time limit; at the limit it is stopped with every program it started.",
         example_request="Run python with script='import json; data = {\"name\": \"test\", \"value\": 42}; print(json.dumps(data, indent=2))'",
         aliases=("pythonxer", "python", "run python"),
         security_hints=("python", "run python", "execute python"),
@@ -2172,7 +2172,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
             "model, bisect; repair_rungs=[] enables all. repair_write_back=false preserves the "
             "author's source and builds a .latexer-fixed.tex copy. The model rung is configured "
             "by default; repair_model='' disables it. repair_model_timeout defaults to 600s, "
-            "repair_bisect_max_probes to 14, and command_timeout=600 bounds individual external "
+            "repair_bisect_max_probes to 14, and command_timeout (30 minutes unless the user names a limit) bounds individual external "
             "invocations, not the whole action. Failed model rewrites are discarded; a timeout "
             "or unreachable model prevents destructive bisect. Read the repair report in "
             "response_body; never present removed content as a complete deliverable.\n\n"

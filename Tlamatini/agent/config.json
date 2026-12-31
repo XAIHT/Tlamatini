@@ -110,6 +110,10 @@
   "chat_agent_limit_runs": 256,
   "chat_agent_run_wait_hang_seconds": 180,
   "chat_agent_run_wait_max_seconds": 1800,
+  "_section_time_limits": "General time limits for the programs that agents run. All agents share them; an agent uses another value only if its own configuration holds one. At the limit, the program and everything it started are stopped. command_timeout_seconds: your own commands and scripts (Executer, Pythonxer, SQLer, Mongoxer; 86400 = 24 hours). quick_task_timeout_seconds: short tasks (SSH, SCP, Docker, kubectl, Git, decompiling, code analysis, netstat; 300 = 5 minutes). long_task_timeout_seconds: long tasks (firmware, LaTeX, archives, network scans; 1800 = 30 minutes). Longest: 604800 = one week.",
+  "command_timeout_seconds": 86400,
+  "quick_task_timeout_seconds": 300,
+  "long_task_timeout_seconds": 1800,
   "_section_metadata": "Metadata Extraction",
   "metadata_extraction": {
     "enable_code_structure": true,

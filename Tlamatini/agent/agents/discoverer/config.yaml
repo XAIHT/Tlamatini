@@ -37,7 +37,7 @@ json_output: true      # emit JSON/JSONL (parsed into the report + findings_coun
 output_dir: ""         # results dir; empty = <app>/Temp/Discoverer
 rate_limit: 0          # 0 = tool default (150 req/s; naabu 1000 pkt/s)
 concurrency: 0         # 0 = tool default (threads / fetchers)
-command_timeout: 1800  # hard cap (seconds) on a run (FIRST run also compiles the tool)
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; hard cap (seconds) on a run (FIRST run also compiles the tool)
 extra_args: ""         # raw flags appended verbatim to the tool invocation (escape hatch)
 
 # ── OOB_shift_reaper (Angela's design, 2026-07-19) ──────────────────────────

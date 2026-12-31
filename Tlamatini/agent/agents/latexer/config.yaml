@@ -178,7 +178,7 @@ projects_dir: ""
 
 # -- Execution controls --------------------------------------------------------
 preflight: true            # fail-safe checks; REFUSE (never crash, never write a wrong PDF)
-command_timeout: 600       # hard cap (seconds) per engine invocation. The FIRST MiKTeX
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; hard cap (seconds) per engine invocation. The FIRST MiKTeX
                            # build can be slow while it downloads packages — that is normal.
 max_log_chars: 20000       # cap on the diagnostics quoted back into the section body
 

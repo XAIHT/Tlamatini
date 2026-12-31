@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Architecture & Core Systems
 
-> Latest released version: **[v2.5.0](../changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../changes/2026-12-31-v2.5.1.md)**.
 
 ## Voice Mode — the sound gate for long requests (v1.105.1)
 
@@ -382,7 +382,7 @@ Key settings:
 - `chat_agent_limit_runs`: Wrapped-run listing limit
 - `chat_agent_run_wait_hang_seconds`: How long a running agent may show no sign of life before `chat_agent_run_wait` stops waiting (default **180**; `0` turns the check off). See `docs/claude/multi-turn.md` → *Waiting for an agent*.
 - `chat_agent_run_wait_max_seconds`: Longest total wait for one agent in one request (default **1800**).
-- *Not in `config.json`:* `command_timeout_seconds` on the Executer agent (default **24 hours**, at most one week) and the variable `TLAMATINI_COMMAND_TIMEOUT` limit how long a command may run. See `docs/claude/multi-turn.md` → *Waiting for an agent*.
+- `command_timeout_seconds` (**86400**) / `quick_task_timeout_seconds` (**300**) / `long_task_timeout_seconds` (**1800**): General time limits for the programs that agents run, shared by all agents; never add an entry per agent. An agent's own value wins, at most one week. At the limit the whole process tree is stopped. See `docs/claude/multi-turn.md` → *Waiting for an agent*.
 - `binary_context_detection`: **Master switch for the binary-content guard on the context loader** (default `true`). See *Binary-content guard* below.
 - `binary_detection_sample_bytes` / `binary_detection_control_ratio` / `binary_detection_log_each_file` / `binary_detection_extra_binary_extensions` / `binary_detection_force_text_extensions`: Binary-guard tuning knobs (8192 / 0.30 / true / [] / []).
 - `stm32_mcp_server_script` / `stm32_mcp_repo_url` / `stm32_mcp_install_dir`: STM32er template-MCP globals (seeded by `tools._seed_global_agent_defaults`). `stm32_mcp_server_script` now defaults to `""` — empty means the STM32er agent **self-provisions** the STM32 Template Project MCP on first use (zero-config auto-bootstrap: shallow `git clone`, GitHub-zip fallback when git is absent, into `%LOCALAPPDATA%/Tlamatini/STM32TemplateProjectMCP`), so the user installs only STM32CubeIDE + Tlamatini. **Since Phase 1, STM32er is DUAL-backend (Blue Pill → F7/G/L/H7/U5/WB): `stm32_backend`=`auto` also routes to a PlatformIO `ststm32` backend that SHARES ESP32er's `pio_executable` / `pio_core_dir` globals (one PlatformIO install for both firmware agents).** See `docs/claude/agents.md` (STM32er entry).

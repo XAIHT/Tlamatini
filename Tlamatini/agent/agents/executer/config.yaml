@@ -25,8 +25,9 @@ script: "echo Hello World"
 non_blocking: false
 
 # How many seconds the command may run (at most 604800, one week).
-# Leave unset to use TLAMATINI_COMMAND_TIMEOUT, or 24 hours without it.
-# At the limit the run fails; a program that the command started can keep running.
+# null = the TLAMATINI_COMMAND_TIMEOUT variable, else the general entry
+# command_timeout_seconds in config.json (24 hours).
+# At the limit the command and every program it started are stopped.
 command_timeout_seconds: null
 
 # Execute in a forked window

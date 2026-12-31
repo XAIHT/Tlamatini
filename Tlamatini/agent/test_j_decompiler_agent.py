@@ -111,7 +111,7 @@ class JDecompilerAgentInvocationTests(SimpleTestCase):
                 raise raise_exc
             return _FakeCompleted(returncode=returncode, stdout='ok', stderr='boom')
 
-        with patch.object(subprocess, 'run', side_effect=fake_run):
+        with patch.object(self.jd, '_run_bounded', side_effect=fake_run):
             ok = self.jd.decompile_file(filepath, self.jd_dir)
         return ok, captured
 
@@ -188,7 +188,7 @@ class JDecompilerAgentInvocationTests(SimpleTestCase):
 
         jar = os.path.join(self.tmp, 'x.jar')
         open(jar, 'w').close()
-        with patch.object(subprocess, 'run', side_effect=fake_run):
+        with patch.object(self.jd, '_run_bounded', side_effect=fake_run):
             ok = self.jd.decompile_file(jar, self.jd_dir)
         self.assertFalse(ok)
         self.assertEqual(calls['n'], 0)  # short-circuits before any subprocess
@@ -216,10 +216,10 @@ class DecompileJavaToolInvocationTests(SimpleTestCase):
             def fake_run(cmd, **kwargs):
                 captured['cmd'] = cmd
                 captured['kwargs'] = kwargs
-                return _FakeCompleted(returncode=0)
+                return 0, '', '', False  # returncode, output, errors, timed out
 
             with patch.object(agent_tools, 'validate_tool_path', return_value=None), \
-                 patch.object(agent_tools.subprocess, 'run', side_effect=fake_run):
+                 patch.object(agent_tools, '_run_command_bounded', side_effect=fake_run):
                 tool = agent_tools.decompile_java
                 fn = getattr(tool, 'func', None)
                 result = fn(jar) if fn else tool.invoke({'path_filename': jar})

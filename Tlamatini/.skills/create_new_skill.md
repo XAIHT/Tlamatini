@@ -8,7 +8,7 @@
 -->
 # Creating a New Skill (SKILL.md package) in Tlamatini
 
-> Latest released version: **[v2.5.0](../../docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../../docs/changes/2026-12-31-v2.5.1.md)**.
 
 
 Authoritative, step-by-step guide for authoring a new **Skill** — including

@@ -61,7 +61,7 @@ class DeliveryTests(unittest.TestCase):
 
     def test_internal_control_helper_cannot_allocate_a_console(self):
         with patch.object(client, "known_folder", return_value=Path("C:/Program Files")), \
-                patch.object(client.subprocess, "run", return_value=SimpleNamespace(stdout='{"body":{}}')) as run:
+                patch.object(client, "_run_bounded", return_value=SimpleNamespace(stdout='{"body":{}}')) as run:
             client.native({"op": "status"})
         kwargs = run.call_args.kwargs
         self.assertEqual(kwargs["creationflags"], subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)

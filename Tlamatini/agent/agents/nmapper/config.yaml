@@ -62,7 +62,7 @@ nmap_version: "7.99"   # version used for the installer download
 
 # -- Execution controls ------------------------------------------------------
 preflight: true        # fail-safe checks; REFUSE (never crash) rather than misfire
-command_timeout: 900   # hard cap (seconds) — a backstop that always sits ABOVE host_timeout
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; hard cap (seconds) — a backstop that always sits ABOVE host_timeout
 host_timeout: ""       # per-host budget, nmap syntax ("15m" / "900s" / "1h"). "" = a default
                        #   only for the SLOW actions (full=15m, udp/scripts=10m): nmap self-
                        #   terminates with PARTIAL -oX results instead of hanging, and

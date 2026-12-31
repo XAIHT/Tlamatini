@@ -49,6 +49,129 @@ if os.name == 'nt' and not getattr(subprocess, '_conhost_guard_applied', False):
     subprocess._conhost_guard_applied = True
 from typing import Dict
 
+
+# >>> SHARED TIME LIMIT HELPERS (keep byte-identical in every agent that runs programs) >>>
+def _shared_limit(own_value, entry, default):
+    """Seconds a program may run.
+
+    The agent's own setting wins. Without one, the general entry in Tlamatini's
+    main config.json decides. ``default`` is used when neither holds a number.
+    """
+    import json
+    import math
+    values = [own_value]
+    try:
+        path = (os.environ.get('CONFIG_PATH') or '').strip()
+        folder = os.path.dirname(os.path.abspath(__file__))
+        while not path:
+            parent = os.path.dirname(folder)
+            if parent == folder:
+                break
+            if os.path.basename(folder).lower() == 'agents':
+                candidate = os.path.join(parent, 'config.json')
+                if os.path.isfile(candidate):
+                    path = candidate
+            folder = parent
+        if path:
+            with open(path, 'r', encoding='utf-8-sig') as stream:
+                values.append(json.load(stream).get(entry))
+    except Exception:
+        pass
+    for value in values:
+        if value is None or isinstance(value, bool):
+            continue
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(seconds) and seconds > 0:
+            return min(seconds, 604800.0)
+    return float(default)
+
+
+def _stop_tree(process):
+    """Stop a program and every program it started. Never raises."""
+    victims = []
+    try:
+        import psutil
+        by_parent = {}
+        for item in psutil.process_iter(['pid', 'ppid', 'create_time']):
+            by_parent.setdefault(item.info['ppid'], []).append(item)
+        started = getattr(process, '_tlm_started', 0) or 0
+        pending = [process.pid]
+        seen = {process.pid, os.getpid()}
+        while pending:
+            for item in by_parent.get(pending.pop(), []):
+                if item.pid in seen or (item.info['create_time'] or 0) < started - 2:
+                    continue
+                seen.add(item.pid)
+                pending.append(item.pid)
+                victims.append(item)
+    except Exception:
+        pass
+    if os.name == 'nt':
+        try:
+            if process.poll() is None:
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=15,
+                               creationflags=0x08000000)
+        except Exception:
+            pass
+    for victim in victims + [process]:
+        try:
+            victim.kill()
+        except Exception:
+            pass
+    try:
+        process.wait(timeout=5)
+    except Exception:
+        pass
+
+
+def _run_bounded(cmd, timeout=None, input=None, capture_output=False, check=False, **options):
+    """``subprocess.run`` that really stops the whole program at the time limit."""
+    if input is not None:
+        options['stdin'] = subprocess.PIPE
+    if capture_output:
+        options['stdout'] = subprocess.PIPE
+        options['stderr'] = subprocess.PIPE
+    started = __import__('time').time()
+    process = subprocess.Popen(cmd, **options)
+    process._tlm_started = started
+    try:
+        output, errors = process.communicate(input, timeout=timeout)
+    except subprocess.TimeoutExpired as expired:
+        _stop_tree(process)
+        output, errors = expired.output, expired.stderr
+        try:
+            output, errors = process.communicate(timeout=5)
+        except Exception:
+            pass
+        raise subprocess.TimeoutExpired(cmd, timeout, output=output, stderr=errors) from None
+    except BaseException:
+        _stop_tree(process)
+        raise
+    finished = subprocess.CompletedProcess(cmd, process.returncode, output, errors)
+    if check:
+        finished.check_returncode()
+    return finished
+
+
+def _partial_output(expired):
+    """The text a stopped program had written, or an empty string."""
+    parts = []
+    for part in (expired.output, expired.stderr):
+        if isinstance(part, bytes):
+            part = part.decode('utf-8', 'replace')
+        if part and part.strip():
+            parts.append(part.strip())
+    return '\n'.join(parts)
+# <<< SHARED TIME LIMIT HELPERS <<<
+
+# Set by main(): the agent's own value, else the general entry in config.json.
+_TIMEOUT = 300.0
+
 # Set working directory to script location
 try:
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -372,11 +495,11 @@ def execute_scp(user: str, ip: str, file_path: str, direction: str) -> bool:
                    f"{target}:{file_path}", '.']
             logging.info(f"📥 Receiving file '{file_path}' from {target}...")
 
-        result = subprocess.run(
+        result = _run_bounded(
             cmd,
             capture_output=True,
             text=True,
-            timeout=300  # 5 minute timeout
+            timeout=_TIMEOUT
         )
 
         # Log stdout if present
@@ -398,8 +521,11 @@ def execute_scp(user: str, ip: str, file_path: str, direction: str) -> bool:
             logging.error(f"❌ SCP transfer failed with exit code: {result.returncode}")
             return False
 
-    except subprocess.TimeoutExpired:
-        logging.error("❌ SCP transfer timed out (300s limit)")
+    except subprocess.TimeoutExpired as expired:
+        partial = _partial_output(expired)
+        if partial:
+            logging.warning(f"Output before the limit:\n{partial}")
+        logging.error(f"❌ SCP transfer timed out ({_TIMEOUT:g}s limit)")
         return False
     except Exception as e:
         logging.error(f"❌ SCP transfer error: {e}")
@@ -433,6 +559,8 @@ def remove_pid_file():
 
 def main():
     config = load_config()
+    global _TIMEOUT
+    _TIMEOUT = _shared_limit(config.get('command_timeout_seconds'), 'quick_task_timeout_seconds', 300)
 
     # Write PID file immediately
     write_pid_file()

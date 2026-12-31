@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Multi-Turn Mode, Create Flow, Parametrizer Sections
 
-> Latest released version: **[v2.5.0](../changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](../changes/2026-12-31-v2.5.1.md)**.
+
+## v2.5.1 — When the time is over, the program stops
+
+When an agent runs a program and its time limit is reached, Tlamatini now stops that program and everything it started, also in its own window. Three general limits in `config.json` serve all the agents: `command_timeout_seconds` (24 hours), `quick_task_timeout_seconds` (5 minutes) and `long_task_timeout_seconds` (30 minutes). To use another limit once, name it in the chat or set it on the agent in your flow. [Release notes](../changes/2026-12-31-v2.5.1.md)
 
 ## v2.5.0 — Tlachihuani-Controller knows and works Tlachihuani
 
@@ -341,9 +345,17 @@ While the Model Brain is on (`model_brain: auto`, the default), `mcp_agent.py` b
 | `chat_agent_run_wait_hang_seconds` | 180 | No sign of life for this long ends the wait; `0` turns the check off |
 | `chat_agent_run_wait_max_seconds` | 1800 | Longest total wait for one agent in one request, over all its waits |
 
-**A command has its own time limit.** This is not the waiting limit above. Executer gives a command 24 hours. In the chat, name another limit (`timeout='900'`, in seconds); in a flow, set `command_timeout_seconds` on the agent. The most is one week. Pythonxer has no such setting: its limit is 24 hours, or the environment variable `TLAMATINI_COMMAND_TIMEOUT`, and its own window has no limit.
+**The programs that agents run have their own time limit.** This is not the waiting limit above. Three general entries in `config.json` are shared by all agents:
 
-At the limit the run is reported as FAILED and its log names the real limit, for example `timed out (900s limit)`. Pythonxer stops its script. Executer stops waiting, and a program that the command started can keep running.
+| `config.json` | Default | Used by |
+|---|---|---|
+| `command_timeout_seconds` | 86400 (24 hours) | Your own commands and scripts: Executer, Pythonxer, SQLer, Mongoxer |
+| `quick_task_timeout_seconds` | 300 | SSHer, SCPer, Dockerer, Kuberneter, Gitter, J-Decompiler, Analyzer and the netstat check |
+| `long_task_timeout_seconds` | 1800 | Builds and long jobs: Arduiner, ESP32er, STM32er, ESPHomer, LaTeXer, De-Compresser, and the short commands of Nmapper and Discoverer |
+
+One agent can have another limit. In the chat, name it (`timeout='900'`, in seconds). In a flow, set `command_timeout_seconds` or `command_timeout` on the agent; `null` means the general entry. The most is one week. For Executer and Pythonxer, the variable `TLAMATINI_COMMAND_TIMEOUT` comes before the general entry.
+
+At the limit, the program and everything it started are stopped, also in its own window. The run is reported as FAILED, the log names the real limit, for example `timed out (900s limit)`, and the output written before it is kept. Nmapper and Discoverer scans are different: a scan that keeps writing may run on, and one that goes silent is stopped.
 
 **What counts as a sign of life** (`agent/run_liveness.py`, psutil): the agent's log grew or changed; its process, or a child of it, used the processor (0.10 s in 15 s), moved data (64 KB in 15 s), started or ended; or a program on this computer that it is connected to is working, such as Ollama running the local model. An agent that waits for a slow model is silent itself, so the last one is what tells slow from stuck. A process that cannot be measured counts as alive, and so does an agent connected to Tlamatini herself (a visible terminal).
 

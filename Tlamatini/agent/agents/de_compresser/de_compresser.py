@@ -74,6 +74,129 @@ if os.name == 'nt' and not getattr(subprocess, '_conhost_guard_applied', False):
     subprocess._conhost_guard_applied = True
 from typing import Dict, List, Optional, Tuple
 
+
+# >>> SHARED TIME LIMIT HELPERS (keep byte-identical in every agent that runs programs) >>>
+def _shared_limit(own_value, entry, default):
+    """Seconds a program may run.
+
+    The agent's own setting wins. Without one, the general entry in Tlamatini's
+    main config.json decides. ``default`` is used when neither holds a number.
+    """
+    import json
+    import math
+    values = [own_value]
+    try:
+        path = (os.environ.get('CONFIG_PATH') or '').strip()
+        folder = os.path.dirname(os.path.abspath(__file__))
+        while not path:
+            parent = os.path.dirname(folder)
+            if parent == folder:
+                break
+            if os.path.basename(folder).lower() == 'agents':
+                candidate = os.path.join(parent, 'config.json')
+                if os.path.isfile(candidate):
+                    path = candidate
+            folder = parent
+        if path:
+            with open(path, 'r', encoding='utf-8-sig') as stream:
+                values.append(json.load(stream).get(entry))
+    except Exception:
+        pass
+    for value in values:
+        if value is None or isinstance(value, bool):
+            continue
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(seconds) and seconds > 0:
+            return min(seconds, 604800.0)
+    return float(default)
+
+
+def _stop_tree(process):
+    """Stop a program and every program it started. Never raises."""
+    victims = []
+    try:
+        import psutil
+        by_parent = {}
+        for item in psutil.process_iter(['pid', 'ppid', 'create_time']):
+            by_parent.setdefault(item.info['ppid'], []).append(item)
+        started = getattr(process, '_tlm_started', 0) or 0
+        pending = [process.pid]
+        seen = {process.pid, os.getpid()}
+        while pending:
+            for item in by_parent.get(pending.pop(), []):
+                if item.pid in seen or (item.info['create_time'] or 0) < started - 2:
+                    continue
+                seen.add(item.pid)
+                pending.append(item.pid)
+                victims.append(item)
+    except Exception:
+        pass
+    if os.name == 'nt':
+        try:
+            if process.poll() is None:
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=15,
+                               creationflags=0x08000000)
+        except Exception:
+            pass
+    for victim in victims + [process]:
+        try:
+            victim.kill()
+        except Exception:
+            pass
+    try:
+        process.wait(timeout=5)
+    except Exception:
+        pass
+
+
+def _run_bounded(cmd, timeout=None, input=None, capture_output=False, check=False, **options):
+    """``subprocess.run`` that really stops the whole program at the time limit."""
+    if input is not None:
+        options['stdin'] = subprocess.PIPE
+    if capture_output:
+        options['stdout'] = subprocess.PIPE
+        options['stderr'] = subprocess.PIPE
+    started = __import__('time').time()
+    process = subprocess.Popen(cmd, **options)
+    process._tlm_started = started
+    try:
+        output, errors = process.communicate(input, timeout=timeout)
+    except subprocess.TimeoutExpired as expired:
+        _stop_tree(process)
+        output, errors = expired.output, expired.stderr
+        try:
+            output, errors = process.communicate(timeout=5)
+        except Exception:
+            pass
+        raise subprocess.TimeoutExpired(cmd, timeout, output=output, stderr=errors) from None
+    except BaseException:
+        _stop_tree(process)
+        raise
+    finished = subprocess.CompletedProcess(cmd, process.returncode, output, errors)
+    if check:
+        finished.check_returncode()
+    return finished
+
+
+def _partial_output(expired):
+    """The text a stopped program had written, or an empty string."""
+    parts = []
+    for part in (expired.output, expired.stderr):
+        if isinstance(part, bytes):
+            part = part.decode('utf-8', 'replace')
+        if part and part.strip():
+            parts.append(part.strip())
+    return '\n'.join(parts)
+# <<< SHARED TIME LIMIT HELPERS <<<
+
+# Set by main(): the agent's own value, else the general entry in config.json.
+_TIMEOUT = 1800.0
+
 # Set working directory to script location
 try:
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -532,16 +655,19 @@ def _seven_zip_extract(src_file: str, dest_dir: str, password: Optional[str]) ->
     if password:
         cmd.append(f'-p{password}')
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True,
-                                stdin=subprocess.DEVNULL, timeout=600)
-    except subprocess.TimeoutExpired:
+        result = _run_bounded(cmd, capture_output=True, text=True,
+                                stdin=subprocess.DEVNULL, timeout=_TIMEOUT)
+    except subprocess.TimeoutExpired as expired:
+        partial = _partial_output(expired)
+        if partial:
+            logging.warning(f"Output before the limit:\n{partial}")
         # An encrypted archive prompts for a password on stdin; with no timeout the 7z
         # child blocks FOREVER, and because this runs before the end-stage the flow's
         # target_agents never fire (permanent stall). Bound it + feed EOF so it can't
         # wait on stdin, and convert to the SAME RuntimeError the caller already handles
         # so the end-stage still triggers downstream. (2026-07-11 re-audit, [9])
         raise RuntimeError(
-            "7z extraction timed out after 600s (likely an encrypted archive waiting "
+            f"7z extraction timed out ({_TIMEOUT:g}s limit; likely an encrypted archive waiting "
             "on a password, or a corrupt / zip-bomb input)."
         ) from None
     if result.returncode != 0:
@@ -557,13 +683,16 @@ def _seven_zip_create(src_path: str, dest_file: str, password: Optional[str], ar
         if archive_type in ('7z', 'zip'):
             cmd.append('-mhe=on')
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True,
-                                stdin=subprocess.DEVNULL, timeout=600)
-    except subprocess.TimeoutExpired:
+        result = _run_bounded(cmd, capture_output=True, text=True,
+                                stdin=subprocess.DEVNULL, timeout=_TIMEOUT)
+    except subprocess.TimeoutExpired as expired:
+        partial = _partial_output(expired)
+        if partial:
+            logging.warning(f"Output before the limit:\n{partial}")
         # Bound + EOF-feed 7z so it can't block forever on a stdin prompt; convert to
         # the RuntimeError the caller handles so the end-stage still fires. (re-audit [9])
         raise RuntimeError(
-            "7z archive creation timed out after 600s (7z waiting on stdin, or a "
+            f"7z archive creation timed out ({_TIMEOUT:g}s limit; 7z waiting on stdin, or a "
             "pathological input)."
         ) from None
     if result.returncode != 0:
@@ -723,6 +852,8 @@ def run_compression(input_path: str, output_file: str, ext: str, password: Optio
 
 def main():
     config = load_config()
+    global _TIMEOUT
+    _TIMEOUT = _shared_limit(config.get('command_timeout_seconds'), 'long_task_timeout_seconds', 1800)
 
     # Write PID file immediately
     write_pid_file()

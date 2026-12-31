@@ -2234,6 +2234,39 @@ def _apply_executer_request(config, request_text):
     return _apply_requested_assignments_to_config(config, text, aliases={'timeout': 'command_timeout_seconds'})
 
 
+def _timeout_alias(config):
+    """Let ``timeout='900'`` in a chat request set the agent's own time limit."""
+    if isinstance(config, dict) and 'timeout' not in config:
+        for key in ('command_timeout_seconds', 'command_timeout'):
+            if key in config:
+                return {'timeout': key}
+    return None
+
+
+_LIMIT_TAIL_RE = re.compile(
+    r"""(?P<quote>['"])\s*,\s*(?:(?:and|with)\s+)?(?:timeout|command_timeout_seconds|command_timeout)\s*=\s*"""
+    r"""(['"]?)(?P<seconds>\d+(?:\.\d+)?)\s*(?:s|sec|seconds)?\2[\s.]*\Z""",
+    re.IGNORECASE,
+)
+
+
+def _split_limit_tail(request_text, aliases):
+    """``script='several lines', timeout='900'``: the limit is not part of the script.
+
+    A quoted value of several lines stays open until the end of the request, so a
+    limit written after it would become the last words of the script. Returns
+    ``(request without the limit, (config key, value) or None)``.
+    """
+    key = (aliases or {}).get('timeout')
+    if not key or not isinstance(request_text, str) or '\n' not in request_text:
+        return request_text, None
+    match = _LIMIT_TAIL_RE.search(request_text)
+    if not match:
+        return request_text, None
+    seconds = float(match['seconds'])
+    return request_text[:match.start()] + match['quote'], (key, int(seconds) if seconds.is_integer() else seconds)
+
+
 def _apply_requested_assignments_to_config(config, request_text, *, aliases=None):
     parse_result, parse_error = _maybe_parse_requested_assignments(request_text)
     if parse_error:
@@ -3188,6 +3221,13 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
         _pqc_assignment_request(spec.template_dir, str(request)) if config_overrides is None else ""
     )
 
+    limit_after_script, request_as_written = None, str(request)
+    if config_overrides is None:
+        limit_aliases = _timeout_alias(runtime_config)
+        request, limit_after_script = _split_limit_tail(str(request), limit_aliases)
+        if limit_after_script:
+            assignment_request, _ = _split_limit_tail(assignment_request, limit_aliases)
+
     if spec.template_dir == "torrenter":
         from .agents.torrenter.contract import validated
         from .context_governor import current_user
@@ -3212,6 +3252,7 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
         runtime_config, assignment_error, assignment_notes = _apply_requested_assignments_to_config(
             runtime_config,
             assignment_request,
+            aliases=_timeout_alias(runtime_config),
         )
     if assignment_error:
         logger.error("[tools._launch_wrapped_chat_agent] Config assignment error: %s", assignment_error)
@@ -3222,6 +3263,8 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
             "error_kind": "request",
             "runtime_dir": runtime_dir,
         })
+    if limit_after_script:
+        runtime_config[limit_after_script[0]] = limit_after_script[1]
     logger.info("[tools._launch_wrapped_chat_agent] Config assignments applied OK, notes: %s", assignment_notes)
     prose_notes = (
         [] if config_overrides is not None
@@ -3431,7 +3474,7 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
         template_dir=spec.template_dir,
         runtime_dir=runtime_dir,
         log_path=log_path,
-        request_text=str(request),
+        request_text=request_as_written,
     )
 
     # Surface the Executer command / Pythonxer code to the central log file
@@ -3806,7 +3849,7 @@ def execute_file(command: str, foreground: bool = False) -> str:
 _EXECUTE_COMMAND_TIMEOUT_SECONDS = 600
 
 
-def _run_command_bounded(command, *, shell, timeout=_EXECUTE_COMMAND_TIMEOUT_SECONDS):
+def _run_command_bounded(command, *, shell, timeout=_EXECUTE_COMMAND_TIMEOUT_SECONDS, cwd=None):
     """Run a command with stdin starved to DEVNULL and a hard timeout that kills the
     WHOLE process tree on expiry.
 
@@ -3827,6 +3870,7 @@ def _run_command_bounded(command, *, shell, timeout=_EXECUTE_COMMAND_TIMEOUT_SEC
     proc = subprocess.Popen(
         command,
         shell=shell,
+        cwd=cwd,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -4186,14 +4230,13 @@ def decompile_java(path_filename: str) -> str:
         # Run jd-cli.bat to decompile (cmd /c avoids shell=True on Windows)
         cmd = ['cmd', '/c', jd_cli_bat, path_filename, dest_dir]
 
-        result = subprocess.run(
-            cmd, capture_output=True, text=True, cwd=jd_cli_dir, shell=False,
-            stdin=subprocess.DEVNULL, timeout=600,
-            encoding="utf-8", errors="replace",
-        )
-        
-        if result.returncode != 0:
-            error_msg = result.stderr if result.stderr else result.stdout
+        # Bounded: at the limit jd-cli.bat AND the java it started are stopped.
+        returncode, stdout, stderr, timed_out = _run_command_bounded(cmd, shell=False, cwd=jd_cli_dir)
+        if timed_out:
+            return f"Error decompiling '{path_filename}': timed out ({_EXECUTE_COMMAND_TIMEOUT_SECONDS}s limit)"
+
+        if returncode != 0:
+            error_msg = stderr if stderr else stdout
             return f"Error decompiling '{path_filename}': {error_msg}"
         
         return f"File '{path_filename}' has been decompiled to '{dest_dir}'."

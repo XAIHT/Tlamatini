@@ -8,7 +8,11 @@
 -->
 # Tlamatini
 
-> Latest released version: **[v2.5.0](docs/changes/2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.1](docs/changes/2026-12-31-v2.5.1.md)**.
+
+## v2.5.1 — When the time is over, the program stops
+
+When an agent runs a program and its time limit is reached, Tlamatini now stops that program and everything it started, also in its own window. Three general limits in `config.json` serve all the agents: `command_timeout_seconds` (24 hours), `quick_task_timeout_seconds` (5 minutes) and `long_task_timeout_seconds` (30 minutes). To use another limit once, name it in the chat or set it on the agent in your flow. [Release notes](docs/changes/2026-12-31-v2.5.1.md)
 
 ## v2.5.0 — Tlachihuani-Controller knows and works Tlachihuani
 
@@ -1221,7 +1225,7 @@ When the migrations finish and you have a superuser, run the server (chapter 7).
 
 ### Path B — Pre-built one-click installer (end users)
 
-This book covers **v2.5.0**. Tlamatini distinguishes voice input from text on each turn. In Voice Mode she waits until you finish a long request: once you have talked for about 5 seconds, only the sound gate's silence ends your turn, for up to three minutes. Click **Talk** while her avatar is speaking and the avatar stops at once, and when you tick a toolbar checkbox her avatar and Voice Mode say the same words about it. The setup windows install to exactly the folder you type, and **Abort installation** undoes everything. While she works you can steer her with the **Steer** button beside **Cancel**, or with Enter. In Voice Mode you can give spoken commands, run Multi-Turn and answer Ask Execs by voice, and choose her voice in Config → Voice Mode, and she hears you on the graphics card when there is one. You can also talk over her, and her speech model loads from this computer. Steering lets you type while she works. Voice Mode adds a hands-free spoken conversation that she answers sentence by sentence. Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. Obtain the intended package from [Tlamatini Releases](https://github.com/XAIHT/Tlamatini/releases) and verify its version before installing.
+This book covers **v2.5.1**. Tlamatini distinguishes voice input from text on each turn. In Voice Mode she waits until you finish a long request: once you have talked for about 5 seconds, only the sound gate's silence ends your turn, for up to three minutes. Click **Talk** while her avatar is speaking and the avatar stops at once, and when you tick a toolbar checkbox her avatar and Voice Mode say the same words about it. The setup windows install to exactly the folder you type, and **Abort installation** undoes everything. While she works you can steer her with the **Steer** button beside **Cancel**, or with Enter. In Voice Mode you can give spoken commands, run Multi-Turn and answer Ask Execs by voice, and choose her voice in Config → Voice Mode, and she hears you on the graphics card when there is one. You can also talk over her, and her speech model loads from this computer. Steering lets you type while she works. Voice Mode adds a hands-free spoken conversation that she answers sentence by sentence. Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. Obtain the intended package from [Tlamatini Releases](https://github.com/XAIHT/Tlamatini/releases) and verify its version before installing.
 
 1. Open the unzipped folder.
 2. Double-click **`Installer.exe`**.
@@ -2155,7 +2159,7 @@ This reference covers all 95 workflow agents. For detailed examples, see chapter
 
 | Agent | Purpose |
 |---|---|
-| **Executer** | Shell command. It may run for 24 hours; `command_timeout_seconds` sets another limit. |
+| **Executer** | Shell command. It may run for 24 hours (`command_timeout_seconds` in `config.json`); then it is stopped with every program it started. |
 | **Pythonxer** | Inline Python behind a strict `compile()` + blocking-Ruff gate (`ruff_blocking` default true); ALWAYS triggers downstream regardless of outcome (exit code drives only the LED + Multi-Turn retry loop). |
 | **Prompter** | LLM prompt → log. |
 | **Summarizer** | LLM polls source logs for events; one-shot mode also accepts `input_text`. |
@@ -2378,9 +2382,17 @@ After launching a wrapped agent, you can monitor and control it:
 
 Both limits are in `config.json`: `chat_agent_run_wait_hang_seconds` (180; `0` turns the check off) and `chat_agent_run_wait_max_seconds` (1800, the longest total wait for one agent in one request).
 
-**A command has its own time limit.** This is not the waiting limit above. Executer gives a command 24 hours. In the chat, name another limit (`timeout='900'`, in seconds); in a flow, set `command_timeout_seconds` on the agent. The most is one week. Pythonxer has no such setting: its limit is 24 hours, or the environment variable `TLAMATINI_COMMAND_TIMEOUT`, and its own window has no limit.
+**The programs that agents run have their own time limit.** This is not the waiting limit above. Three general entries in `config.json` are shared by all agents:
 
-At the limit the run is reported as FAILED and its log names the real limit, for example `timed out (900s limit)`. Pythonxer stops its script. Executer stops waiting, and a program that the command started can keep running.
+| `config.json` | Default | Used by |
+|---|---|---|
+| `command_timeout_seconds` | 86400 (24 hours) | Your own commands and scripts: Executer, Pythonxer, SQLer, Mongoxer |
+| `quick_task_timeout_seconds` | 300 | SSHer, SCPer, Dockerer, Kuberneter, Gitter, J-Decompiler, Analyzer and the netstat check |
+| `long_task_timeout_seconds` | 1800 | Builds and long jobs: Arduiner, ESP32er, STM32er, ESPHomer, LaTeXer, De-Compresser, and the short commands of Nmapper and Discoverer |
+
+One agent can have another limit. In the chat, name it (`timeout='900'`, in seconds). In a flow, set `command_timeout_seconds` or `command_timeout` on the agent; `null` means the general entry. The most is one week. For Executer and Pythonxer, the variable `TLAMATINI_COMMAND_TIMEOUT` comes before the general entry.
+
+At the limit, the program and everything it started are stopped, also in its own window. The run is reported as FAILED, the log names the real limit, for example `timed out (900s limit)`, and the output written before it is kept. Nmapper and Discoverer scans are different: a scan that keeps writing may run on, and one that goes silent is stopped.
 
 ## 30. ACPX & Skills tools (12)
 
@@ -3105,7 +3117,7 @@ Requires `pkg.zip` and `Uninstaller.exe` from steps 1 and 2. Builds `install.py`
 
 ## 48. Versioning
 
-Tlamatini follows [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH`. The latest released version is **2.5.0**. Keep current documentation and manifests synchronized with that one version; the build resolves the same number from an explicit override or the Git tag and embeds it in all three artifacts described in §47.
+Tlamatini follows [Semantic Versioning 2.0.0](https://semver.org/) — `MAJOR.MINOR.PATCH`. The latest released version is **2.5.1**. Keep current documentation and manifests synchronized with that one version; the build resolves the same number from an explicit override or the Git tag and embeds it in all three artifacts described in §47.
 
 ### What the three numbers mean
 
@@ -3126,7 +3138,7 @@ python build_uninstaller.py
 python build_installer.py
 ```
 
-All three build scripts pick the tag up from `git describe --tags` automatically. The final artefact lands in `dist/Tlamatini_Release_v2.5.0/`, named for the version so the file you hand to a user is unambiguous before they even unzip it. The latest released version is `2.5.0`; pass `--version 2.5.0` to the complete wrappers to pin that number. Tlamatini deliberately never puts a `.devN`, `+gSHA` or `.dirty` suffix into its version string — it always reports the base tag, which is the designed behaviour described in `VERSIONING.md`. That is exactly why the five commands above start with `git status` on a clean tree: a release cut from a dirty tree would ship a version number that says nothing about what is actually inside it.
+All three build scripts pick the tag up from `git describe --tags` automatically. The final artefact lands in `dist/Tlamatini_Release_v2.5.1/`, named for the version so the file you hand to a user is unambiguous before they even unzip it. The latest released version is `2.5.1`; pass `--version 2.5.1` to the complete wrappers to pin that number. Tlamatini deliberately never puts a `.devN`, `+gSHA` or `.dirty` suffix into its version string — it always reports the base tag, which is the designed behaviour described in `VERSIONING.md`. That is exactly why the five commands above start with `git status` on a clean tree: a release cut from a dirty tree would ship a version number that says nothing about what is actually inside it.
 
 ### Where the version shows up in a running install
 
@@ -3134,8 +3146,8 @@ The build computes the version once and bakes it into four surfaces:
 
 - **`Tlamatini/agent/_version.py`** — generated at build time, gitignored, read at runtime by `agent.version.get_version()`. This is what every in-process surface reads.
 - **Win32 `VERSIONINFO`** — `Tlamatini.exe`, `Installer.exe`, and `Uninstaller.exe` all carry the version in their resource fork. Right-click the file → Properties → Details → ProductVersion.
-- **Release folder name** — `dist/Tlamatini_Release_v2.5.0/`.
-- **Runtime surfaces** — the About dialog renders `Tlamatini v{{ version }}` (Django context processor); after the release tag/build, the startup banner prints `--- [VERSION] Tlamatini 2.5.0` to both the console and `tlamatini.log`; `GET /agent/version/` returns `{"version":"2.5.0","commit":"abc1234","date":"…","source":"generated"}` as an **open** endpoint suitable for a health-check.
+- **Release folder name** — `dist/Tlamatini_Release_v2.5.1/`.
+- **Runtime surfaces** — the About dialog renders `Tlamatini v{{ version }}` (Django context processor); after the release tag/build, the startup banner prints `--- [VERSION] Tlamatini 2.5.1` to both the console and `tlamatini.log`; `GET /agent/version/` returns `{"version":"2.5.1","commit":"abc1234","date":"…","source":"generated"}` as an **open** endpoint suitable for a health-check.
 
 If the four surfaces ever disagree, your build was run with a stale `$env:TLAMATINI_VERSION` or against an out-of-date `_version.py` — clear them and re-run `build.py`.
 
