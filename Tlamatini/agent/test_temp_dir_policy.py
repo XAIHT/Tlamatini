@@ -468,11 +468,15 @@ class TemplatesWiringTests(unittest.TestCase):
         self.assertIn('os.environ.get("TLAMATINI_TEMPLATES")', src)
 
     def test_registry_purposes_mention_templates_for_four_agents(self):
-        src = _read(_AGENT_DIR, "chat_agent_registry.py")
-        # The 'Template / project directory location rule' is referenced in the
-        # purpose of each of the four scaffolding agents (count >= 4).
-        self.assertGreaterEqual(
-            src.count("Template / project directory location rule"), 4)
+        from agent.chat_agent_registry import WRAPPED_CHAT_AGENT_BY_TOOL_NAME
+
+        # Each agent that creates a project tells the model to use Templates by
+        # default. Checked agent by agent, in the words of either edition: a count
+        # over the whole file cannot say which agent lost it.
+        says_so = re.compile(r"Templates directory (?:by default|unless)|proyecto bajo Templates")
+        silent = [key for key in ("stm32er", "esp32er", "arduiner", "unrealer")
+                  if not says_so.search(WRAPPED_CHAT_AGENT_BY_TOOL_NAME[f"chat_agent_{key}"].purpose)]
+        self.assertEqual(silent, [], f"these agents do not mention Templates: {silent}")
 
 
 if __name__ == "__main__":

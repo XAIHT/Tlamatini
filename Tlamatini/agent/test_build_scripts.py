@@ -106,6 +106,29 @@ _ALIAS = {
     "piper": "piper-tts",
     "rank_bm25": "rank-bm25", "pyautogui": "pyautogui", "telethon": "telethon",
 }
+
+
+def _dist_for(module: str) -> str:
+    """Distribution that provides an import, also for a dotted one (cryptography.x509)."""
+    if module in _ALIAS:
+        return _ALIAS[module]
+    top = module.split(".")[0]
+    if top.startswith("win32"):
+        return "pywin32"
+    return _ALIAS.get(top, top)
+
+
+@lru_cache(maxsize=1)
+def _voice_pack_dists() -> frozenset:
+    """Distributions that voice_packs.py downloads for her voice, read from its pinned wheels.
+
+    They are not in requirements.txt on purpose: the first Talk downloads them.
+    """
+    src = _read(REPO_ROOT / "Tlamatini" / "agent" / "voice_packs.py")
+    return frozenset(name.lower().replace("_", "-")
+                     for name in re.findall(r'"([A-Za-z0-9_.]+)-[0-9][^"/]*\.whl"', src))
+
+
 # Local modules / build-time-provided names that are NOT PyPI deps.
 _NOT_THIRD_PARTY = {
     "agent", "tlamatini", "__future__", "pyi_splash",
@@ -151,6 +174,10 @@ def _agent_third_party_imports() -> dict:
             # moment a new sibling lands; the hand-maintained set above had gone
             # stale for every pdfer_* / pptxer_* / latexer_* helper at once.
             if (py.parent / f"{m}.py").is_file():
+                continue
+            # SHARED HELPER beside the agent folders (agents/tlamatini_hardware.py),
+            # copied into each pool copy that needs it. Local source too.
+            if (AGENTS_DIR / f"{m}.py").is_file():
                 continue
             found.setdefault(m, []).append(py.name)
     return found
@@ -239,10 +266,12 @@ class BuildPyAssetBundlingTests(SimpleTestCase):
         self.src = _read(BUILD_PY)
 
     def test_required_assets_referenced_and_present(self):
-        from build_runtime_assets import ROOT_SOURCES
+        # build.py imports its sibling; loading it puts the repo root on the path for that import.
+        build_script = _load_build_module()
+        root_sources = sys.modules["build_runtime_assets"].ROOT_SOURCES
         for token, rel in self.REQUIRED_ASSETS:
-            if rel in ROOT_SOURCES:
-                self.assertIs(_load_build_module().copy_root_sources,
+            if rel in root_sources:
+                self.assertIs(build_script.copy_root_sources,
                               sys.modules["build_runtime_assets"].copy_root_sources)
             else:
                 self.assertIn(token, self.src, f"build.py does not reference {token!r}")
@@ -439,7 +468,9 @@ class RequirementsCoverageTests(SimpleTestCase):
     def test_every_agent_third_party_import_is_pinned(self):
         uncovered = {}
         for mod, files in _agent_third_party_imports().items():
-            dist = _ALIAS.get(mod, mod)
+            dist = _dist_for(mod)
+            if dist.lower().replace("_", "-") in _voice_pack_dists():
+                continue
             if not _req_has(dist):
                 uncovered[mod] = sorted(set(files))[:3]
         self.assertEqual(
@@ -481,7 +512,7 @@ class AgentLibVerificationListTests(SimpleTestCase):
     def test_every_verified_lib_is_pinned(self):
         # Each module the build verifies must resolve to a pinned requirement,
         # otherwise the build aborts (its own check) — keep them consistent.
-        missing = [m for m in self.agent_libs if not _req_has(_ALIAS.get(m, m))]
+        missing = [m for m in self.agent_libs if not _req_has(_dist_for(m))]
         self.assertEqual(missing, [],
                          f"_agent_libs entries not in requirements.txt: {missing}")
 

@@ -89,6 +89,17 @@ class DependencyCoverageTests(unittest.TestCase):
         self.write("test_transport.py", 'import pytest\nshape=["-m","fake_server"]\nexample="import fake_lib\\n"\n')
         self.assertEqual(set(self.run_audit()["missing"]), {"pytest"})
 
+    def test_voice_libraries_must_be_pinned_wheels_in_the_voice_packs(self):
+        self.write("worker.py", "import kokoro_onnx\nimport supertonic\nimport nvidia.cudnn\n")
+        everything = {"kokoro-onnx", "supertonic", "nvidia-cudnn-cu13"}
+        self.assertEqual(set(self.run_audit()["missing"]), everything)
+        self.write("Tlamatini/agent/voice_packs.py", 'W = ["kokoro_onnx-0.6.1-py3-none-any.whl"]\n')
+        self.assertEqual(set(self.run_audit()["missing"]), everything - {"kokoro-onnx"})
+
+    def test_the_running_program_is_not_a_dependency(self):
+        self.write("worker.py", "import __main__\n")
+        self.assertEqual(self.run_audit()["missing"], {})
+
     def test_cli_modules_are_dependencies_in_real_agent_code(self):
         refs, unresolved = extract_references('cmd=["-m","platformio"]\n', Path("agent.py"))
         self.assertEqual([r["module"] for r in refs], ["platformio"])

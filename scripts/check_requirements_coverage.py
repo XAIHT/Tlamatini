@@ -28,14 +28,17 @@ ALIASES = {
     "odf": "odfpy", "pptx": "python-pptx", "serial": "pyserial", "yaml": "pyyaml",
     "whisper": "openai-whisper", "faiss": "faiss-cpu", "sklearn": "scikit-learn",
     "git": "GitPython", "pythoncom": "pywin32", "pywintypes": "pywin32",
-    "piper": "piper-tts",
+    "piper": "piper-tts", "nvidia.cudnn": "nvidia-cudnn-cu13",
 }
 HOST_MODULES = {"bpy": "Blender's embedded Python", "unreal": "Unreal Editor's embedded Python"}
-MANAGED_MODULES = {"esphome": "requirements-esphome.txt"}
+# Her voice files: voice_packs.py pins each wheel and downloads it on the first Talk.
+VOICE_PACKS = "Tlamatini/agent/voice_packs.py"
+MANAGED_MODULES = {"esphome": "requirements-esphome.txt", "kokoro_onnx": VOICE_PACKS,
+                   "supertonic": VOICE_PACKS, "nvidia.cudnn": VOICE_PACKS}
 IMPORT_ROOTS = (
     "", "Tlamatini", "Tlamatini/agent", "Tlamatini/agent/services", "scripts",
     "Tlamatini/agent/agents/pdfer", "Tlamatini/agent/agents/pptxer",
-    "Tlamatini/agent/agents/latexer",
+    "Tlamatini/agent/agents/latexer", "Tlamatini/tests_e2e",
     ".claude/skills/tlamatini-daily-chat-test/harness",
     "l10n/herramientas",  # Spanish edition's source-local porting tools.
 )
@@ -56,6 +59,15 @@ REVIEWED_DYNAMIC = {
         "local services test namespace",
     ("Tlamatini/agent/test_latexer_suite.py", "__import__(__name__)"):
         "test imports itself",
+    ("scripts/voice_mode_phase0/inventory.py", "importlib.import_module(name)"):
+        "reports whether optional voice libraries are present; a missing one is a valid answer",
+    ("Tlamatini/agent/test_legacy_buffer_keys_migration.py", "import_module('agent.migrations.' + path.stem)"):
+        "local migration found by its file name",
+    ("Tlamatini/agent/test_model_tag_upgrade.py", "import_module('agent.migrations.' + filename.stem)"):
+        "local migration found by its file name",
+    ("Tlamatini/agent/test_pqc_integration.py",
+     "importlib.import_module('agent.migrations.' + candidates[0].stem)"):
+        "local migration found by its file name",
 }
 INVENTORY_NAMES = {"hiddenimports", "_AGENT_RUNTIME_IMPORTS", "_CARRIED_PYTHON_REQUIRED_IMPORTS",
                    "_FROZEN_PDF_MODULES", "_FROZEN_PROMPT_FLOW_PANEL_MODULES",
@@ -84,6 +96,14 @@ def requirements(root, filename="requirements.txt"):
                 raise ValueError("Duplicate requirement: " + key)
             names[key] = line
     return names
+
+
+def managed_names(root, manifest):
+    """Distributions a separate manifest declares: a requirements file, or pinned wheels in a .py file."""
+    if manifest.endswith(".py"):
+        text = (root / manifest).read_text(encoding="utf-8-sig")
+        return {canonical(name) for name in re.findall(r'"([A-Za-z0-9_.]+)-[0-9][^"/]*\.whl"', text)}
+    return requirements(root, manifest)
 
 
 def literal(node):
@@ -203,12 +223,13 @@ def extract_references(source, path):
 def classify(reference, root):
     module = reference["module"]
     name = module.split(".")[0]
-    if name in sys.stdlib_module_names:
+    if name in sys.stdlib_module_names or name == "__main__":
         return "stdlib", name
     if name in HOST_MODULES:
         return "host", HOST_MODULES[name]
-    if name in MANAGED_MODULES:
-        return "managed", MANAGED_MODULES[name]
+    for key in (module, name):
+        if key in MANAGED_MODULES:
+            return "managed", MANAGED_MODULES[key]
     path = Path(reference["file"])
     for parent in [path.parent, *path.parents, *(Path(p) for p in IMPORT_ROOTS)]:
         candidate = root / parent / name
@@ -247,8 +268,8 @@ def audit(root, paths=None):
             elif kind == "host" and reference not in host:
                 host.append({**reference, "provided_by": distribution})
             elif kind == "managed":
-                module = canonical(reference["module"].split(".")[0])
-                if not (root / distribution).is_file() or module not in requirements(root, distribution):
+                module = canonical(ALIASES.get(reference["module"], reference["module"].split(".")[0]))
+                if not (root / distribution).is_file() or module not in managed_names(root, distribution):
                     imports[module].append(reference)
                 else:
                     managed.append({**reference, "manifest": distribution})
