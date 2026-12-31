@@ -904,6 +904,8 @@ Until v1.48.2 the runtime collapsed **two different questions** into one string 
 
 **Waiting for an agent (v2.3.2).** `chat_agent_run_wait` returns when the agent finishes, however long it needs, and ends early only after three minutes without a sign of life (`agent/run_liveness.py`; `chat_agent_run_wait_hang_seconds` = 180, `0` = off; `chat_agent_run_wait_max_seconds` = 1800 in total). Slow is not stuck: a silent agent whose local model is working counts as alive. Nothing is killed. Contract: `docs/claude/multi-turn.md` → *Waiting for an agent*.
 
+**The command's own limit is a different thing.** Executer: `command_timeout_seconds` in its `config.yaml` (`timeout='900'` in the chat), else `TLAMATINI_COMMAND_TIMEOUT`, else 24 hours; at most one week. Pythonxer: only the variable, else 24 hours; none in its own window. At the limit the run is FAILED and the log says `timed out (900s limit)` with the real number. Pythonxer stops its script; a program started by Executer can keep running.
+
 ---
 
 ## LaTeX Generation — the four defects that made it impossible (2026-08-11)

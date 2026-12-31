@@ -608,6 +608,10 @@ The wait can end before the agent does. `wait_ended` says why, and `message` say
 
 The limits are `chat_agent_run_wait_hang_seconds` (180; `0` turns the check off) and `chat_agent_run_wait_max_seconds` (1800) in `config.json`. Monitor-Log, Monitor-Netstat and RecMailer never finish by themselves, so one wait returns after two minutes with what they saw. Sleeper and Asker wait on purpose, so their silence does not count. The code is `agent/run_liveness.py` and `agent/tools.py`; each wait writes a `[RUN-WAIT]` line in `tlamatini.log`.
 
+**Your commands have their own limit, and it is not the waiting limit.** With `chat_agent_executer` a command may run for 24 hours. Pass `timeout='900'` (seconds) only when the user names a limit; the most is one week. `chat_agent_pythonxer` has no such setting: its limit is 24 hours, or the variable `TLAMATINI_COMMAND_TIMEOUT`, and in its own window there is none.
+
+When the log says `timed out (900s limit)`, the number is the real limit and the work did not finish. Tell the user so. Pythonxer stopped its script. Executer only stopped waiting: a program that the command started can still be running, so check before you run the command again. When `chat_agent_run_wait` ends early, the command goes on. The code is `agents/executer/executer.py` and `agents/pythonxer/pythonxer.py`.
+
 **A green row means the work was done.** `agent/agent_verdict.py` also reads the agent's own log: an ERROR line or a `NOTHING DONE: ` line makes the row red when the agent gave no status of its own. When a tool result says that the work was not done, tell the user the reason instead of reporting success.
 
 ## 6. Technologies you are made of

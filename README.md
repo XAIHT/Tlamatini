@@ -380,6 +380,7 @@ to select files, control jobs and inspect verified output. [Torrenter setup and 
 - **Multi-Turn** lets Tlamatini work through a task with successive tool calls; **Step-by-Step** pauses for your participation during guided work.
 - **Ask Execs** offers **Proceed/Deny** before covered state-changing Multi-Turn actions; **Exec Report** gives every agent a row: SUCCESS, FAILURE, or RUNNING/STOPPED if it has not ended.
 - **Slow agents** get the time they need: she waits until they finish. After three minutes without any sign of life she stops waiting and tells you; change the limit with `chat_agent_run_wait_hang_seconds` in `config.json`.
+- **Long commands** may run for 24 hours. Ask for another limit in the chat, or set `command_timeout_seconds` on **Executer** in a flow. If the limit is reached, the message names it.
 - **Compact mode** changes the actual enabled tool selections. It starts with System-Metrics, Files-Search and Current-Time, then lets you add what the task needs. A model with insufficient capacity locks it on. Tlamatini-Controller remains available on the chat page with a tool-capable model.
 - **Model Brain** tunes configured models using their profiles and available model information. Saving **Config ▸ Models** shows the Auto-tuning dialog.
 - **Self-modify** controls whether her own source knowledge enters the request. It appears only in source runs or builds that include the self-modification source tree, and locks off when the model cannot fit that knowledge.

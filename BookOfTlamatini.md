@@ -2155,7 +2155,7 @@ This reference covers all 95 workflow agents. For detailed examples, see chapter
 
 | Agent | Purpose |
 |---|---|
-| **Executer** | Shell command. |
+| **Executer** | Shell command. It may run for 24 hours; `command_timeout_seconds` sets another limit. |
 | **Pythonxer** | Inline Python behind a strict `compile()` + blocking-Ruff gate (`ruff_blocking` default true); ALWAYS triggers downstream regardless of outcome (exit code drives only the LED + Multi-Turn retry loop). |
 | **Prompter** | LLM prompt → log. |
 | **Summarizer** | LLM polls source logs for events; one-shot mode also accepts `input_text`. |
@@ -2377,6 +2377,10 @@ After launching a wrapped agent, you can monitor and control it:
 **How long does she wait?** Until the agent finishes. An agent that uses a model on your own computer can need many minutes, and that is fine as long as something is happening: its log grows, its process works, or a program it is talking to, such as Ollama, works. After **three minutes** without any sign of life she stops waiting and tells you that the agent looks stuck. She does not close it unless you ask.
 
 Both limits are in `config.json`: `chat_agent_run_wait_hang_seconds` (180; `0` turns the check off) and `chat_agent_run_wait_max_seconds` (1800, the longest total wait for one agent in one request).
+
+**A command has its own time limit.** This is not the waiting limit above. Executer gives a command 24 hours. In the chat, name another limit (`timeout='900'`, in seconds); in a flow, set `command_timeout_seconds` on the agent. The most is one week. Pythonxer has no such setting: its limit is 24 hours, or the environment variable `TLAMATINI_COMMAND_TIMEOUT`, and its own window has no limit.
+
+At the limit the run is reported as FAILED and its log names the real limit, for example `timed out (900s limit)`. Pythonxer stops its script. Executer stops waiting, and a program that the command started can keep running.
 
 ## 30. ACPX & Skills tools (12)
 

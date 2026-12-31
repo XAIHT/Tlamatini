@@ -595,6 +595,7 @@ system_prompt: |
   - `script`: "" (shell command to execute — formulate based on the flow's objective)
   - `non_blocking`: false (if true, does not wait for the command to finish before triggering downstream)
   - `execute_forked_window`: false (if true, runs in a visible console window)
+  - `command_timeout_seconds`: null (seconds the command may run; null = 24 hours, at most 604800. At the limit the run fails and downstream agents still start; a program that the command started can keep running)
   - `source_agents`: [] (upstream agents — for canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after execution)
 

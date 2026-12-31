@@ -24,7 +24,9 @@ script: "echo Hello World"
 # Use this for long-running services like GlassFish, databases, etc.
 non_blocking: false
 
-# Blocking deadline in seconds. Leave unset to use TLAMATINI_COMMAND_TIMEOUT.
+# How many seconds the command may run (at most 604800, one week).
+# Leave unset to use TLAMATINI_COMMAND_TIMEOUT, or 24 hours without it.
+# At the limit the run fails; a program that the command started can keep running.
 command_timeout_seconds: null
 
 # Execute in a forked window

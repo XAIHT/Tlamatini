@@ -10,6 +10,19 @@
 
 > Latest released version: **[v2.5.0](../changes/2026-12-29-v2.5.0.md)**.
 
+## 2026-12-31 — The timeout message names the real limit (Executer, Pythonxer)
+
+Both agents said "300s limit" at any limit. The limit itself was right; only the text was old. Now it is `timed out (900s limit)` with the real number.
+
+**Keep these rules:**
+
+1. Two limits, two owners. `command_timeout_seconds` is how long a command may run (24 hours by default). `chat_agent_run_wait_hang_seconds` and `chat_agent_run_wait_max_seconds` are how long the chat waits; they stop nothing.
+2. Executer reads its limit from `config.yaml`, then from `TLAMATINI_COMMAND_TIMEOUT`. Pythonxer reads only the variable.
+3. Tested on 31 December with a program that lives longer than a 5-second limit: with Executer it kept running after the run was reported as failed, in a normal run and in its own window; with Pythonxer the script stopped. So never write that Executer stops the program.
+4. SSHer and SCPer do have a fixed limit of 300 seconds; their message is right.
+
+Tests: `test_watchdog_foreground_exemption`.
+
 ## 2026-12-29 — Tlachihuani-Controller knows and works Tlachihuani (v2.5.0)
 
 New agent and chat tool that explain and control Tlachihuani: phone connection, hand signs and gestures, Flow Pills, XT and the services. Tlamatini used to answer these questions from memory and invented buttons.

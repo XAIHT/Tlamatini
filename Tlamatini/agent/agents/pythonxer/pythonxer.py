@@ -488,7 +488,7 @@ def execute_python_script(script_content: str, execute_forked_window: bool = Fal
             encoding='utf-8',
             errors='replace',
             cwd=os.getcwd(),
-            timeout=_TIMEOUT  # 5 minute timeout
+            timeout=_TIMEOUT
         )
 
         # Log stdout if present
@@ -525,9 +525,9 @@ def _resolve_command_timeout(config=None) -> float:
     Was a hardcoded ``300`` (5 min) in every execution path, which silently
     killed any legitimate long job - a build, a big scrape, a training run -
     at the five minute mark and reported it as a failure. The ceiling is now
-    DAY-LONG by default and configurable per run:
+    DAY-LONG by default. Pythonxer reads only the environment, because
+    nothing passes its config here:
 
-        config.yaml  command_timeout_seconds: 3600
         env          TLAMATINI_COMMAND_TIMEOUT=3600
 
     Fail-open: a missing/nonsense value yields the 24 h default rather than
