@@ -85,8 +85,17 @@ async function restoreParametrizerMappings(agentId, config) {
     }
 }
 
+/** Wait until the server has prepared a dropped agent, so its folder can be removed safely. */
+async function whenDeployed(itemId) {
+    await ACP.deploying.get(itemId);
+}
+
 /** Recreate a canvas item and its configuration artifacts from captured state. */
 async function recreateCanvasItem(state) {
+    // A second try after a failure keeps the agents that were already restored.
+    const restored = document.getElementById(state.id);
+    if (restored) return restored;
+
     const newItem = document.createElement('div');
     newItem.className = state.classes.join(' ');
     newItem.id = state.id;
@@ -115,22 +124,24 @@ async function recreateCanvasItem(state) {
             headers: getHeaders(),
             credentials: 'same-origin'
         });
-        if (response.ok) {
-            console.log(`[Undo] Re-deployed pool directory for ${state.id}`);
+        if (!response.ok) throw new Error('Could not restore ' + state.displayText);
+        console.log(`[Undo] Re-deployed pool directory for ${state.id}`);
+
+        if (state.configData) {
+            const config = JSON.parse(JSON.stringify(state.configData));
+            const saved = await fetch('/agent/save_agent_config/' + state.id + '/', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', ...getHeaders() },
+                credentials: 'same-origin', body: JSON.stringify(config)
+            });
+            if (!saved.ok) throw new Error('Could not restore configuration for ' + state.id);
+            if (agentName === 'parametrizer') await restoreParametrizerMappings(state.id, config);
+            ACP.nodeConfigs.set(state.id, config);
         }
     } catch (error) {
-        console.error(`[Undo] Failed to re-deploy ${state.id}:`, error);
-    }
-
-    if (state.configData) {
-        const config = JSON.parse(JSON.stringify(state.configData));
-        const response = await fetch('/agent/save_agent_config/' + state.id + '/', {
-            method: 'POST', headers: { 'Content-Type': 'application/json', ...getHeaders() },
-            credentials: 'same-origin', body: JSON.stringify(config)
-        });
-        if (!response.ok) throw new Error('Could not restore configuration for ' + state.id);
-        if (agentName === 'parametrizer') await restoreParametrizerMappings(state.id, config);
-        ACP.nodeConfigs.set(state.id, config);
+        // An agent without its folder or its settings must not look restored.
+        newItem.remove();
+        updateCanvasContentSize();
+        throw error;
     }
     return newItem;
 }
@@ -160,6 +171,7 @@ async function deleteCanvasItemWithoutUndo(itemId) {
     ACP.selectedItems.delete(item);
 
     try {
+        await whenDeployed(itemId);
         await fetch(`/agent/delete_agent_pool_dir/${itemId}/`, {
             method: 'POST',
             headers: getHeaders(),
@@ -1196,6 +1208,7 @@ ACP.deleteSelection = async function () {
         const deletePromises = canvasItemsToDelete.map(async (item) => {
             if (item.id) {
                 try {
+                    await whenDeployed(item.id);
                     const response = await fetch(`/agent/delete_agent_pool_dir/${item.id}/`, {
                         method: 'POST',
                         headers: getHeaders(),

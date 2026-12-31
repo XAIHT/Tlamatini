@@ -62,14 +62,16 @@ class UndoManager {
 
         this.isProcessing = true;
         window.ACP?.refreshEditor?.();
+        const action = this.undoStack.pop();
         try {
-            const action = this.undoStack.pop();
             console.log(`[UndoManager] Undoing action: ${action.type}`);
             await action.undo();
             this.redoStack.push(action);
             return true;
         } catch (error) {
             console.error('[UndoManager] Undo failed:', error);
+            this.undoStack.push(action);  // Keep it, so Undo can be pressed again
+            acpAlert('The change could not be undone. Try again.');
             return false;
         } finally {
             this.isProcessing = false;
@@ -89,14 +91,16 @@ class UndoManager {
 
         this.isProcessing = true;
         window.ACP?.refreshEditor?.();
+        const action = this.redoStack.pop();
         try {
-            const action = this.redoStack.pop();
             console.log(`[UndoManager] Redoing action: ${action.type}`);
             await action.redo();
             this.undoStack.push(action);
             return true;
         } catch (error) {
             console.error('[UndoManager] Redo failed:', error);
+            this.redoStack.push(action);  // Keep it, so Redo can be pressed again
+            acpAlert('The change could not be redone. Try again.');
             return false;
         } finally {
             this.isProcessing = false;

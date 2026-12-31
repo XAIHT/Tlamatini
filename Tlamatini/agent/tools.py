@@ -2243,28 +2243,53 @@ def _timeout_alias(config):
     return None
 
 
-_LIMIT_TAIL_RE = re.compile(
-    r"""(?P<quote>['"])\s*,\s*(?:(?:and|with)\s+)?(?:timeout|command_timeout_seconds|command_timeout)\s*=\s*"""
-    r"""(['"]?)(?P<seconds>\d+(?:\.\d+)?)\s*(?:s|sec|seconds)?\2[\s.]*\Z""",
-    re.IGNORECASE,
+_SETTING_AFTER_SCRIPT = (
+    r"""\s*(?:,|;)\s*(?:(?:and|with)\s+)?([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*"""
+    r"""('[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|[^\s,;'"\[\]()]+(?:\s*(?:s|sec|seconds)\b)?)"""
 )
+_SETTING_AFTER_SCRIPT_RE = re.compile(_SETTING_AFTER_SCRIPT, re.IGNORECASE)
+_SETTINGS_TAIL_RE = re.compile(r"""(?P<quote>['"])(?P<settings>(?:%s)+)[\s.]*\Z""" % re.sub(
+    r'\((?!\?)', '(?:', _SETTING_AFTER_SCRIPT), re.IGNORECASE)
+_LIMIT_SECONDS_RE = re.compile(r'(\d+(?:\.\d+)?)\s*(?:s|sec|seconds)?', re.IGNORECASE)
 
 
-def _split_limit_tail(request_text, aliases):
-    """``script='several lines', timeout='900'``: the limit is not part of the script.
+def _split_settings_tail(request_text, config):
+    """``script='several lines', execute_forked_window=true, timeout='900'``.
 
-    A quoted value of several lines stays open until the end of the request, so a
-    limit written after it would become the last words of the script. Returns
-    ``(request without the limit, (config key, value) or None)``.
+    A quoted value of several lines stays open until the end of the request, so the
+    settings written after it would become the last words of the script, and they would
+    be lost. Only settings that the agent really has are taken out; anything else stays
+    in the script. Returns ``(request without them, {config key: value})``.
     """
-    key = (aliases or {}).get('timeout')
-    if not key or not isinstance(request_text, str) or '\n' not in request_text:
-        return request_text, None
-    match = _LIMIT_TAIL_RE.search(request_text)
-    if not match:
-        return request_text, None
-    seconds = float(match['seconds'])
-    return request_text[:match.start()] + match['quote'], (key, int(seconds) if seconds.is_integer() else seconds)
+    limit_key = (_timeout_alias(config) or {}).get('timeout')
+    if not limit_key or not isinstance(request_text, str) or '\n' not in request_text:
+        return request_text, {}
+    # The settings are the last words, after the last line of the script.
+    for quote in re.finditer(r"""['"](?=\s*[,;])""", request_text):
+        tail = _SETTINGS_TAIL_RE.match(request_text, quote.start())
+        if not tail or '\n' not in request_text[:quote.start()]:
+            continue
+        found = {}
+        for name, written in _SETTING_AFTER_SCRIPT_RE.findall(tail['settings']):
+            name = name.lower()
+            key = limit_key if name in ('timeout', 'command_timeout_seconds', 'command_timeout') else name
+            if _is_flow_only_param_name(name):
+                continue
+            if key not in config or isinstance(config[key], dict):
+                found = None
+                break
+            value = _coerce_assignment_value(written)
+            if key == limit_key:
+                seconds = _LIMIT_SECONDS_RE.fullmatch(str(value).strip())
+                if not seconds:
+                    found = None
+                    break
+                value = float(seconds[1])
+                value = int(value) if value.is_integer() else value
+            found[key] = value
+        if found is not None:
+            return request_text[:quote.start()] + tail['quote'], found
+    return request_text, {}
 
 
 def _apply_requested_assignments_to_config(config, request_text, *, aliases=None):
@@ -3221,12 +3246,11 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
         _pqc_assignment_request(spec.template_dir, str(request)) if config_overrides is None else ""
     )
 
-    limit_after_script, request_as_written = None, str(request)
+    settings_after_script, request_as_written = {}, str(request)
     if config_overrides is None:
-        limit_aliases = _timeout_alias(runtime_config)
-        request, limit_after_script = _split_limit_tail(str(request), limit_aliases)
-        if limit_after_script:
-            assignment_request, _ = _split_limit_tail(assignment_request, limit_aliases)
+        request, settings_after_script = _split_settings_tail(str(request), runtime_config)
+        if settings_after_script:
+            assignment_request, _ = _split_settings_tail(assignment_request, runtime_config)
 
     if spec.template_dir == "torrenter":
         from .agents.torrenter.contract import validated
@@ -3263,8 +3287,7 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
             "error_kind": "request",
             "runtime_dir": runtime_dir,
         })
-    if limit_after_script:
-        runtime_config[limit_after_script[0]] = limit_after_script[1]
+    runtime_config.update(settings_after_script)
     logger.info("[tools._launch_wrapped_chat_agent] Config assignments applied OK, notes: %s", assignment_notes)
     prose_notes = (
         [] if config_overrides is not None
@@ -5379,7 +5402,7 @@ def _run_wait_interruption() -> str:
 def _run_gave_up(run, spec) -> str:
     """Look at an unfinished run: ``no_sign_of_life`` / ``total_limit``, or an empty string."""
     hang_seconds, total_seconds = _run_wait_limits(spec)
-    watch = run_liveness.watch_for(run)
+    watch = run_liveness.watch_for(run, runs_a_script=getattr(spec, "runs_a_script", False))
     silent = watch.silent_seconds(getattr(run, "pid", None), limit=hang_seconds,
                                   request=get_request_state("cancel_run_epoch"))
     if hang_seconds and silent >= hang_seconds:

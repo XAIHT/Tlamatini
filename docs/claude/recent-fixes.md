@@ -10,6 +10,51 @@
 
 > Latest released version: **[v2.5.1](../changes/2026-12-31-v2.5.1.md)**.
 
+## 2026-12-31 — The time limits and the hang check are exact for long scripts and copies
+
+Found with loops and file copies of several minutes in Executer and Pythonxer, alone and inside a running Tlamatini.
+
+**A run that finished at its limit was reported as timed out.** The window had written its result, but the agent looked only at the clock. A result file that Windows had just created could also be read while it was still empty.
+
+**The program was stopped late.** Closing the whole tree searched every process of the computer several times, so the stop came 4 seconds late, and up to 12 on a busy computer. A process number that Windows had given to another program could also be taken for a child.
+
+**Text was lost.** Python keeps its output in memory, so a stopped script left nothing in the log.
+
+**A working script was called stuck.** A loop that prints a short line now and then uses almost no processor and moves almost no data. After three minutes the chat stopped waiting for it.
+
+**A quiet shell inside a working script was closed.** The watchdog ended it after about 195 seconds, and the agent reported success.
+
+**One chat closed the script of another.** The clean-up after each answer closed a Pythonxer script that was still running for another chat.
+
+**Settings after a script were lost.** With a script of several lines, a limit written after it became part of the script.
+
+**Keep these rules:**
+
+1. `_stop_tree` accepts a child only when it started after its parent, and never the agent itself. `taskkill /T` is only the fallback.
+2. In a window run, look for the result first and at the clock second, and once more after stopping. Read the result file with `_read_exit_code`, which waits up to 2 seconds for its content.
+3. Scripts run with `_script_environment()`, which makes Python write its text at once.
+4. Pythonxer collects the output in files and returns when the script ends. A program that the script leaves open does not hold the agent.
+5. An agent that runs the user's script has `runs_a_script=True` in its `ChatWrappedAgentSpec`. For it, one printed line is a sign of life. Other agents keep the higher thresholds.
+6. The watchdog leaves alone a shell that belongs to a long-running agent script. The agent's own time limit ends it.
+7. The clean-up after an answer leaves alone the children of any agent that is still running, also in another chat.
+8. `tools._split_settings_tail` replaces `_split_limit_tail`. It takes out only settings that exist in the agent's `config.yaml`.
+
+Tests: `test_shared_time_limits`, `test_run_liveness`, `test_command_watchdog` and `test_orphan_reaper`.
+
+## 2026-12-31 — The chat no longer closes a running flow, and Undo right after Delete is safe
+
+**The chat closed a running flow.** After each answer the clean-up in `orphan_reaper.py` closed any program of the agents' pools that the chat had not started. The agents of a flow running in the Agentic Control Panel are not the chat's, so the flow stopped halfway with no message. The clean-up now leaves an agent alone when the `agent.pid` in its folder names it, when it started less than 30 seconds ago, or when it is a child of such an agent. The clean-up at shutdown still closes everything.
+
+**Undo right after Delete could fail.** The page asked the server to delete the folder and to prepare it again at the same time, so the server could answer 500 or leave the agent without its files.
+
+**Keep these rules:**
+
+1. Deleting and preparing an agent's folder go through `views._pool_dir_lock`, one at a time per folder. Remove a folder with `_remove_pool_dir`, which waits up to 3 seconds for a file that Windows still holds.
+2. The page waits for a dropped agent to be ready (`ACP.deploying`) before it deletes it.
+3. An Undo that fails says so and can be tried again. An agent without its files or its settings must not look restored.
+
+Tests: `test_orphan_reaper.RunningFlowAgentTests` and `test_flow_undo_race`.
+
 ## 2026-12-31 — At the time limit the whole program stops, and the limits are shared (v2.5.1)
 
 `subprocess.run(timeout=…)` on Windows ends only the first process. Its children lived on after the run was reported as failed, and with a pipe still open the agent could wait far beyond its limit. Every agent that runs a program now uses the same helper block, and the limits are three general entries in `config.json`.
@@ -22,7 +67,7 @@
 4. SQLer and Mongoxer have no program to stop: `_call_with_limit` ends the agent itself, after it starts the next agents.
 5. The scans of Nmapper and Discoverer keep their own runner (`OOB_shift_reaper`): a scan that writes may go on, a silent one is stopped.
 6. `chat_agent_run_wait_hang_seconds` and `chat_agent_run_wait_max_seconds` are how long the chat waits. They stop nothing.
-7. Mongoxer writes its log inside its own run folder. The log used to land beside it, so the chat never read the error and the row was green. A limit written after a script of several lines is split off in `tools._split_limit_tail`; keep it before the assignments are read.
+7. Mongoxer writes its log inside its own run folder. The log used to land beside it, so the chat never read the error and the row was green. A limit written after a script of several lines is split off in `tools._split_settings_tail`; keep it before the assignments are read.
 8. In a flow the folder has a number and the script does not (`sleeper_3/sleeper.py`). SQLer and Mongoxer looked for `sleeper_3.py`, so the next agent never ran and nothing said so. Pinned by `test_every_agent_finds_the_next_agent_of_a_flow`.
 
 Tests: `test_shared_time_limits`, and the visible `scripts/time_limits_panels_visible.py` in the chat and both panels.

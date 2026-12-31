@@ -31,6 +31,9 @@ class ChatWrappedAgentSpec:
     # the user), so silence does not mean that it is stuck.
     runs_until_stopped: bool = False
     quiet_while_waiting: bool = False
+    # ``runs_a_script``: it runs the user's own command or script, so anything that program
+    # does, even printing one short line, shows that it is not stuck.
+    runs_a_script: bool = False
     # Fields whose value MUST reach the agent BYTE-FOR-BYTE (Angela 2026-08-11).
     # The shared request parser is tuned for shell/SQL payloads: it collapses
     # ``\\`` -> ``\`` and doubled quotes. That is catastrophic for LaTeX (EVERY
@@ -158,6 +161,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
     ChatWrappedAgentSpec(
         key="executer",
         template_dir="executer",
+        runs_a_script=True,
         tool_name="chat_agent_executer",
         tool_description="Chat-Agent-Executer",
         display_name="Executer",
@@ -213,6 +217,7 @@ WRAPPED_CHAT_AGENT_SPECS: tuple[ChatWrappedAgentSpec, ...] = (
     ChatWrappedAgentSpec(
         key="pythonxer",
         template_dir="pythonxer",
+        runs_a_script=True,
         tool_name="chat_agent_pythonxer",
         tool_description="Chat-Agent-Pythonxer",
         display_name="Pythonxer",

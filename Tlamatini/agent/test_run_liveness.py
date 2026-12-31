@@ -95,6 +95,27 @@ class RunWatchTests(unittest.TestCase):
             silent = self._look(watch, 2)
         self.assertAlmostEqual(silent, 180.0)
 
+    def test_a_script_that_prints_one_short_line_is_alive(self):
+        watch = self._watch(Sample({PID: (1.0, 0.0)}, operations={5000: 0}))
+        watch._runs_a_script = True
+        for step in range(200):
+            self.sample = Sample({PID: (1.0, 0.0)}, operations={5000: step // 10})
+            self.assertLess(self._look(watch, 2), 40)
+
+    def test_a_script_that_only_waits_is_still_silent(self):
+        watch = self._watch(Sample({PID: (1.0, 0.0)}, operations={5000: 7}))
+        watch._runs_a_script = True
+        self.assertAlmostEqual([self._look(watch, 2) for _ in range(90)][-1], 180.0)
+
+    def test_only_the_agents_that_run_a_script_are_measured_this_way(self):
+        watch = self._watch(Sample({PID: (1.0, 0.0)}, operations={5000: 0}))
+        for step in range(90):
+            self.sample = Sample({PID: (1.0, 0.0)}, operations={5000: step})
+            silent = self._look(watch, 2)
+        self.assertAlmostEqual(silent, 180.0)
+        self.assertEqual({spec.key for spec in WRAPPED_CHAT_AGENT_SPECS if spec.runs_a_script},
+                         {'executer', 'pythonxer'})
+
     def test_what_cannot_be_measured_is_never_called_silent(self):
         watch = self._watch(None)
         for _ in range(200):

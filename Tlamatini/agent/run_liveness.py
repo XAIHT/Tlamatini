@@ -13,6 +13,8 @@ WHAT COUNTS AS A SIGN OF LIFE
 -----------------------------
 * its log file grew or changed;
 * its process, or a child of it, used the processor, moved data, started or ended;
+* for the agents that run the user's own script (Executer, Pythonxer): the script did
+  anything at all, even print one short line. A program that only waits does nothing;
 * a program on THIS computer that it is talking to is working.  An agent that
   waits for a slow local model is completely silent itself: the work happens in
   Ollama, on the other end of its connection.
@@ -52,12 +54,15 @@ Usage = Dict[int, Tuple[float, float]]
 class Sample:
     """What the agent's tree, and the local programs it talks to, have used so far."""
 
-    __slots__ = ("tree", "helpers", "talks_to_us")
+    __slots__ = ("tree", "helpers", "talks_to_us", "operations")
 
-    def __init__(self, tree: Usage, helpers: Optional[Usage] = None, talks_to_us: bool = False):
+    def __init__(self, tree: Usage, helpers: Optional[Usage] = None, talks_to_us: bool = False,
+                 operations: Optional[Dict[int, int]] = None):
         self.tree = tree
         self.helpers = helpers or {}
         self.talks_to_us = talks_to_us
+        #: {pid: reads, writes and other operations} of the programs the agent runs.
+        self.operations = operations or {}
 
 
 def _usage(process: Any) -> Optional[Tuple[float, float]]:
@@ -91,6 +96,20 @@ def _tree_usage(pid: int) -> Usage:
         usage = _usage(process)
         if usage is not None:
             found[process.pid] = usage
+    return found
+
+
+def _script_operations(pid: int) -> Dict[int, int]:
+    """Operations of the programs below the agent. Printing one line is one operation;
+    a program that sleeps or waits for the keyboard makes none."""
+    found: Dict[int, int] = {}
+    for child in psutil.Process(pid).children(recursive=True):
+        try:
+            io = child.io_counters()
+            found[child.pid] = (int(getattr(io, "read_count", 0)) + int(getattr(io, "write_count", 0))
+                                + int(getattr(io, "other_count", 0)))
+        except Exception:
+            continue
     return found
 
 
@@ -141,7 +160,11 @@ def take_sample(pid: Optional[int]) -> Optional[Sample]:
         helpers, talks_to_us = _local_helpers(tree)
     except Exception:
         helpers, talks_to_us = {}, False
-    return Sample(tree, helpers, talks_to_us)
+    try:
+        operations = _script_operations(int(pid))
+    except Exception:
+        operations = {}
+    return Sample(tree, helpers, talks_to_us, operations)
 
 
 def _worked(before: Usage, after: Usage, seconds: float) -> bool:
@@ -156,8 +179,11 @@ def _worked(before: Usage, after: Usage, seconds: float) -> bool:
     return cpu >= CPU_SECONDS_PER_WINDOW * share or moved >= IO_BYTES_PER_WINDOW * share
 
 
-def made_progress(before: Sample, after: Sample, seconds: float) -> bool:
+def made_progress(before: Sample, after: Sample, seconds: float, *, runs_a_script: bool = False) -> bool:
     """Did anything happen between the two samples?"""
+    if runs_a_script and any(count > before.operations.get(pid, count)
+                             for pid, count in after.operations.items()):
+        return True
     if after.talks_to_us:
         # It is waiting for an answer of Tlamatini's own process (a visible terminal, for
         # example), which has its own check for commands that hang.
@@ -173,7 +199,9 @@ class RunWatch:
     def __init__(self, log_path: str = "", *,
                  sampler: Callable[[Optional[int]], Optional[Sample]] = take_sample,
                  clock: Callable[[], float] = time.monotonic,
-                 window: float = WINDOW_SECONDS):
+                 window: float = WINDOW_SECONDS,
+                 runs_a_script: bool = False):
+        self._runs_a_script = runs_a_script
         self._log_path = log_path or ""
         self._sampler = sampler
         self._clock = clock
@@ -217,7 +245,8 @@ class RunWatch:
         if elapsed >= self._window or (limit and elapsed > 0 and now - self._last_sign >= limit):
             sample = self._sampler(pid)
             if sample is None or (self._base is not None
-                                  and made_progress(self._base, sample, elapsed)):
+                                  and made_progress(self._base, sample, elapsed,
+                                                    runs_a_script=self._runs_a_script)):
                 self._last_sign = now
             self._base, self._base_at = sample, now
         return max(0.0, now - self._last_sign)
@@ -227,13 +256,13 @@ _WATCHES: "OrderedDict[str, RunWatch]" = OrderedDict()
 _LOCK = threading.Lock()
 
 
-def watch_for(run: Any) -> RunWatch:
+def watch_for(run: Any, *, runs_a_script: bool = False) -> RunWatch:
     """The watch of this run; the same one for every wait on it."""
     key = str(getattr(run, "runId", "") or "")
     with _LOCK:
         watch = _WATCHES.get(key)
         if watch is None:
-            watch = RunWatch(str(getattr(run, "logPath", "") or ""))
+            watch = RunWatch(str(getattr(run, "logPath", "") or ""), runs_a_script=runs_a_script)
             _WATCHES[key] = watch
             while len(_WATCHES) > _MAX_WATCHES:
                 _WATCHES.popitem(last=False)

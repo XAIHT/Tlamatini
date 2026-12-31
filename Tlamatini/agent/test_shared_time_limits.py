@@ -13,9 +13,11 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import psutil
 import yaml
@@ -120,17 +122,28 @@ class SharedLimitSourceTests(SimpleTestCase):
             self.assertEqual(float(config[key]), 45.0, name)
         self.assertIsNone(tools._timeout_alias({'timeout': 30, 'command_timeout': 300}))
 
-    def test_a_limit_after_a_script_of_several_lines_is_not_part_of_the_script(self):
+    def test_settings_after_a_script_of_several_lines_are_not_part_of_the_script(self):
         from agent import tools
-        aliases = {'timeout': 'command_timeout_seconds'}
-        written = "Run Pythonxer with script='import os\nprint(1)\n', timeout='900'"
-        text, limit = tools._split_limit_tail(written, aliases)
-        self.assertEqual(limit, ('command_timeout_seconds', 900))
-        self.assertEqual(text, "Run Pythonxer with script='import os\nprint(1)\n'")
+        agents = {name: yaml.safe_load((AGENTS / name / 'config.yaml').read_text(encoding='utf-8'))
+                  for name in ('executer', 'pythonxer')}
+        script = "script='import os\nprint(1)\n'"
+        limit = 'command_timeout_seconds'
+        for name, tail, expected in (
+                ('pythonxer', ", timeout='900'", {limit: 900}),
+                ('pythonxer', ", timeout=2.5 seconds.", {limit: 2.5}),
+                ('pythonxer', ', execute_forked_window=true', {'execute_forked_window': True}),
+                ('executer', ", execute_forked_window=true, timeout='900'", {'execute_forked_window': True, limit: 900}),
+                ('executer', "; timeout='900', and non_blocking=false", {limit: 900, 'non_blocking': False}),
+                ('pythonxer', ', ruff_blocking=false', {'ruff_blocking': False})):
+            with self.subTest(agent=name, tail=tail):
+                self.assertEqual(tools._split_settings_tail(f'Run it with {script}{tail}', agents[name]),
+                                 (f'Run it with {script}', expected))
         for untouched in ("Run Executer with script='dir', timeout='900'", "script='a\ntimeout=5\nb'",
-                          "script='a\nb', other='900'"):
-            self.assertEqual(tools._split_limit_tail(untouched, aliases), (untouched, None))
-        self.assertEqual(tools._split_limit_tail(written, None), (written, None))
+                          "script='a\nb', other='900'", "script='a\nb', execute_forked_window=true, other=1",
+                          "script='a\nb', timeout='soon'", "script='a = \"x\"\nf(\"b\", timeout=5)\n'"):
+            with self.subTest(untouched=untouched):
+                self.assertEqual(tools._split_settings_tail(untouched, agents['executer']), (untouched, {}))
+        self.assertEqual(tools._split_settings_tail(script + ', script=1', {'script': ''}), (script + ', script=1', {}))
 
     def test_every_agent_that_stops_a_program_keeps_what_it_wrote(self):
         for name in ('de_compresser', 'j_decompiler', 'gitter', 'dockerer', 'kuberneter', 'ssher', 'scper'):
@@ -192,6 +205,37 @@ class SharedLimitValueTests(SimpleTestCase):
             self.assertEqual(self.limit(None, wrong), 300, repr(wrong))
         self.assertEqual(self.limit(None, '{broken'), 300)
         self.assertEqual(self.limit(None, '\ufeff{"entry": 41}'), 41)
+
+    def test_an_unrelated_program_with_a_reused_number_is_never_closed(self):
+        """Windows gives old numbers to new programs. An older program cannot be a child."""
+        wait = [sys.executable, '-c', 'import time; time.sleep(60)']
+        stranger = subprocess.Popen(wait)
+        self.addCleanup(stranger.wait)
+        self.addCleanup(stranger.kill)
+        time.sleep(1.0)
+        program = subprocess.Popen(wait)
+        with mock.patch.object(psutil, '_ppid_map', return_value={stranger.pid: program.pid}):
+            self.namespace['_stop_tree'](program)
+        self.assertIsNotNone(program.poll())
+        self.assertIsNone(stranger.poll())
+
+    def test_the_result_of_a_window_is_read_after_it_is_written(self):
+        """The file exists a moment before its number does."""
+        for name in ('executer', 'pythonxer'):
+            source = (AGENTS / name / (name + '.py')).read_text(encoding='utf-8')
+            part = next(n for n in ast.parse(source).body
+                        if isinstance(n, ast.FunctionDef) and n.name == '_read_exit_code')
+            space = {'os': os, 're': re, 'time': time}
+            exec(ast.get_source_segment(source, part), space)
+            result = self.home / f'{name}.txt'
+            result.write_text('')
+            late = threading.Timer(0.4, result.write_text, args=('3',))
+            late.start()
+            with self.subTest(agent=name):
+                self.assertEqual(space['_read_exit_code'](str(result)), 3)
+                result.write_text('')
+                self.assertIsNone(space['_read_exit_code'](str(result), 0.2))
+            late.join()
 
     def test_one_week_is_the_longest(self):
         self.assertEqual(self.limit(9_999_999, 40), 604800)
@@ -312,6 +356,25 @@ class RealAgentLimitTests(SimpleTestCase):
             'pythonxer', {'script': self.script(), 'command_timeout_seconds': 2}, general=50), seconds=2)
         self.assert_stopped('pythonxer window', self.run_agent(
             'pythonxer', {'script': self.script(), 'execute_forked_window': True}))
+
+    def test_text_written_by_a_python_script_is_kept_when_it_is_stopped(self):
+        script = 'import time\nprint("half the work is written")\ntime.sleep(120)\n'
+        (self.programs / 'waits.py').write_text(script, encoding='utf-8')
+        command = f'"{sys.executable}" "{self.programs / "waits.py"}"'
+        for name, settings in (('pythonxer', {'script': script}), ('executer', {'script': command})):
+            with self.subTest(agent=name):
+                result = self.run_agent(name, settings)
+                self.assertIn('timed out (3s limit)', result['log'])
+                self.assertIn('half the work is written', result['log'].split('timed out')[0])
+
+    def test_a_program_that_the_script_leaves_open_does_not_hold_the_agent(self):
+        fake = self.programs / 'fake.exe'
+        script = (f'import subprocess\nsubprocess.Popen([r"{fake}"], creationflags=8)\n'
+                  'print("the script ended")\n')
+        result = self.run_agent('pythonxer', {'script': script}, general=30)
+        self.assertLess(result['seconds'], 20)
+        self.assertIn('the script ended', result['log'])
+        self.assertNotIn('timed out', result['log'])
 
     def test_sqler_and_mongoxer(self):
         quiet = 'import time\ntime.sleep(120)\n'

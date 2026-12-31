@@ -539,22 +539,8 @@ async function createCanvasItem(clientX, clientY, textContent) {
     updateCanvasContentSize();
     updateSaveButtonState();
 
-    // Deploy agent template to pool directory
-    try {
-        const response = await fetch(`/agent/deploy_agent_template/${newItem.id}/`, {
-            method: 'POST', headers: getHeaders(), credentials: 'same-origin'
-        });
-        if (response.ok) {
-            const result = await response.json();
-            console.log(`--- Deployed agent template ${newItem.id} to pool:`, result.path);
-        } else {
-            console.error(`--- Failed to deploy agent template ${newItem.id}:`, response.statusText);
-        }
-    } catch (error) {
-        console.error(`--- Error deploying agent template ${newItem.id}:`, error);
-    }
-
-    // Record undo action for item creation
+    // Record undo action for item creation, before the server prepares the agent:
+    // an Undo pressed in that second must undo this drop, not the change before it.
     const itemState = captureItemState(newItem);
     undoManager.record({
         type: 'ADD_ITEM',
@@ -562,8 +548,30 @@ async function createCanvasItem(clientX, clientY, textContent) {
         undo: async function () { await deleteCanvasItemWithoutUndo(this.data.id); },
         redo: async function () { await recreateCanvasItem(this.data); }
     });
-
     markDirty();
+
+    // Deploy agent template to pool directory. Delete and Undo wait for it (whenDeployed).
+    const deploying = deployDroppedItem(newItem.id);
+    ACP.deploying.set(newItem.id, deploying);
+    await deploying;
+    ACP.deploying.delete(newItem.id);
+}
+
+/** Ask the server to prepare a dropped agent. Never rejects. */
+async function deployDroppedItem(itemId) {
+    try {
+        const response = await fetch(`/agent/deploy_agent_template/${itemId}/`, {
+            method: 'POST', headers: getHeaders(), credentials: 'same-origin'
+        });
+        if (response.ok) {
+            const result = await response.json();
+            console.log(`--- Deployed agent template ${itemId} to pool:`, result.path);
+        } else {
+            console.error(`--- Failed to deploy agent template ${itemId}:`, response.statusText);
+        }
+    } catch (error) {
+        console.error(`--- Error deploying agent template ${itemId}:`, error);
+    }
 }
 
 /**

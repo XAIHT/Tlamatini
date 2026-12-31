@@ -24,6 +24,7 @@ from django.views.decorators.http import require_POST
 import shutil
 import psutil
 import threading
+from contextlib import contextmanager
 import traceback
 import yaml
 import subprocess
@@ -527,6 +528,31 @@ def clear_all_agent_logs_view(request):
             'message': str(e)
         }), content_type='application/json', status=500)
 
+# Preparing an agent's folder takes about a second. Deleting the same agent in that second
+# used to remove the folder while it was being written, and the agent was left broken.
+_POOL_DIR_LOCKS = {}
+
+
+@contextmanager
+def _pool_dir_lock(path):
+    """Let one request at a time create or remove the folder of one agent."""
+    with _POOL_DIR_LOCKS.setdefault(os.path.normcase(os.path.abspath(path)), threading.Lock()):
+        yield
+
+
+def _remove_pool_dir(path):
+    """Remove an agent's folder. Windows can hold a file for a moment, so try for about 3 s."""
+    for wait in (0.1, 0.2, 0.4, 0.8, 1.5, None):
+        try:
+            shutil.rmtree(path)
+        except OSError:
+            if wait is None and os.path.exists(path):
+                raise
+        if wait is None or not os.path.exists(path):
+            return
+        time.sleep(wait)
+
+
 @login_required
 def delete_agent_pool_dir_view(request, agent_name):
     """
@@ -564,8 +590,11 @@ def delete_agent_pool_dir_view(request, agent_name):
         
         target_dir = os.path.join(pool_base_path, pool_folder_name)
         
-        if os.path.exists(target_dir) and os.path.isdir(target_dir):
-            shutil.rmtree(target_dir)
+        with _pool_dir_lock(target_dir):
+            existed = os.path.isdir(target_dir)
+            if existed:
+                _remove_pool_dir(target_dir)
+        if existed:
             return HttpResponse(json.dumps({
                 'status': 'success', 
                 'deleted': True, 
@@ -1011,13 +1040,14 @@ def deploy_agent_template_view(request, agent_name):
                               content_type='application/json', status=404)
         
         # Copy directory (overwrite if exists)
-        if os.path.exists(pool_dir):
-            print(f"[DEPLOY] Pool dir exists, removing: {pool_dir}")
-            shutil.rmtree(pool_dir)
-        
-        print(f"[DEPLOY] Copying {source_dir} -> {pool_dir}")
-        shutil.copytree(source_dir, pool_dir)
-        write_runtime_knowledge(pool_dir, base_folder_name)
+        with _pool_dir_lock(pool_dir):
+            if os.path.exists(pool_dir):
+                print(f"[DEPLOY] Pool dir exists, removing: {pool_dir}")
+                _remove_pool_dir(pool_dir)
+
+            print(f"[DEPLOY] Copying {source_dir} -> {pool_dir}")
+            shutil.copytree(source_dir, pool_dir)
+            write_runtime_knowledge(pool_dir, base_folder_name)
         print(f"[DEPLOY] SUCCESS: Copied to {pool_dir}")
         
         # For monitor_log agents, update the logfile_path in config.yaml

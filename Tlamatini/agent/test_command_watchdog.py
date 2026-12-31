@@ -205,6 +205,21 @@ class CommandWatchdogUnitTests(unittest.TestCase):
         self.assertIn(105, stalled_phase)
         self.assertTrue(ps.killed)
 
+    def test_a_quiet_shell_of_a_running_script_is_left_alone(self):
+        """Its script declares a long job and has its own time limit."""
+        for line, closed in (("python -X tlamatini_long_running script.py", False),
+                             ("cmd /c title TLAMATINI_KEEP_CONSOLE_ALIVE", False), ("python other.py", True)):
+            clock = _Clock()
+            shell, script, agent = (_FakeProc(n, name) for n, name in
+                                    ((101, "powershell.exe"), (102, "python.exe"), (103, "python.exe")))
+            shell.cmdline, script.cmdline, agent.cmdline = (lambda: []), (lambda line=line: line.split()), (lambda: [])
+            shell.parent, script.parent, agent.parent = (lambda: script), (lambda: agent), (lambda: None)
+            wd, killed = _make_wd(lambda shell=shell: [shell], clock, hang_grace_seconds=30.0)
+            wd.scan_and_reap()
+            _run_ticks(wd, clock, 4)
+            with self.subTest(started_by=line):
+                self.assertEqual(101 in killed, closed)
+
     def test_not_killed_before_grace_even_if_idle(self):
         """Idle but still within the grace window → never killed yet."""
         clock = _Clock()

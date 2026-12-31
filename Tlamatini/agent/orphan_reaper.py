@@ -111,6 +111,11 @@ _REAPABLE_CONSOLE_HOSTS = frozenset({
 # pool path), never by name.
 
 
+# A flow agent writes its ``agent.pid`` a moment after it starts. Until then its age
+# is the only sign that it is new and not a leftover.
+_FLOW_AGENT_START_SECONDS = 30.0
+
+
 @dataclass
 class ReapResult:
     """Result of one reap sweep."""
@@ -249,6 +254,69 @@ def _tracked_running_pids() -> Set[int]:
     except Exception:  # noqa: BLE001 — fail-open
         pass
     return pids
+
+
+def _flow_agent_folder(proc, pool_fragments: List[str]) -> Optional[str]:
+    """Folder of the control-panel agent that *proc* runs from, or None.
+
+    A flow agent runs from ``agents/pools/<session>/<agent>/``. The chat's own
+    runs live in ``agents/pools/_chat_runs_/`` and are tracked in the database.
+    """
+    try:
+        args = proc.cmdline()
+    except Exception:  # noqa: BLE001
+        return None
+    for arg in args:
+        for fragment in pool_fragments:
+            start = arg.find(fragment)
+            if start < 0:
+                continue
+            tail = arg[start + len(fragment):].replace("\\", "/").strip("/")
+            parts = [part for part in tail.split("/") if part]
+            if len(parts) < 2 or parts[0] == "_chat_runs_":
+                continue
+            return os.path.join(arg[start:start + len(fragment)], parts[0], parts[1])
+    return None
+
+
+def _is_running_flow_agent(proc, pid: int, ppid_by_pid: dict,
+                           pool_fragments: List[str], running: Set[int] = frozenset()) -> bool:
+    """True when *proc* belongs to a flow that is running in the control panel.
+
+    The page, or the agent before it, starts a flow agent, so no database row
+    names it. Its own folder does: the agent writes its pid to ``agent.pid`` and
+    removes the file when it ends. A chat answer that ended while a flow was
+    running used to close that flow's agents as leftovers.
+
+    A process is spared when its folder names it, when it was started by an agent
+    that is spared, or when it is so new that it has not written its file yet.
+    Anything else in the pool is a real leftover and is still closed.
+
+    *running* holds the agents that another chat request is still running. Their
+    scripts are spared too: when one chat answered, the script of another was closed.
+    """
+    import psutil
+
+    try:
+        folder = _flow_agent_folder(proc, pool_fragments)
+        if folder and (
+            _runtime_agent_pid(folder) == pid
+            or time.time() - proc.create_time() < _FLOW_AGENT_START_SECONDS
+        ):
+            return True
+        parent = ppid_by_pid.get(pid)
+        for _step in range(8):
+            if not parent or parent not in ppid_by_pid:
+                return False
+            if parent in running:
+                return True
+            folder = _flow_agent_folder(psutil.Process(parent), pool_fragments)
+            if folder and _runtime_agent_pid(folder) == parent:
+                return True
+            parent = ppid_by_pid.get(parent)
+    except Exception:  # noqa: BLE001 — a doubt here must not stop the sweep
+        pass
+    return False
 
 
 def _safe_name(proc) -> str:
@@ -763,8 +831,10 @@ def reap_orphans(
     # hours) must survive every sweep below — reaping one truncates the audio
     # the instant the Multi-Turn request finishes. The shutdown sweep opts
     # out (protect_running_tracked=False) so nothing is orphaned at app exit.
+    running_pids: Set[int] = set()
     if protect_running_tracked:
-        protected_pids |= _tracked_running_pids()
+        running_pids = _tracked_running_pids()
+        protected_pids |= running_pids
 
     pool_fragments = _pool_path_fragments() if include_pool_scan else []
 
@@ -846,6 +916,13 @@ def reap_orphans(
                     pool_match = bool(cmd and any(frag in cmd for frag in pool_fragments))
 
                 if not (conhost_orphan or pool_match):
+                    continue
+
+                # The agents of a flow that is running in the Agentic Control Panel are
+                # not leftovers of this chat answer. The shutdown sweep still closes them.
+                if pool_match and protect_running_tracked and _is_running_flow_agent(
+                    proc, pid, _ppids, pool_fragments, running_pids,
+                ):
                     continue
 
                 # A FORKED FOREGROUND window (any agent's visible console — the

@@ -319,6 +319,167 @@ class RunningMediaAgentProtectionTests(TestCase):
         self.assertIsNotNone(proc.poll())
 
 
+@unittest.skipUnless(_HAVE_PSUTIL, "psutil required")
+class RunningFlowAgentTests(TestCase):
+    """A chat answer must not close the agents of a flow that is still running.
+
+    The control panel starts its agents itself, so no database row names them; the
+    sweep after every chat answer took them for leftovers and closed them.
+    """
+
+    CODE = "import time; time.sleep(60)"
+
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        pools = orphan._pool_path_fragments()[0]
+        os.makedirs(pools, exist_ok=True)
+        self.session = tempfile.mkdtemp(prefix="unit-flow-", dir=pools)
+        self.addCleanup(shutil.rmtree, self.session, True)
+        self.procs = []
+        self.addCleanup(self._stop_all)
+
+    def _stop_all(self):
+        import psutil
+
+        for proc in self.procs:
+            try:
+                for child in psutil.Process(proc.pid).children(recursive=True):
+                    child.kill()
+            except psutil.Error:
+                pass
+            proc.kill()
+            proc.wait(timeout=10)
+
+    def _agent(self, name, *, pid_file=True, code=None):
+        import subprocess
+        import sys
+
+        folder = os.path.join(self.session, name)
+        os.makedirs(folder)
+        script = os.path.join(folder, name.rsplit("_", 1)[0] + ".py")
+        proc = subprocess.Popen([sys.executable, "-c", code or self.CODE, script])
+        self.procs.append(proc)
+        if pid_file:
+            with open(os.path.join(folder, "agent.pid"), "w", encoding="utf-8") as fh:
+                fh.write(str(proc.pid))
+        return proc
+
+    def _sweep(self, start_seconds=0.0, **options):
+        from unittest import mock
+
+        with mock.patch.object(orphan, "_FLOW_AGENT_START_SECONDS", start_seconds):
+            result = reap_orphans(
+                scope="unit-test:flow", include_self_tree=False, include_pool_scan=True,
+                include_console_host_sweep=False, **options)
+        return {pid for _name, pid in result.killed}
+
+    def test_a_running_flow_agent_is_left_alone(self):
+        proc = self._agent("latexer_1")
+        self.assertNotIn(proc.pid, self._sweep())
+        self.assertIsNone(proc.poll())
+
+    def test_a_program_started_by_a_flow_agent_is_left_alone(self):
+        import psutil
+        import time
+
+        helper = os.path.join(self.session, "arduiner_1", "helper.py")
+        proc = self._agent("arduiner_1", code=(
+            "import subprocess, sys, time;"
+            f"subprocess.Popen([sys.executable, '-c', {self.CODE!r}, {helper!r}]);"
+            "time.sleep(60)"))
+        children = []
+        for _try in range(100):
+            children = [p.pid for p in psutil.Process(proc.pid).children(recursive=True)
+                        if helper in " ".join(p.cmdline())]
+            if children:
+                break
+            time.sleep(0.1)
+        self.assertTrue(children, "the agent did not start its helper")
+        killed = self._sweep()
+        self.assertFalse(killed & {proc.pid, *children})
+
+    def test_an_agent_that_has_just_started_is_left_alone(self):
+        proc = self._agent("nmapper_1", pid_file=False)
+        self.assertNotIn(proc.pid, self._sweep(start_seconds=30.0))
+        self.assertIsNone(proc.poll())
+
+    def test_a_real_leftover_is_still_closed(self):
+        proc = self._agent("sleeper_1", pid_file=False)
+        self.assertIn(proc.pid, self._sweep())
+
+    def test_a_folder_that_names_another_agent_protects_nobody_else(self):
+        proc = self._agent("croner_1")
+        with open(os.path.join(self.session, "croner_1", "agent.pid"), "w",
+                  encoding="utf-8") as fh:
+            fh.write(str(os.getpid()))
+        self.assertIn(proc.pid, self._sweep())
+
+    def test_a_finished_chat_run_is_not_a_flow(self):
+        proc = self._agent("talker_1")
+        folder = orphan._flow_agent_folder(psutil.Process(proc.pid),
+                                           orphan._pool_path_fragments())
+        self.assertEqual(os.path.basename(folder), "talker_1")
+
+        class Run:
+            @staticmethod
+            def cmdline():
+                return ["python", os.path.join(orphan._pool_path_fragments()[0],
+                                               "_chat_runs_", "talker_1_ab", "talker.py")]
+
+        self.assertIsNone(orphan._flow_agent_folder(Run, orphan._pool_path_fragments()))
+
+    def _chat_run(self, code=None):
+        """An agent of a chat request, with the script it started."""
+        import shutil
+        import subprocess
+        import sys
+        import time
+
+        import psutil
+
+        folder = os.path.join(orphan._pool_path_fragments()[0], "_chat_runs_",
+                              "pythonxer_unit_" + os.path.basename(self.session))
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        script = os.path.join(folder, "script.py")
+        agent = subprocess.Popen([sys.executable, "-c", (
+            "import subprocess, sys, time;"
+            f"subprocess.Popen([sys.executable, '-c', {self.CODE!r}, {script!r}]);"
+            "time.sleep(60)"), os.path.join(folder, "pythonxer.py")])
+        self.procs.append(agent)
+        for _try in range(100):
+            scripts = [p.pid for p in psutil.Process(agent.pid).children(recursive=True)
+                       if script in " ".join(p.cmdline())]
+            if scripts:
+                return agent, scripts
+            time.sleep(0.1)
+        self.fail("the agent did not start its script")
+
+    def test_the_answer_of_one_chat_leaves_the_script_of_another_running(self):
+        from unittest import mock
+
+        agent, scripts = self._chat_run()
+        with mock.patch.object(orphan, "_tracked_running_pids", return_value={agent.pid}):
+            killed = self._sweep()
+        self.assertFalse(killed & {agent.pid, *scripts})
+
+    def test_a_script_whose_agent_is_not_running_is_still_closed(self):
+        from unittest import mock
+
+        agent, scripts = self._chat_run()
+        with mock.patch.object(orphan, "_tracked_running_pids", return_value={agent.pid}):
+            agent.kill()
+            agent.wait(timeout=10)
+            killed = self._sweep()
+        self.assertTrue(set(scripts) & killed)
+
+    def test_closing_tlamatini_still_closes_the_flow(self):
+        proc = self._agent("raiser_1")
+        self.assertIn(proc.pid, self._sweep(protect_running_tracked=False))
+
+
 class FormatSurvivorsMessageTests(unittest.TestCase):
     def test_empty_survivors_returns_none(self):
         self.assertIsNone(format_survivors_message([]))

@@ -119,25 +119,56 @@ def _shared_limit(own_value, entry, default):
 
 def _stop_tree(process):
     """Stop a program and every program it started. Never raises."""
-    victims = []
+    import time
+    known = {}
     try:
         import psutil
-        by_parent = {}
-        for item in psutil.process_iter(['pid', 'ppid', 'create_time']):
-            by_parent.setdefault(item.info['ppid'], []).append(item)
-        started = getattr(process, '_tlm_started', 0) or 0
-        pending = [process.pid]
-        seen = {process.pid, os.getpid()}
-        while pending:
-            for item in by_parent.get(pending.pop(), []):
-                if item.pid in seen or (item.info['create_time'] or 0) < started - 2:
-                    continue
-                seen.add(item.pid)
-                pending.append(item.pid)
-                victims.append(item)
+
+        def parents():
+            try:
+                return psutil._ppid_map()
+            except Exception:
+                return {item.pid: item.info['ppid'] for item in psutil.process_iter(['ppid'])}
+
+        try:
+            born = psutil.Process(process.pid).create_time()
+        except Exception:
+            born = (getattr(process, '_tlm_started', 0) or 0) - 2
+        for attempt in range(5):
+            children = {}
+            for pid, parent in parents().items():
+                children.setdefault(parent, []).append(pid)
+            known.setdefault(process.pid, born)
+            pending, found = list(known), []
+            while pending:
+                parent = pending.pop(0)
+                for pid in children.get(parent, []):
+                    if pid in known or pid == os.getpid():
+                        continue
+                    try:
+                        child = psutil.Process(pid)
+                        child_born = child.create_time()
+                    except Exception:
+                        continue
+                    # Windows uses process numbers again: a program older than its
+                    # "parent" belongs to somebody else.
+                    if child_born < known[parent] - 0.1:
+                        continue
+                    known[pid] = child_born
+                    pending.append(pid)
+                    found.append(child)
+            if attempt and not found:
+                break
+            # Parents first: a stopped script must not leave its wrapper running.
+            for victim in ([] if attempt else [process]) + found:
+                try:
+                    victim.kill()
+                except Exception:
+                    pass
+            time.sleep(0.02)
     except Exception:
         pass
-    if os.name == 'nt':
+    if not known and os.name == 'nt':
         try:
             if process.poll() is None:
                 subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)],
@@ -146,11 +177,10 @@ def _stop_tree(process):
                                creationflags=0x08000000)
         except Exception:
             pass
-    for victim in victims + [process]:
-        try:
-            victim.kill()
-        except Exception:
-            pass
+    try:
+        process.kill()
+    except Exception:
+        pass
     try:
         process.wait(timeout=5)
     except Exception:

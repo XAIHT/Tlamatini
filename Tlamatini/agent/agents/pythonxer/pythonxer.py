@@ -90,25 +90,56 @@ def _shared_limit(own_value, entry, default):
 
 def _stop_tree(process):
     """Stop a program and every program it started. Never raises."""
-    victims = []
+    import time
+    known = {}
     try:
         import psutil
-        by_parent = {}
-        for item in psutil.process_iter(['pid', 'ppid', 'create_time']):
-            by_parent.setdefault(item.info['ppid'], []).append(item)
-        started = getattr(process, '_tlm_started', 0) or 0
-        pending = [process.pid]
-        seen = {process.pid, os.getpid()}
-        while pending:
-            for item in by_parent.get(pending.pop(), []):
-                if item.pid in seen or (item.info['create_time'] or 0) < started - 2:
-                    continue
-                seen.add(item.pid)
-                pending.append(item.pid)
-                victims.append(item)
+
+        def parents():
+            try:
+                return psutil._ppid_map()
+            except Exception:
+                return {item.pid: item.info['ppid'] for item in psutil.process_iter(['ppid'])}
+
+        try:
+            born = psutil.Process(process.pid).create_time()
+        except Exception:
+            born = (getattr(process, '_tlm_started', 0) or 0) - 2
+        for attempt in range(5):
+            children = {}
+            for pid, parent in parents().items():
+                children.setdefault(parent, []).append(pid)
+            known.setdefault(process.pid, born)
+            pending, found = list(known), []
+            while pending:
+                parent = pending.pop(0)
+                for pid in children.get(parent, []):
+                    if pid in known or pid == os.getpid():
+                        continue
+                    try:
+                        child = psutil.Process(pid)
+                        child_born = child.create_time()
+                    except Exception:
+                        continue
+                    # Windows uses process numbers again: a program older than its
+                    # "parent" belongs to somebody else.
+                    if child_born < known[parent] - 0.1:
+                        continue
+                    known[pid] = child_born
+                    pending.append(pid)
+                    found.append(child)
+            if attempt and not found:
+                break
+            # Parents first: a stopped script must not leave its wrapper running.
+            for victim in ([] if attempt else [process]) + found:
+                try:
+                    victim.kill()
+                except Exception:
+                    pass
+            time.sleep(0.02)
     except Exception:
         pass
-    if os.name == 'nt':
+    if not known and os.name == 'nt':
         try:
             if process.poll() is None:
                 subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)],
@@ -117,11 +148,10 @@ def _stop_tree(process):
                                creationflags=0x08000000)
         except Exception:
             pass
-    for victim in victims + [process]:
-        try:
-            victim.kill()
-        except Exception:
-            pass
+    try:
+        process.kill()
+    except Exception:
+        pass
     try:
         process.wait(timeout=5)
     except Exception:
@@ -601,15 +631,10 @@ def execute_python_script(script_content: str, execute_forked_window: bool = Fal
             return _execute_in_forked_window(cmd, script_path)
 
         logging.info("🚀 Executing Python script...")
-        result = _run_bounded(
-            cmd,
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            errors='replace',
-            cwd=os.getcwd(),
-            timeout=_TIMEOUT
-        )
+        # The -X mark tells the command watchdog that this script has its own time
+        # limit, so a shell it starts may be quiet. Python ignores the mark.
+        cmd[-1:-1] = ['-X', 'tlamatini_long_running']
+        result = _run_script_with_capture(cmd, script_path, _TIMEOUT)
 
         # Log stdout if present
         if result.stdout:
@@ -640,6 +665,72 @@ def execute_python_script(script_content: str, execute_forked_window: bool = Fal
     except Exception as e:
         logging.error(f"❌ Script execution error: {e}")
         return False
+
+
+def _read_exit_code(path, patience=2.0):
+    """The number the window's script left, or None when there is none.
+
+    The file exists a moment before its number does, so an empty file is read again.
+    """
+    give_up = time.monotonic() + patience
+    while True:
+        try:
+            with open(path, 'r', encoding='utf-8', errors='replace') as stream:
+                number = re.search(r'-?\d+', stream.read())
+            if number:
+                return int(number.group(0))
+        except OSError:
+            pass
+        if time.monotonic() >= give_up:
+            return None
+        time.sleep(0.05)
+
+
+def _script_environment():
+    """Python scripts write at once, so nothing is lost when a script is stopped."""
+    environment = os.environ.copy()
+    environment.setdefault('PYTHONUNBUFFERED', '1')
+    return environment
+
+
+def _run_script_with_capture(cmd: list, script_path: str, timeout: float):
+    """Wait for the script, not for programs it left running with its output open.
+
+    The output goes to files in the run's folder. Pipes would make the agent wait
+    for EVERY program that inherited them, even after the script ended.
+    """
+    import tempfile
+
+    folder = os.path.dirname(os.path.abspath(script_path))
+    with tempfile.NamedTemporaryFile(mode='wb', prefix='pythonxer_stdout_', suffix='.txt',
+                                     dir=folder, delete=False) as stdout_file, \
+            tempfile.NamedTemporaryFile(mode='wb', prefix='pythonxer_stderr_', suffix='.txt',
+                                        dir=folder, delete=False) as stderr_file:
+        paths = (stdout_file.name, stderr_file.name)
+
+        def snapshot(path):
+            # Its own handle, and only up to the size of now: a program that is
+            # still writing can neither be disturbed nor keep this read going.
+            with open(path, 'rb') as stream:
+                text = stream.read(os.fstat(stream.fileno()).st_size)
+            return text.decode('utf-8', errors='replace').replace('\r\n', '\n')
+
+        expired = None
+        try:
+            result = _run_bounded(cmd, stdout=stdout_file, stderr=stderr_file,
+                                  cwd=os.getcwd(), env=_script_environment(), timeout=timeout)
+        except subprocess.TimeoutExpired as limit:
+            expired = limit
+        output, errors = snapshot(paths[0]), snapshot(paths[1])
+
+    for path in paths:
+        try:
+            os.remove(path)
+        except OSError:
+            pass  # A program the script left running still writes to it.
+    if expired is not None:
+        raise subprocess.TimeoutExpired(cmd, timeout, output=output, stderr=errors) from None
+    return subprocess.CompletedProcess(cmd, result.returncode, output, errors)
 
 
 def _resolve_command_timeout(config=None) -> float:
@@ -787,18 +878,25 @@ def _execute_in_forked_window(cmd: list, script_path: str) -> bool:
             # continues while the console stays on screen. It cannot hang
             # forever either - the wrapper's hold is BOUNDED, so the console
             # always exits in the end and `process.poll()` sees it.
-            deadline = time.time() + _TIMEOUT
+            deadline = time.monotonic() + _TIMEOUT
             while True:
+                # First the result, then the clock: a script that finished in
+                # time is never called timed out.
                 if os.path.exists(exitcode_file):
                     break
-                if time.time() >= deadline and process.poll() is None:
-                    _stop_tree(process)
-                    logging.error(f"❌ Forked window script execution timed out ({_TIMEOUT:g}s limit)")
-                    return False
                 if process.poll() is not None:
                     # Console closed before the script wrote its code.
                     break
-                time.sleep(0.25)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    _stop_tree(process)
+                    if os.path.exists(exitcode_file) and _read_exit_code(exitcode_file, 0.2) == 0:
+                        logging.info("✅ Script returned True (exit code: 0; "
+                                     "it finished exactly at its time limit)")
+                        return True
+                    logging.error(f"❌ Forked window script execution timed out ({_TIMEOUT:g}s limit)")
+                    return False
+                time.sleep(min(0.25, remaining))
         else:
             try:
                 process.wait(timeout=_TIMEOUT)
@@ -814,23 +912,15 @@ def _execute_in_forked_window(cmd: list, script_path: str) -> bool:
         # script completed (or the script never ran) — treat as True.
         script_exitcode = 0  # default: closing the window = success
         if os.path.exists(exitcode_file):
-            raw = ""
-            try:
-                with open(exitcode_file, "r") as ef:
-                    raw = ef.read()
-            except OSError as exc:
-                logging.warning(f"⚠️ Could not read the exit-code sentinel: {exc}")
-            digits = re.search(r'-?\d+', raw or "")
-            if digits:
-                script_exitcode = int(digits.group(0))
-            else:
+            script_exitcode = _read_exit_code(exitcode_file)
+            if script_exitcode is None:
                 # The sentinel EXISTS, so the script really finished - we just
                 # cannot tell HOW. Claiming success here is exactly the lie the
                 # 2026-08-13 redirection bug produced for months, so report the
                 # failure loudly instead of inventing a green result.
                 logging.error(
                     "⛔ Exit-code sentinel is unreadable "
-                    f"(content: {raw!r}) - refusing to report success."
+                    "- refusing to report success."
                 )
                 script_exitcode = 1
 

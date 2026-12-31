@@ -357,7 +357,7 @@ One agent can have another limit. In the chat, name it (`timeout='900'`, in seco
 
 At the limit, the program and everything it started are stopped, also in its own window. The run is reported as FAILED, the log names the real limit, for example `timed out (900s limit)`, and the output written before it is kept. Nmapper and Discoverer scans are different: a scan that keeps writing may run on, and one that goes silent is stopped.
 
-**What counts as a sign of life** (`agent/run_liveness.py`, psutil): the agent's log grew or changed; its process, or a child of it, used the processor (0.10 s in 15 s), moved data (64 KB in 15 s), started or ended; or a program on this computer that it is connected to is working, such as Ollama running the local model. An agent that waits for a slow model is silent itself, so the last one is what tells slow from stuck. A process that cannot be measured counts as alive, and so does an agent connected to Tlamatini herself (a visible terminal).
+**What counts as a sign of life** (`agent/run_liveness.py`, psutil): the agent's log grew or changed; its process, or a child of it, used the processor (0.10 s in 15 s), moved data (64 KB in 15 s), started or ended; or a program on this computer that it is connected to is working, such as Ollama running the local model. An agent that waits for a slow model is silent itself, so the last one is what tells slow from stuck. A process that cannot be measured counts as alive, and so does an agent connected to Tlamatini herself (a visible terminal). For an agent that runs your own script (Executer and Pythonxer), any operation of the script counts, even one printed line.
 
 | `wait_ended` | What happened | What the `message` tells the model |
 |---|---|---|

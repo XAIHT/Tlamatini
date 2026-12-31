@@ -118,6 +118,8 @@ _SHELL_NAMES = frozenset({"cmd.exe", "powershell.exe", "pwsh.exe"})
 # Shells whose launcher declared them long-running are exempt from the
 # hang test; the launcher owns the deadline.
 LONG_RUNNING_MARKERS = ("tlamatini_long_running",)
+# A visible window of an agent carries this one; its agent owns the deadline too.
+_AGENT_WINDOW_MARKERS = ("tlamatini_keep_console",)
 
 _DEFAULTS = {
     "command_watchdog_enabled": True,
@@ -254,6 +256,30 @@ def _carries_long_running_marker(proc) -> bool:
     except Exception:
         return False
     return any(m in joined for m in LONG_RUNNING_MARKERS)
+
+
+def _started_by_a_long_running_job(proc, our_pid: int) -> bool:
+    """True when a program ABOVE this shell, below Tlamatini, declared the job.
+
+    A script of Executer or Pythonxer may start its own quiet shell. That shell
+    belongs to the script, and the script already has a time limit.
+    Fail-safe: False on any error."""
+    markers = LONG_RUNNING_MARKERS + _AGENT_WINDOW_MARKERS
+    try:
+        parent = proc.parent()
+        for _ in range(12):
+            if parent is None or int(parent.pid) == our_pid:
+                return False
+            try:
+                line = " ".join(parent.cmdline() or []).lower()
+            except Exception:
+                line = ""
+            if any(marker in line for marker in markers):
+                return True
+            parent = parent.parent()
+    except Exception:
+        pass
+    return False
 
 
 def _kill_tree(proc, errors: List[str]) -> int:
@@ -435,7 +461,8 @@ class CommandWatchdog:
                 # never reap it as a hung shell, however long it sits. When the
                 # user closes it, the agent continues with the freshly-entered data.
                 continue
-            if _carries_long_running_marker(proc):
+            if (_carries_long_running_marker(proc)
+                    or _started_by_a_long_running_job(proc, self.our_pid)):
                 # Declared long-running by its launcher.
                 continue
             if pid in mcp_protected or self._has_protected_ancestor(proc, mcp_protected):

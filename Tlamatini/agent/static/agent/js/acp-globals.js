@@ -78,6 +78,7 @@ const ACP = window.ACP = {
     // Canvas data structures
     zoom: 1,
     editorBusy: false,
+    deploying: new Map(),   // nodeId -> promise, while the server prepares a dropped agent
     connections: [],        // { source, target, path, visiblePath, hitPath, inputSlot, outputSlot }
     selectedItems: new Set(), // Selected DOM elements (.canvas-item) and connection objects
     itemCounters: new Map(), // baseName -> count (for unique ID generation)
