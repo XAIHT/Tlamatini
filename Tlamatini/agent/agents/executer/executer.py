@@ -802,7 +802,7 @@ def execute_script(script_content: str, non_blocking: bool = False,
             return False
             
     except subprocess.TimeoutExpired:
-        logging.error("❌ Script execution timed out (300s limit)")
+        logging.error(f"❌ Script execution timed out ({_TIMEOUT:g}s limit)")
         return False
     except Exception as e:
         logging.error(f"❌ Script execution error: {e}")
@@ -1006,7 +1006,7 @@ def _execute_in_forked_window(script_path: str) -> bool:
                 time.sleep(0.25)
 
             if exit_code is None:
-                logging.error("❌ Forked window script execution timed out (300s limit)")
+                logging.error(f"❌ Forked window script execution timed out ({_TIMEOUT:g}s limit)")
                 return False
 
             try:
@@ -1027,7 +1027,7 @@ def _execute_in_forked_window(script_path: str) -> bool:
             return False
 
     except subprocess.TimeoutExpired:
-        logging.error("❌ Forked window script execution timed out (300s limit)")
+        logging.error(f"❌ Forked window script execution timed out ({_TIMEOUT:g}s limit)")
         try:
             process.kill()
         except Exception:

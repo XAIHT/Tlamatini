@@ -512,7 +512,7 @@ def execute_python_script(script_content: str, execute_forked_window: bool = Fal
             return False
 
     except subprocess.TimeoutExpired:
-        logging.error("❌ Script execution timed out (300s limit)")
+        logging.error(f"❌ Script execution timed out ({_TIMEOUT:g}s limit)")
         return False
     except Exception as e:
         logging.error(f"❌ Script execution error: {e}")

@@ -503,13 +503,13 @@ class ForkedWindowCarriesTheKeepAliveMarkerTests(unittest.TestCase):
         checked = 0
         for agent in self.AGENTS:
             src = self._agent_source(agent)
-            if "timed out (300s limit)" not in src:
+            if "execution timed out (" not in src:
                 continue          # unbounded on purpose - nothing to assert
             with self.subTest(agent=agent):
                 checked += 1
                 lines = src.splitlines()
                 idx = [i for i, ln in enumerate(lines)
-                       if "timed out (300s limit)" in ln]
+                       if "execution timed out (" in ln]
                 for i in idx:
                     # Walk forward to the FIRST `return` after the log line and
                     # require it to be False. Proximity would be too naive: one
