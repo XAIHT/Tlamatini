@@ -97,7 +97,11 @@ class PromptFlowPanelRuntime:
             if not self.cancelled:
                 asyncio.run_coroutine_threadsafe(self.emit("progress", message=message), loop)
 
-        register_status_broadcaster(self.key, status)
+        def progress(message):
+            if message:
+                status(message)
+
+        register_status_broadcaster(self.key, status, progress)
         try:
             output = await asyncio.to_thread(ask_rag, self.chain, {
                 "input": text, "conversation_user_id": self.key,

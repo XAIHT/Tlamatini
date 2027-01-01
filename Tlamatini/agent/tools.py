@@ -3542,10 +3542,13 @@ def _launch_wrapped_chat_agent(spec, request, *, auto_diagnose=True, config_over
     def _stop_the_initial_wait() -> bool:
         nonlocal _wait_ended
         _wait_ended = _run_wait_blocker(run, spec)
+        _notes.tick(run)
         return bool(_wait_ended)
 
+    _notes = _RunWaitNotes(spec)
     run = wait_briefly_for_initial_state(
         run, seconds=_initial_wait_seconds, should_stop=_stop_the_initial_wait)
+    _notes.clear()
     payload = serialize_chat_agent_run(run, include_log_excerpt=True)
     payload["tool"] = spec.tool_name
     payload["display_name"] = spec.display_name
@@ -5366,6 +5369,114 @@ _RUN_WAIT_WATCHER_SECONDS = 120
 _RUN_WAIT_MAX_POLL_SECONDS = 5
 
 
+#: How often she says that an agent is still working, in the log and in the chat.
+_RUN_WAIT_NOTE_SECONDS = 30
+#: An agent that has been silent this long is called quiet, not working.
+_RUN_WAIT_QUIET_SECONDS = 60
+_RUN_PROGRESS_TAIL_BYTES = 65536
+#: The lines with which agents count their own work ("Processing image 9/10: ...").
+_RUN_PROGRESS_LINES = (
+    (re.compile(r"\bProcessing image (\d+)/(\d+):"), "image"),
+    (re.compile(r"\bProcessing link (\d+)/(\d+):"), "link"),
+    (re.compile(r"--- \[(\d+)/(\d+)\] Processing:"), "file"),
+    (re.compile(r"\bFetching result (\d+)/(\d+):"), "result"),
+    (re.compile(r"\bChunk (\d+)/(\d+) OK\b"), "part"),
+    (re.compile(r"\u25b6\ufe0f? ?(?:Step|Paso) (\d+)/(\d+):"), "step"),
+)
+
+
+def _run_progress(run) -> str:
+    """How far the agent's own log says it is, such as "image 9 of 10"; else an empty string."""
+    try:
+        with open(str(run.logPath), "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, handle.tell() - _RUN_PROGRESS_TAIL_BYTES))
+            tail = handle.read().decode("utf-8", "replace")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    # The tail may begin inside a section: then its first marker is an END.
+    marker = re.search(r"INI_SECTION_|END_SECTION_", tail)
+    found, in_section = "", bool(marker) and marker[0].startswith("END")
+    for line in tail.splitlines():
+        # The body of a result section is a fetched page or a read file, not the agent's count.
+        if "INI_SECTION_" in line:
+            in_section = True
+        elif "END_SECTION_" in line:
+            in_section = False
+        elif not in_section:
+            for pattern, noun in _RUN_PROGRESS_LINES:
+                match = pattern.search(line)
+                if match and 1 <= int(match[1]) <= int(match[2]) and int(match[2]) > 1:
+                    found = f"{noun} {match[1]} of {match[2]}"
+    return found
+
+
+def _short_time(seconds: float) -> str:
+    if seconds < 60:
+        return f"{int(seconds)} seconds"
+    minutes = int(seconds // 60)
+    return "1 minute" if minutes == 1 else f"{minutes} minutes"
+
+
+def _run_wait_note(run, spec, waited: float) -> str:
+    """The line that says what she is waiting for."""
+    name = getattr(spec, "display_name", "") or getattr(run, "templateAgentDir", "") or "The agent"
+    started = getattr(run, "startedAt", None)
+    elapsed = max(waited, (timezone.now() - started).total_seconds()) if started else waited
+    watch = run_liveness.watch_for(run, runs_a_script=getattr(spec, "runs_a_script", False))
+    quiet = watch.quiet_seconds if _run_wait_limits(spec)[0] else 0
+    if quiet >= _RUN_WAIT_QUIET_SECONDS:
+        return f"{name} has been quiet for {_short_time(quiet)}. I'm still waiting for it."
+    done = _run_progress(run)
+    if done:
+        return f"{name} is still working: {done}, {_short_time(elapsed)} so far."
+    return f"{name} is still working, {_short_time(elapsed)} so far."
+
+
+def _show_run_wait(text: str) -> None:
+    """Put the line in this user's page; an empty text removes it. Never raises."""
+    from .self_healing import notify_progress
+    notify_progress(get_request_state("cancel_user_id"), text)
+
+
+class _RunWaitNotes:
+    """While she waits for an agent: one line every 30 seconds, in the log and in the chat."""
+
+    def __init__(self, spec):
+        import time as _time
+        self._clock, self._spec = _time.monotonic, spec
+        self._started, self._next, self._shown = self._clock(), None, False
+
+    @staticmethod
+    def _first_after(run) -> int:
+        """An agent that already works for a while is named at once, not after another 30 seconds."""
+        try:
+            age = (timezone.now() - run.startedAt).total_seconds()
+        except Exception:
+            age = 0
+        return 0 if age >= _RUN_WAIT_NOTE_SECONDS else _RUN_WAIT_NOTE_SECONDS
+
+    def tick(self, run) -> None:
+        """Call it on every look at the agent; a long wait must never look like a hang."""
+        waited = self._clock() - self._started
+        if self._next is None:
+            self._next = self._first_after(run)
+        if waited < self._next:
+            return
+        self._next += _RUN_WAIT_NOTE_SECONDS
+        self._shown = True
+        try:
+            note = _run_wait_note(run, self._spec, waited)
+            logger.info("[RUN-WAIT] %s", note)
+            _show_run_wait(note)
+        except Exception as exc:
+            logger.warning("[RUN-WAIT] could not say that the agent is still working: %s", exc)
+
+    def clear(self) -> None:
+        if self._shown:
+            _show_run_wait("")
+
+
 def _run_wait_limits(spec) -> tuple:
     """``(hang_seconds, total_seconds)`` for this agent; 0 = no hang check."""
     hang = get_int_config_value("chat_agent_run_wait_hang_seconds", _RUN_WAIT_HANG_SECONDS, minimum=0)
@@ -5550,6 +5661,7 @@ def chat_agent_run_wait(run_id: str, max_seconds: int = 0, poll_interval_seconds
     import time as _time
     started = _time.monotonic()
     ended = "finished"
+    notes = _RunWaitNotes(spec)
     while True:
         # Ask the OPERATING SYSTEM whether the child is alive -- do NOT merely
         # re-read the DB row. Nothing writes ChatAgentRun.status while a child
@@ -5573,8 +5685,10 @@ def chat_agent_run_wait(run_id: str, max_seconds: int = 0, poll_interval_seconds
             ended = "time_limit"
             break
         ended = "finished"
+        notes.tick(run)
         _time.sleep(poll_s)
     waited = _time.monotonic() - started
+    notes.clear()
     logger.info("[RUN-WAIT] run %s (%s): %s after %.0f s (hang check %s s, longest total wait %s s)",
                 getattr(run, "runId", normalized), getattr(spec, "template_dir", "?"), ended, waited,
                 hang_seconds, total_seconds)

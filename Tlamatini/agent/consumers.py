@@ -1371,7 +1371,14 @@ class AgentConsumer(AsyncWebsocketConsumer):
                     except Exception as _se:  # noqa: BLE001 — status is best-effort
                         print(f"--- [SelfHealing] failed to emit status: {_se}")
 
-                register_status_broadcaster(broker_key, _emit_status)
+                def _emit_progress(text):
+                    asyncio.run_coroutine_threadsafe(
+                        _status_channel_layer.group_send(
+                            _status_room, {'type': 'agent_progress', 'text': text}),
+                        _status_loop,
+                    )
+
+                register_status_broadcaster(broker_key, _emit_status, _emit_progress)
                 status_registered = True
                 # Keep the handle so `cancel-current` can revoke THIS emitter the
                 # instant the user cancels (identity-guarded, so a second tab of the
@@ -1571,6 +1578,12 @@ class AgentConsumer(AsyncWebsocketConsumer):
             self._status_emit = None
             self._active_run = None
             self._active_broker = None
+
+    async def agent_progress(self, event):
+        """One line beside the spinner while she waits for an agent; not a chat message."""
+        await self.send(text_data=json.dumps({
+            'type': 'agent-progress', 'text': str(event.get('text') or ''),
+        }))
 
     async def visual_analysis_error(self, event):
         """Report an attempt without ending or pausing its recovery loop."""

@@ -10,7 +10,7 @@
  *   Tlamatini Author Banner — do not remove (releases scrub the name automatically)
  */
 // Shared classic-script bindings, consumed by sibling page scripts.
-/* exported applyContextUiState, detectInstalledApps, isBusyMessageRequest, isBusyMessageContext, isSessionRestoredInfoMessage, isSelfHealingStatusMessage, debounce, genericTokenCounting, updateLineNumbers, disableControlsDuringOperation, enableControlsAfterOperation, enableCanvasButtons, disableCanvasButtons */
+/* exported applyContextUiState, detectInstalledApps, isBusyMessageRequest, isBusyMessageContext, isSessionRestoredInfoMessage, isSelfHealingStatusMessage, showAgentProgress, debounce, genericTokenCounting, updateLineNumbers, disableControlsDuringOperation, enableControlsAfterOperation, enableCanvasButtons, disableCanvasButtons */
 
 
 // ============================================================
@@ -265,6 +265,37 @@ function isSelfHealingStatusMessage(message) {
     return stripped.startsWith('Tactic #') || stripped.startsWith("Tactic '");
 }
 
+// The line beside the spinner while she waits for an agent ("... is still working").
+// It is replaced in place, saved nowhere, and removed with the spinner. The server
+// sends a new one every 30 s, so a line that is not renewed removes itself.
+const agentProgressId = 'agent-progress-note';
+let agentProgressTimer = null;
+
+function clearAgentProgress() {
+    clearTimeout(agentProgressTimer);
+    document.getElementById(agentProgressId)?.remove();
+}
+
+function showAgentProgress(text) {
+    if (!text || !inLongOperation || userCancelledRun) {
+        clearAgentProgress();
+        return;
+    }
+    let note = document.getElementById(agentProgressId);
+    if (!note) {
+        note = document.createElement('div');
+        note.id = agentProgressId;
+        note.setAttribute('role', 'status');
+    }
+    // Last in the log and sticky: it stays at the bottom of the chat and covers no control.
+    const atBottom = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 8;
+    note.textContent = text;
+    if (note !== chatLog.lastElementChild) chatLog.appendChild(note);
+    if (atBottom) chatLog.scrollTop = chatLog.scrollHeight;
+    clearTimeout(agentProgressTimer);
+    agentProgressTimer = setTimeout(clearAgentProgress, 75000);
+}
+
 function debounce(func, wait = 250) {
     let timeout;
     return function (...args) {
@@ -434,6 +465,7 @@ function enableControlsAfterOperation() {
     contextButton.textContent = "Use as context";
     chatInput.readOnly = false;
     chatInput.style.backgroundColor = '#40414F';
+    clearAgentProgress();
     const existingSpinner = document.getElementById(spinnerId);
     if (existingSpinner && existingSpinner.parentNode) {
         existingSpinner.parentNode.removeChild(existingSpinner);

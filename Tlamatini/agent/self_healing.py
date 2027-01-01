@@ -153,14 +153,21 @@ def _cancelled() -> bool:
 # (which schedules a Tlamatini ``agent_message`` onto its event loop) keyed by
 # the conversation user id; the executor calls ``notify_user`` from its thread.
 _STATUS_BROADCASTERS: "dict[Any, Callable[[str], None]]" = {}
+# One line the page REPLACES in place ("still working..."), never a chat message.
+_PROGRESS_BROADCASTERS: "dict[Any, Callable[[str], None]]" = {}
 _STATUS_LOCK = threading.Lock()
 
 
-def register_status_broadcaster(user_id: Any, emit: Callable[[str], None]) -> None:
+def register_status_broadcaster(user_id: Any, emit: Callable[[str], None],
+                                progress: "Callable[[str], None] | None" = None) -> None:
     if user_id is None:
         return
     with _STATUS_LOCK:
         _STATUS_BROADCASTERS[user_id] = emit
+        if progress is None:
+            _PROGRESS_BROADCASTERS.pop(user_id, None)
+        else:
+            _PROGRESS_BROADCASTERS[user_id] = progress
 
 
 def unregister_status_broadcaster(user_id: Any, emit: "Callable[[str], None] | None" = None) -> None:
@@ -171,6 +178,7 @@ def unregister_status_broadcaster(user_id: Any, emit: "Callable[[str], None] | N
         if emit is not None and _STATUS_BROADCASTERS.get(user_id) is not emit:
             return
         _STATUS_BROADCASTERS.pop(user_id, None)
+        _PROGRESS_BROADCASTERS.pop(user_id, None)
 
 
 def notify_user(user_id: Any, text: str) -> None:
@@ -180,6 +188,23 @@ def notify_user(user_id: Any, text: str) -> None:
         return
     with _STATUS_LOCK:
         emit = _STATUS_BROADCASTERS.get(user_id)
+    if emit is None:
+        return
+    try:
+        emit(text)
+    except Exception:
+        pass
+
+
+def notify_progress(user_id: Any, text: str) -> None:
+    """Show one line while she waits for an agent; an empty text removes it.
+
+    It is not a chat message: nothing is saved, and the page keeps its Cancel
+    button. Called from the executor thread - must NEVER raise into the caller."""
+    if user_id is None:
+        return
+    with _STATUS_LOCK:
+        emit = _PROGRESS_BROADCASTERS.get(user_id)
     if emit is None:
         return
     try:

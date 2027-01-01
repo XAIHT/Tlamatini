@@ -218,6 +218,8 @@ export default [
                 enableControlsAfterOperation: "readonly",
                 restoreMenuControlsAfterOperation: "readonly",
                 isSelfHealingStatusMessage: "readonly",
+                clearAgentProgress: "readonly",
+                showAgentProgress: "readonly",
                 enableCanvasButtons: "readonly",
                 disableCanvasButtons: "readonly",
                 getCanvasText: "readonly",

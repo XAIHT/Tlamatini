@@ -858,6 +858,10 @@ class ContextMeter:
         self._min_interval = max(0.0, float(min_interval or 0.0))
         self._last_run = 0.0
         self._pending: Optional[MeterSample] = None
+        # Who asked for the pending sample. ONE worker serves every user, and a
+        # thread keeps the log tag of whoever started it, so without this every
+        # [CONTEXT] line wore the tag of the first user of the day.
+        self._pending_context: Optional[contextvars.Context] = None
         self._dirty = False
         self._thread: Optional[threading.Thread] = None
         self._measured = 0
@@ -875,6 +879,7 @@ class ContextMeter:
                     # gauge, and counted so it is never a silent drop.
                     self._superseded += 1
                 self._pending = sample
+                self._pending_context = contextvars.copy_context()
                 self._dirty = True
                 self._ensure_worker_locked()
                 self._cond.notify()
@@ -919,12 +924,15 @@ class ContextMeter:
                 #    during the pause supersedes what triggered us, and the
                 #    measurement is of the freshest state, never a stale one.
                 with self._cond:
-                    sample = self._pending
-                    self._pending = None
+                    sample, context = self._pending, self._pending_context
+                    self._pending = self._pending_context = None
                     self._dirty = False
                 if sample is not None:
                     self._last_run = time.monotonic()
-                    self._measure_and_publish(sample)
+                    if context is None:
+                        self._measure_and_publish(sample)
+                    else:
+                        context.run(self._measure_and_publish, sample)
             except Exception:  # noqa: BLE001 - the worker must never die
                 try:
                     with self._cond:

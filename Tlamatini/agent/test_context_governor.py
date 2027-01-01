@@ -318,6 +318,25 @@ class MeterTests(SimpleTestCase):
         self.assertNotEqual(where[0], here)
         self.assertIn("context-meter", where[0])
 
+    def test_each_measurement_keeps_the_log_tag_of_its_own_request(self):
+        """One worker serves everybody, so a tag may not stick to it.
+
+        On 2026-12-31 all 127 [CONTEXT] lines after the first turn of the day still
+        wore the tag of that first turn.
+        """
+        from . import log_identity
+        seen = []
+        cg.register_gauge_sink("meter-test", lambda _p: seen.append(log_identity._TAG.get()))
+        token = log_identity._TAG.set("")
+        try:
+            for tag in ("[a1] ", "[b2] ", ""):
+                log_identity._TAG.set(tag)
+                self._submit("tags")
+                self.assertTrue(self.meter.drain(timeout=5))
+        finally:
+            log_identity._TAG.reset(token)
+        self.assertEqual(seen, ["[a1] ", "[b2] ", ""])
+
     def test_the_worker_is_a_daemon_so_it_cannot_hold_the_process_open(self):
         self._submit("daemon")
         self.meter.drain(timeout=5)

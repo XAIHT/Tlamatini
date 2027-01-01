@@ -55,6 +55,7 @@ function Reconnect(e) { // eslint-disable-line no-unused-vars
     contextButton.textContent = "Use as context";
     chatInput.readOnly = false;
     chatInput.style.backgroundColor = '#40414F';
+    clearAgentProgress();
     const existingSpinner = document.getElementById(spinnerId);
 
     if (existingSpinner && existingSpinner.parentNode) {
@@ -492,6 +493,7 @@ function cancelCurrentRequest() {
     chatSubmitButton.disabled = false;
     inLongOperation = false;
     lapseLoadingContext = false;
+    clearAgentProgress();
     const spinner = document.getElementById('wait-spinner');
     if (spinner && spinner.parentNode) spinner.parentNode.removeChild(spinner);
     contextEnabled = true;

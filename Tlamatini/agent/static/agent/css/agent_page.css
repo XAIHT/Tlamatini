@@ -115,6 +115,22 @@ body.resizing-vertical iframe {
     outline: 2px solid #FFFFFF !important;
 }
 
+/* What she is waiting for, at the bottom of the chat (agent_page_ui.js). */
+#agent-progress-note {
+    position: sticky;
+    bottom: 8px;
+    z-index: 5;
+    width: max-content;
+    max-width: 90%;
+    margin: 8px auto 0;
+    padding: 6px 14px;
+    border-radius: 8px;
+    background: rgba(20, 30, 40, 0.92);
+    color: #FFFFFF;
+    text-align: center;
+    pointer-events: none;
+}
+
 #canvas-container {
     display: flex;
     flex: 0 0 auto;

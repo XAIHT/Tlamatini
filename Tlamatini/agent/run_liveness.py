@@ -222,6 +222,11 @@ class RunWatch:
         except (OSError, ValueError):
             return None
 
+    @property
+    def quiet_seconds(self) -> float:
+        """How long it had been silent at the last look; measures nothing."""
+        return max(0.0, self._clock() - self._last_sign)
+
     def silent_seconds(self, pid: Optional[int], *, limit: float = 0.0, request: Any = None) -> float:
         """Look at the run now and say how long it has shown no sign of life.
 
