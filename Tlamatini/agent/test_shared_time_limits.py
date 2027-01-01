@@ -1,7 +1,7 @@
 """Time limits that every agent shares, and that really stop the program.
 
 Real agents run here, each in its own copy, with a program that never ends and that
-starts a second program. A limit passes only when the agent reports the real number of
+starts two more: one itself, and one through a helper that closes at once. A limit passes only when the agent reports the real number of
 seconds AND no process of that program is alive afterwards.
 """
 import ast
@@ -34,8 +34,9 @@ ENTRIES = {
 }
 CSC = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 
-# Prints a version when asked for one. Otherwise it starts a second copy of itself,
-# notes both process numbers, writes one line and never ends.
+# Prints a version when asked for one. Otherwise it starts a second copy of itself, and a
+# third one through a helper that closes at once, as Perl from Git does with pdflatex.
+# It notes the three process numbers, writes one line and never ends.
 FAKE_PROGRAM = r'''
 using System; using System.Diagnostics; using System.IO; using System.Threading;
 class Fake {
@@ -45,9 +46,13 @@ class Fake {
     string all = " " + string.Join(" ", a).ToLower() + " ";
     if (all.Contains("--child")) { Note(); Thread.Sleep(120000); return 0; }
     if (all.Contains("version") || all.Contains(" -v ")) { Console.WriteLine("Fake nmap PlatformIO Core, version 6.2.0 Version: 1.6.0"); return 0; }
+    string me = Process.GetCurrentProcess().MainModule.FileName;
+    if (all.Contains("--helper")) { Process.Start(new ProcessStartInfo(me, "--child") { UseShellExecute = false }); return 0; }
     Note();
-    var p = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--child");
-    p.UseShellExecute = false; Process.Start(p);
+    foreach (string mode in new[] { "--child", "--helper" }) {
+      var p = Process.Start(new ProcessStartInfo(me, mode) { UseShellExecute = false });
+      if (mode == "--helper") p.WaitForExit();
+    }
     Console.WriteLine("half the work is written"); Console.Out.Flush();
     Thread.Sleep(120000); return 0;
   }
@@ -84,7 +89,7 @@ class SharedLimitSourceTests(SimpleTestCase):
         self.assertEqual(per_agent, [])
 
     def test_no_agent_uses_the_call_that_leaves_programs_running(self):
-        allowed = {'_oob_kill_tree', '_stop_tree', '_kill_tree', 'render_with_powerpoint'}
+        allowed = {'_stop_tree', '_kill_tree', 'render_with_powerpoint'}
         found = []
         for path in _programs():
             tree = ast.parse(path.read_bytes())
@@ -170,6 +175,17 @@ class SharedLimitSourceTests(SimpleTestCase):
         self.assertIn('_run_command_bounded(cmd', body)
         self.assertNotIn('subprocess.run(', body)
 
+    def test_direct_commands_use_the_same_stop_code_as_the_agents(self):
+        def functions(path):
+            text = path.read_bytes().decode('utf-8').replace('\r\n', '\n')
+            return {n.name: ast.get_source_segment(text, n) for n in ast.parse(text).body
+                    if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+        chat, agent = functions(AGENT_APP / 'tools.py'), functions(AGENTS / 'ssher' / 'ssher.py')
+        for name in ('_start_program', '_stop_tree', '_OwnLimit', '_WorkWatch'):
+            self.assertEqual(chat[name], agent[name], name)
+        self.assertIn('_start_program(', chat['_run_command_bounded'])
+        self.assertNotIn('subprocess.Popen(', chat['_run_command_bounded'])
+
 
 class SharedLimitValueTests(SimpleTestCase):
     """Which number wins."""
@@ -247,6 +263,31 @@ class SharedLimitValueTests(SimpleTestCase):
         self.addCleanup(os.environ.pop, 'CONFIG_PATH', None)
         self.assertEqual(self.limit(None, 40), 77)
 
+    def test_stopping_one_program_leaves_every_other_program_open(self):
+        start, wait = self.namespace['_start_program'], [sys.executable, '-c', 'import time; time.sleep(60)']
+        first, second, plain = start(wait), start(wait), subprocess.Popen(wait)
+        for program in (first, second, plain):
+            self.addCleanup(program.wait)
+            self.addCleanup(program.kill)
+        self.namespace['_stop_tree'](first)
+        self.assertIsNotNone(first.poll())
+        self.assertIsNone(second.poll())
+        self.assertIsNone(plain.poll())
+
+    def test_a_program_left_open_by_a_normal_run_stays_open(self):
+        """Also one that Windows must start outside every group (0x01000000)."""
+        for flags in (8, 0x01000008):
+            left = self.namespace['_run_bounded'](
+                [sys.executable, '-c', 'import subprocess, sys\n'
+                 'print(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],'
+                 f' stdin=-3, stdout=-3, stderr=-3, creationflags={flags}).pid)'],
+                capture_output=True, text=True, timeout=30)
+            self.assertEqual(left.returncode, 0, left.stderr)
+            program = psutil.Process(int(left.stdout))
+            self.addCleanup(program.kill)
+            time.sleep(0.5)
+            self.assertTrue(program.is_running())
+
     def test_a_normal_program_is_not_changed(self):
         run = self.namespace['_run_bounded']
         done = run([sys.executable, '-c', 'import sys;print("a"+sys.stdin.read());sys.exit(3)'],
@@ -281,8 +322,8 @@ class RealAgentLimitTests(SimpleTestCase):
         shutil.rmtree(cls.home, ignore_errors=True)
         super().tearDownClass()
 
-    def run_agent(self, name, settings, general=3, files=None, env=None, wait=75):
-        """Run a copy of the agent; the limit comes from the general entries (3 s)."""
+    def run_agent(self, name, settings, general=3, files=None, env=None, wait=75, code=None):
+        """Run a copy of the agent, or ``code`` beside it; the general entries say 3 s."""
         type(self).count += 1
         root = self.home / f'app{self.count}'
         folder = root / 'agents' / 'pools' / 'session' / f'{name}_1'
@@ -307,7 +348,7 @@ class RealAgentLimitTests(SimpleTestCase):
         environment.update(env or {})
         started = time.time()
         with open(root / 'errors.txt', 'wb') as errors:
-            done = subprocess.run([sys.executable, f'{name}.py'], cwd=folder, env=environment, timeout=wait,
+            done = subprocess.run([sys.executable, *(['-c', code] if code else [f'{name}.py'])], cwd=folder, env=environment, timeout=wait,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=errors)
         log = ''.join(p.read_text(encoding='utf-8', errors='replace')
                       for p in (*folder.glob('*.log'), *folder.parent.glob('*.log')))
@@ -320,7 +361,7 @@ class RealAgentLimitTests(SimpleTestCase):
         return {'log': log, 'numbers': numbers, 'alive': alive, 'seconds': time.time() - started,
                 'exit': done.returncode, 'folder': folder}
 
-    def assert_stopped(self, name, result, seconds=3, programs=2):
+    def assert_stopped(self, name, result, seconds=3, programs=3):
         log = result['log'][-3000:]
         self.assertGreaterEqual(len(result['numbers']), programs, f'{name}: the program did not run\n{log}')
         self.assertEqual(result['alive'], [], f'{name}: programs were left running\n{log}')
@@ -375,6 +416,24 @@ class RealAgentLimitTests(SimpleTestCase):
         self.assertLess(result['seconds'], 20)
         self.assertIn('the script ended', result['log'])
         self.assertNotIn('timed out', result['log'])
+
+    def test_monitors_servers_and_downloads_leave_nothing_running(self):
+        fake, env = repr(str(self.programs / 'fake.exe')), 'dict(__import__("os").environ)'
+        for name, code in (
+                ('arduiner', f'import arduiner\narduiner._bounded_monitor([{fake}], {{"monitor_seconds": 2}}, {env})'),
+                ('esphomer', f'import esphomer\nesphomer._bounded_logs([{fake}], '
+                             f'{{"monitor_seconds": 2, "config_path": "x.yaml"}}, {env})'),
+                ('stm32er', f'import stm32er\nclient = stm32er._McpStdioClient([{fake}], "x", {env}, ".", 2, 2)\n'
+                            'client.start()\ntry:\n    client.initialize()\nexcept RuntimeError:\n'
+                            '    pass\nfinally:\n    client.close()'),
+                ('video_analyzer', f'import logging, video_fetch\nvideo_fetch._run([{fake}], {env}, 2, logging)')):
+            with self.subTest(agent=name):
+                result = self.run_agent(name, {}, code=code)
+                self.assertEqual(len(result['numbers']), 3, result['log'][-2000:])
+                self.assertEqual(result['alive'], [])
+        result = self.run_agent('acpxer', {'agent_id': 'claude', 'command': str(self.programs / 'fake.exe'),
+                                           'task': 'hello', 'timeout_seconds': 3})
+        self.assertEqual((len(result['numbers']), result['alive']), (3, []), result['log'][-2000:])
 
     def test_sqler_and_mongoxer(self):
         quiet = 'import time\ntime.sleep(120)\n'
@@ -433,7 +492,7 @@ AGENT_RUNS = {
     'esphomer': {'action': 'config', 'config_path': '@work\\device.yaml',
                  'esphome_executable': '@bin\\esphome.exe'},
     'j_decompiler': {'directory': '@work\\*.jar'},
-    'latexer': {'action': 'compile', 'input_text': 'hello', 'repair': False, 'use_latexmk': 'never',
+    'latexer': {'action': 'compile', 'input_text': 'hello', 'repair': False, 'use_latexmk': 'auto',
                 'engine': 'pdflatex', 'latex_executable': '@bin\\pdflatex.exe', 'output_dir': '@work'},
 }
 # A scan runs freely while it writes, and ends only when it is silent past its own window.

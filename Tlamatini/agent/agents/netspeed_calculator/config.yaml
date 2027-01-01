@@ -74,7 +74,7 @@ heterogeneity_i2_threshold: 50    # I^2 % above which DerSimonian-Laird random-e
 
 # -- Execution controls ------------------------------------------------------
 preflight: true          # fail-safe checks; REFUSE (never crash) rather than mis-measure
-command_timeout: 300     # hard wall-clock cap for the whole run (seconds)
+command_timeout: null    # seconds for the whole run; null = no limit, every provider is measured
 output_dir: ""           # results dir; empty = <app>/Temp/NetSpeedCalculator
 save_json: true          # write the full machine-readable result next to the report
 

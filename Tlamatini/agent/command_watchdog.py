@@ -258,6 +258,18 @@ def _carries_long_running_marker(proc) -> bool:
     return any(m in joined for m in LONG_RUNNING_MARKERS)
 
 
+def _has_its_own_limit(proc) -> bool:
+    """True for a shell that an agent or the chat started with its own time limit.
+
+    That limit stops only a program without any sign of work, and for work on another
+    computer it allows hours of silence, so this watchdog must not end it earlier.
+    Fail-safe: False on any error."""
+    try:
+        return bool(proc.environ().get('TLAMATINI_RUN_MARKS'))
+    except Exception:
+        return False
+
+
 def _started_by_a_long_running_job(proc, our_pid: int) -> bool:
     """True when a program ABOVE this shell, below Tlamatini, declared the job.
 
@@ -461,9 +473,9 @@ class CommandWatchdog:
                 # never reap it as a hung shell, however long it sits. When the
                 # user closes it, the agent continues with the freshly-entered data.
                 continue
-            if (_carries_long_running_marker(proc)
+            if (_carries_long_running_marker(proc) or _has_its_own_limit(proc)
                     or _started_by_a_long_running_job(proc, self.our_pid)):
-                # Declared long-running by its launcher.
+                # Declared long-running by its launcher, or limited by it.
                 continue
             if pid in mcp_protected or self._has_protected_ancestor(proc, mcp_protected):
                 # External-MCP server launcher (e.g. ``cmd.exe /c mcp.bat`` →

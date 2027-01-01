@@ -178,7 +178,7 @@ projects_dir: ""
 
 # -- Execution controls --------------------------------------------------------
 preflight: true            # fail-safe checks; REFUSE (never crash, never write a wrong PDF)
-command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; hard cap (seconds) per engine invocation. The FIRST MiKTeX
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; a program that still works is never stopped; a number is an exact limit; seconds per engine invocation. The FIRST MiKTeX
                            # build can be slow while it downloads packages — that is normal.
 max_log_chars: 20000       # cap on the diagnostics quoted back into the section body
 
@@ -215,7 +215,8 @@ repair_write_back: false   # false = build from <name>.latexer-fixed.tex and NEV
                            #         touch the author's file. true = edit in place.
 repair_bisect_max_probes: 14   # compile budget for rung 8 (each probe is a real build)
 repair_model: "@config"  # rung 7 - ENABLED. "" disables the model rung entirely.
-repair_model_timeout: 600   # was 180 - a 60 KB .tex made the model rung time out,
+repair_model_timeout: null  # null = a model that still works is never stopped; seconds =
+                            # longest silence. 180 once made the model rung time out,
                             # which used to hand the job to the DESTRUCTIVE bisect
                             # rung and cost Angela a block of her OpenMP guide.
 ollama_url: "http://127.0.0.1:11434"

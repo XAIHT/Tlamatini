@@ -114,7 +114,14 @@ def _llm_client_timeout(config):
     """
     try:
         from agent.mcp_agent import resolve_llm_client_timeout
-        return resolve_llm_client_timeout(config)
+        from agent.self_healing import is_on_this_computer
+        seconds = resolve_llm_client_timeout(config)
+        model = str(config.get('chained-model') or '').lower()
+        if is_on_this_computer(config.get('ollama_base_url')) and not model.endswith('cloud'):
+            # A model on this computer may read a long request for many minutes before its
+            # first word. Cancel ends the wait at any moment.
+            return max(seconds, 86400.0)
+        return seconds
     except Exception:
         return 120.0
 

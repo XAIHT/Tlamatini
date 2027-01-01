@@ -83,7 +83,7 @@ framework: ""          # create_project: "arduino" | "espidf" (blank = Arduino)
 environment: ""        # build/upload/...: platformio.ini [env:NAME] to target (blank = single environment or unique default)
 rel_path: ""           # write_source/read_source: path under the project, e.g. "src/main.cpp"
 content: ""            # write_source: full file contents
-command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; seconds for a single `pio` run (the FIRST build downloads the
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; a program that still works is never stopped; a number is an exact limit; seconds for a single `pio` run (the FIRST build downloads the
                        #   espressif32 platform + toolchain — that build can be slow)
 
 # ── Upload / serial monitor (HIL) ─────────────────────────────────────────

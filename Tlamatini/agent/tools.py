@@ -3871,13 +3871,318 @@ def execute_file(command: str, foreground: bool = False) -> str:
 
 # Hard ceiling for a single execute_command run. Long enough for real builds /
 # installs (cmake, pip, choco, git clone) but short enough that an interactive or
-# hung command can never wedge the Multi-Turn worker thread forever.
+# hung command can never wedge the Multi-Turn worker thread forever. A command that
+# is still working is never stopped by it (``_WorkWatch``).
 _EXECUTE_COMMAND_TIMEOUT_SECONDS = 600
+
+# These work on another computer or in a container, so this side may be silent for hours.
+_WORKS_ELSEWHERE = re.compile(
+    r'(?:^|[\s&|;("\'\\/])(?:ssh|scp|sftp|plink|pscp|docker|podman|kubectl|wsl|psql|mysql|sqlcmd|mongosh)'
+    r'(?:\.exe)?(?=[\s"\']|$)', re.IGNORECASE)
+
+
+def _shared_limit(own, entry, fallback):
+    """A general limit of config.json; a direct command has no limit of its own."""
+    return float(get_int_config_value(entry, int(fallback), minimum=0) or fallback)
+
+
+# The same classes and functions that every agent uses, kept identical to theirs (test_shared_time_limits).
+class _OwnLimit(float):
+    """A limit somebody set for this agent or this run. It is kept exactly."""
+
+
+class _WorkWatch:
+    """Says when a program's time is really over.
+
+    A general limit never stops a program that is working, however long it takes.
+    It is working while it, or any program it started, uses the processor, reads,
+    writes, prints, or starts or ends a program. It is stopped only when its limit
+    has passed AND it did none of that for ``quiet`` seconds. What cannot be
+    measured counts as work, and time nobody watched (a sleeping computer) is not
+    silence. A limit somebody set (``_OwnLimit``) is kept exactly.
+    """
+
+    def __init__(self, process, limit, quiet=None):
+        import time
+        self._clock = time.monotonic
+        self.process, self.limit = process, limit
+        self.exact = limit is None or isinstance(limit, _OwnLimit)
+        if quiet is None:
+            quiet = _shared_limit(None, 'chat_agent_run_wait_hang_seconds', 180)
+            quiet = min(quiet, limit or quiet)
+        self.quiet = float(quiet)
+        self.step = min(60.0, max(0.25, self.quiet / 12.0))
+        self.started, self.silence = self._clock(), 0.0
+        self._looked = self._seen = self._said = None
+        self._known, self._read = {}, {}
+
+    def wait_seconds(self):
+        """How long to wait for the program before asking ``over()`` again."""
+        passed = self._clock() - self.started
+        if self.limit is None:
+            return 3600.0
+        if self.exact:
+            return min(3600.0, max(0.01, self.limit - passed))
+        return min(3600.0, max(self.step, self.limit - self.quiet - self.step - passed))
+
+    def over(self):
+        """True when the program must be stopped now."""
+        passed = self._clock() - self.started
+        if self.limit is None or self.exact:
+            return self.limit is not None and passed >= self.limit
+        if passed < self.limit - self.quiet - self.step:
+            return False
+        silent = self.silent_seconds()
+        if passed < self.limit:
+            return False
+        if silent >= self.quiet:
+            self._say('warning', f'No sign of work for {silent:.0f}s and the {self.limit:g}s limit '
+                                 'has passed: the program is stopped.')
+            return True
+        if silent < 2 * self.step and (self._said is None or passed - self._said >= 600):
+            self._said = passed
+            self._say('info', f'Still working after {passed:.0f}s, so it is not stopped. '
+                              f'Its {self.limit:g}s limit is only for a program without any work.')
+        return False
+
+    def silent_seconds(self):
+        """How long the program has shown no sign of work, as far as it was watched."""
+        if self._looked is None or self._clock() - self._looked >= self.step:
+            self._look()
+        return self.silence
+
+    @staticmethod
+    def _say(level, text):
+        try:
+            import logging
+            getattr(logging, level)('\u23f3 ' + text)
+        except Exception:
+            pass
+
+    def _look(self):
+        try:
+            ended = self.process.poll() is not None
+            seen = self._measure()
+        except Exception:
+            ended, seen = False, None
+        before, looked, self._looked = self._seen, self._looked, self._clock()
+        self._seen = seen
+        if looked is None:
+            return
+        passed = self._looked - looked
+        if seen is None or before is None or self._worked(before, seen, passed, ended):
+            self.silence = 0.0
+        else:
+            # After a longer gap the computer was asleep: that time counts for nothing.
+            self.silence += min(passed, 2 * self.step) if passed <= 60 + 2 * self.step else 0.0
+
+    @staticmethod
+    def _worked(before, after, seconds, ended=False):
+        if set(before) != set(after):
+            return True
+        processor = data = 0
+        for program, (used, operations, moved) in after.items():
+            if used is None or before[program][0] is None:
+                return True
+            # Once the program itself has ended, the pulse of a service it left open is not work.
+            if operations > before[program][1] and not ended:
+                return True
+            processor += used - before[program][0]
+            data += moved - before[program][2]
+        # Windows counts processor time in steps of 16 ms; an idle program takes one sometimes.
+        part = max(seconds, 5.0) / 15.0
+        return processor >= 0.10 * part or data >= 65536 * part
+
+    def _measure(self):
+        """{program: (processor seconds, operations, bytes)} of everything this run has open."""
+        import time
+        import psutil
+        try:
+            links = psutil._ppid_map()
+        except Exception:
+            links = {item.pid: item.info['ppid'] for item in psutil.process_iter(['ppid'])}
+        mark = getattr(self.process, '_tlm_mark', None)
+        known, found = self._known, {}
+        if not known:
+            try:
+                known[self.process.pid] = psutil.Process(self.process.pid).create_time()
+            except Exception:
+                known[self.process.pid] = (getattr(self.process, '_tlm_started', 0) or time.time()) - 2
+        for pid in list(known):
+            if pid in links:
+                try:
+                    program = psutil.Process(pid)
+                    if abs(program.create_time() - known[pid]) <= 2.1:
+                        found[pid] = program
+                    else:
+                        known.pop(pid)
+                except Exception:
+                    pass
+        children = {}
+        for pid, parent in links.items():
+            children.setdefault(parent, []).append(pid)
+        pending = list(known)
+        while pending:
+            parent = pending.pop()
+            for pid in children.get(parent, []):
+                if pid in known or pid == os.getpid():
+                    continue
+                try:
+                    program = psutil.Process(pid)
+                    born = program.create_time()
+                except Exception:
+                    continue
+                if born >= known[parent] - 0.1:
+                    known[pid], found[pid] = born, program
+                    pending.append(pid)
+        # A helper that closed at once left no link to its programs: read the mark.
+        for pid in [pid for pid in self._read if pid not in links]:
+            del self._read[pid]
+        for pid in (links if mark else ()):
+            if pid in known or self._read.get(pid, 0) > 2 or pid == os.getpid():
+                continue
+            self._read[pid] = self._read.get(pid, 0) + 1
+            try:
+                program = psutil.Process(pid)
+                if mark in program.environ().get('TLAMATINI_RUN_MARKS', ''):
+                    known[pid], found[pid] = program.create_time(), program
+                else:
+                    self._read[pid] = 3
+            except Exception:
+                pass
+        used = {}
+        for pid, program in found.items():
+            try:
+                times = program.cpu_times()
+                processor = float(times.user) + float(times.system)
+            except psutil.NoSuchProcess:
+                continue
+            except Exception:
+                processor = None
+            operations = moved = 0
+            try:
+                io = program.io_counters()
+                operations = sum(int(getattr(io, name, 0))
+                                 for name in ('read_count', 'write_count', 'other_count'))
+                moved = sum(int(getattr(io, name, 0))
+                            for name in ('read_bytes', 'write_bytes', 'other_bytes'))
+            except Exception:
+                pass
+            used[(pid, known[pid])] = (processor, operations, moved)
+        return used
+
+
+def _start_program(cmd, **options):
+    """``subprocess.Popen`` with a mark that lets ``_stop_tree`` find all its programs.
+
+    Windows links a program to its parent only while that parent is open. The mark
+    stays in the environment of every program of this run, whoever started it.
+    """
+    import time
+    import uuid
+    mark = uuid.uuid4().hex
+    env = dict(os.environ if options.get('env') is None else options['env'])
+    env['TLAMATINI_RUN_MARKS'] = (env.get('TLAMATINI_RUN_MARKS', '') + ' ' + mark).strip()
+    options['env'] = env
+    started = time.time()
+    process = subprocess.Popen(cmd, **options)
+    process._tlm_started, process._tlm_mark = started, mark
+    return process
+
+
+def _stop_tree(process):
+    """Stop a program and every program it started. Never raises."""
+    import time
+    known, older = {}, {}
+    mark = getattr(process, '_tlm_mark', None)
+    try:
+        import psutil
+
+        def parents():
+            try:
+                return psutil._ppid_map()
+            except Exception:
+                return {item.pid: item.info['ppid'] for item in psutil.process_iter(['ppid'])}
+
+        try:
+            born = psutil.Process(process.pid).create_time()
+        except Exception:
+            born = (getattr(process, '_tlm_started', 0) or 0) - 2
+        for attempt in range(5):
+            children, running = {}, parents()
+            for pid, parent in running.items():
+                children.setdefault(parent, []).append(pid)
+            known.setdefault(process.pid, born)
+            pending, found = list(known), []
+            while pending:
+                parent = pending.pop(0)
+                for pid in children.get(parent, []):
+                    if pid in known or pid == os.getpid():
+                        continue
+                    try:
+                        child = psutil.Process(pid)
+                        child_born = child.create_time()
+                    except Exception:
+                        continue
+                    # Windows uses process numbers again: a program older than its
+                    # "parent" belongs to somebody else.
+                    if child_born < known[parent] - 0.1:
+                        continue
+                    known[pid] = child_born
+                    pending.append(pid)
+                    found.append(child)
+            # Parents first: a stopped script must not leave its wrapper running.
+            for victim in ([] if attempt else [process]) + found:
+                try:
+                    victim.kill()
+                except Exception:
+                    pass
+            # A helper that closed at once left no link to its programs: read the mark.
+            for pid in (running if mark else ()):
+                if pid in known or older.get(pid, 0) > 2 or pid == os.getpid():
+                    continue
+                older[pid] = older.get(pid, 0) + 1
+                try:
+                    child = psutil.Process(pid)
+                    if mark in child.environ().get('TLAMATINI_RUN_MARKS', ''):
+                        known[pid] = child.create_time()
+                        found.append(child)
+                        child.kill()
+                    else:
+                        older[pid] = 3
+                except Exception:
+                    pass
+            time.sleep(0.02)
+            if attempt and not found:
+                break
+    except Exception:
+        pass
+    if not known and os.name == 'nt':
+        try:
+            if process.poll() is None:
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=15,
+                               creationflags=0x08000000)
+        except Exception:
+            pass
+    try:
+        process.kill()
+    except Exception:
+        pass
+    try:
+        process.wait(timeout=5)
+    except Exception:
+        pass
 
 
 def _run_command_bounded(command, *, shell, timeout=_EXECUTE_COMMAND_TIMEOUT_SECONDS, cwd=None):
-    """Run a command with stdin starved to DEVNULL and a hard timeout that kills the
-    WHOLE process tree on expiry.
+    """Run a command with stdin starved to DEVNULL; a hung one is stopped with its
+    WHOLE process tree.
+
+    ``timeout`` stops only a command without any sign of work: one that still writes,
+    computes or moves data goes on for as long as it needs, also for hours. The user's
+    Cancel stops it at once, and the chat says every 30 seconds that it is still working.
 
     Two failure modes this guards against, both of which previously froze the
     executor indefinitely (no ``timeout`` + inherited stdin on a bare
@@ -3888,12 +4193,22 @@ def _run_command_bounded(command, *, shell, timeout=_EXECUTE_COMMAND_TIMEOUT_SEC
        Starving stdin with DEVNULL makes those get immediate EOF instead of hanging.
     2. A command whose grandchild leaks the stdout/stderr pipe write-handle, so a
        naive ``subprocess.run(timeout=...)`` would kill only the direct child and
-       still deadlock at EOF. We kill the entire tree via ``_terminate_process_tree``
-       so every handle holder dies before the final drain.
+       still deadlock at EOF. We kill the entire tree via ``_stop_tree`` so every
+       handle holder dies before the final drain, also a program that was started by
+       a helper that has already closed.
 
-    Returns ``(returncode, stdout, stderr, timed_out)``.
+    A command that ended by itself but left a program open (``start app.exe``) opened
+    it on purpose, so that program stays open.
+
+    Returns ``(returncode, stdout, stderr, timed_out)``; ``timed_out`` is ``'cancelled'``
+    when the user cancelled it and ``'left_open'`` when it ended but a program that it
+    opened keeps its output.
     """
-    proc = subprocess.Popen(
+    line = command if isinstance(command, str) else ' '.join(map(str, command))
+    quiet = None
+    if _WORKS_ELSEWHERE.search(line):
+        quiet = _shared_limit(None, 'command_timeout_seconds', 86400)
+    proc = _start_program(
         command,
         shell=shell,
         cwd=cwd,
@@ -3909,24 +4224,36 @@ def _run_command_bounded(command, *, shell, timeout=_EXECUTE_COMMAND_TIMEOUT_SEC
         encoding="utf-8",
         errors="replace",
     )
+    watch = _WorkWatch(proc, timeout, quiet)
+    notes = _CommandWaitNotes(watch)
     try:
-        out, err = proc.communicate(timeout=timeout)
-        return proc.returncode, out, err, False
-    except subprocess.TimeoutExpired:
-        # Kill cmd.exe AND every descendant so leaked pipe handles are released and
-        # the drain below can actually reach EOF.
-        try:
-            _terminate_process_tree(psutil.Process(proc.pid))
-        except Exception:
+        while True:
             try:
-                proc.kill()
-            except Exception:
-                pass
-        try:
-            out, err = proc.communicate(timeout=5)
-        except subprocess.TimeoutExpired:
-            out, err = "", ""
-        return (proc.returncode if proc.returncode is not None else -1), out, err, True
+                out, err = proc.communicate(timeout=min(0.5, watch.wait_seconds()))
+                return proc.returncode, out, err, False
+            except subprocess.TimeoutExpired:
+                if _googler_search_cancelled():
+                    stopped = 'cancelled'
+                    break
+                if proc.poll() is not None and notes.waited() >= timeout:
+                    # The command has ended and only a program it opened is left. It stays open.
+                    stopped = 'left_open'
+                    break
+                if watch.over():
+                    stopped = True
+                    break
+                notes.tick()
+    finally:
+        notes.clear()
+    # Kill cmd.exe AND every descendant so leaked pipe handles are released and
+    # the drain below can actually reach EOF.
+    if proc.poll() is None:
+        _stop_tree(proc)
+    try:
+        out, err = proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        out, err = "", ""
+    return (proc.returncode if proc.returncode is not None else -1), out, err, stopped
 
 
 @tool
@@ -4013,9 +4340,21 @@ def execute_command(command: str) -> str:
         if error_output:
             combined = f"{output}\nStderr: {error_output}" if output else f"Stderr: {error_output}"
 
+        if timed_out == 'cancelled':
+            return (
+                f"Error: The user cancelled the command '{command}' and its entire process tree was terminated. "
+                f"Partial output: {combined}"
+            )
+        if timed_out == 'left_open':
+            return (
+                f"Error: Command '{command}' ended with return code {returncode}, but a program that it started is "
+                f"still open and keeps its output, so the output is not complete. That program was left open. "
+                f"Partial output: {combined}"
+            )
         if timed_out:
             return (
-                f"Error: Command '{command}' timed out after {_EXECUTE_COMMAND_TIMEOUT_SECONDS} seconds and its entire "
+                f"Error: Command '{command}' timed out: it passed the {_EXECUTE_COMMAND_TIMEOUT_SECONDS}-second limit "
+                f"without any sign of work, and its entire "
                 f"process tree was terminated. This almost always means the command waited for interactive input "
                 f"(e.g. 'copy con', 'pause', 'set /p', a Y/N prompt) or otherwise hung. Do NOT use interactive "
                 f"commands here — to create a source file use file_creator / chat_agent_file_creator instead. "
@@ -4258,6 +4597,8 @@ def decompile_java(path_filename: str) -> str:
 
         # Bounded: at the limit jd-cli.bat AND the java it started are stopped.
         returncode, stdout, stderr, timed_out = _run_command_bounded(cmd, shell=False, cwd=jd_cli_dir)
+        if timed_out == 'cancelled':
+            return f"Error decompiling '{path_filename}': the user cancelled it"
         if timed_out:
             return f"Error decompiling '{path_filename}': timed out ({_EXECUTE_COMMAND_TIMEOUT_SECONDS}s limit)"
 
@@ -5471,6 +5812,40 @@ class _RunWaitNotes:
             _show_run_wait(note)
         except Exception as exc:
             logger.warning("[RUN-WAIT] could not say that the agent is still working: %s", exc)
+
+    def clear(self) -> None:
+        if self._shown:
+            _show_run_wait("")
+
+
+class _CommandWaitNotes:
+    """The same line for a command that the chat runs directly, without an agent."""
+
+    def __init__(self, watch):
+        import time as _time
+        self._clock, self._watch = _time.monotonic, watch
+        self._started, self._next, self._shown = self._clock(), _RUN_WAIT_NOTE_SECONDS, False
+
+    def waited(self) -> float:
+        return self._clock() - self._started
+
+    def tick(self) -> None:
+        waited = self.waited()
+        # Most commands end at once, so the first look comes after five seconds.
+        quiet = self._watch.silent_seconds() if waited >= 5 else 0
+        if waited < self._next:
+            return
+        self._next += _RUN_WAIT_NOTE_SECONDS
+        self._shown = True
+        if quiet >= _RUN_WAIT_QUIET_SECONDS:
+            note = f"The command has been quiet for {_short_time(quiet)}. I'm still waiting for it."
+        else:
+            note = f"The command is still working, {_short_time(waited)} so far."
+        try:
+            logger.info("[RUN-WAIT] %s", note)
+            _show_run_wait(note)
+        except Exception as exc:
+            logger.warning("[RUN-WAIT] could not say that the command is still working: %s", exc)
 
     def clear(self) -> None:
         if self._shown:

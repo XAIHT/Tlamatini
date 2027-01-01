@@ -595,7 +595,7 @@ system_prompt: |
   - `script`: "" (shell command to execute — formulate based on the flow's objective)
   - `non_blocking`: false (if true, does not wait for the command to finish before triggering downstream)
   - `execute_forked_window`: false (if true, runs in a visible console window)
-  - `command_timeout_seconds`: null (seconds the command may run; null = `command_timeout_seconds` in config.json, 24 hours; at most 604800. At the limit the command and every program it started are stopped, the run fails and downstream agents still start). Leave it null unless the user names a limit. The same key and rule: Pythonxer, SQLer, Mongoxer. SSHer, SCPer, Dockerer, Kuberneter, Gitter, J-Decompiler and Analyzer use the same key with `quick_task_timeout_seconds` (300) as the general entry; De-Compresser, with `long_task_timeout_seconds` (1800)
+  - `command_timeout_seconds`: null (seconds the command may run; null = `command_timeout_seconds` in config.json, 24 hours; at most 604800. A command that still works is never stopped by the general limit: it is stopped only after the limit and 3 minutes without work. A number here is an exact limit. When the command is stopped, the run fails and downstream agents still start). Leave it null unless the user names a limit. The same key and rule: Pythonxer, SQLer, Mongoxer, and SSHer, Dockerer and Kuberneter, which need 24 hours without work. SCPer, Gitter, J-Decompiler and Analyzer use the same key with `quick_task_timeout_seconds` (300) as the general entry; De-Compresser, with `long_task_timeout_seconds` (1800)
   - `source_agents`: [] (upstream agents — for canvas connection tracking)
   - `target_agents`: [] (downstream agents to start after execution)
 

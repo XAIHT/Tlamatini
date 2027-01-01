@@ -52,13 +52,13 @@ timeout: 300
 # REMOTE Kali box (via MCP-Kali-Server), so Kalier cannot stream/kill it — instead the
 # HTTP wait for the box to answer runs FREE up to `OOB_shift_reaper` seconds before
 # giving up, so a long, legitimate remote scan is NEVER cut off merely for being slow.
-#   1. WORKING (box still answering)     -> waits FREE up to the OOB_shift_reaper window.
-#   2/3. If the box never answers within the window, the HTTP wait finally gives up
-#        (the remote tool itself is bounded server-side and returns partial results).
+#   1. WORKING (box still answering)     -> waits FREE, also for several hours.
+#   2/3. Empty (null) = it gives up only after 24 hours without an answer, or as soon as
+#        the connection to the box is lost. A number of seconds is kept exactly.
 # NAMU (Tier-3, the god of gods) OVERRIDES this: when the Tlamatini process shuts down
 # (Ctrl+C / SIGINT / SIGBREAK / exit), every Nmapper / Discoverer / Kalier child is
 # hunted down and killed IMMEDIATELY -- no matter how long it has run.
-OOB_shift_reaper: 3600        # seconds Kalier waits FREE for the remote Kali box to answer
+OOB_shift_reaper: null        # null = a long remote scan is never cut off; seconds = give up exactly there
 hang_detect_idle_seconds: 120 # reserved for parity with Nmapper/Discoverer (remote runs can't be streamed)
 
 # ── Shared params (used by several actions) ──────────────────────────────

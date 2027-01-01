@@ -214,7 +214,7 @@ list_skills
 3. **Build argv**: `[exe, *extra_args, *spec.args, *spec.prompt_subcommand_args, spec.prompt_arg_flag, "<task>"]` (the flag is omitted when None/empty so codex's `["exec", "<task>"]` works).
 4. **Spawn** with stdin=PIPE, stdout=PIPE, stderr=PIPE; `text=True, encoding=utf-8`; `shell=resolved.use_shell` (Windows .cmd/.bat).
 5. **Close stdin immediately** — most non-interactive CLIs need EOF to start producing output.
-6. **`proc.communicate(timeout=deadline)`** captures stdout and stderr to EOF; on `TimeoutExpired` the child is killed and a final `communicate(timeout=5)` collects whatever was buffered.
+6. **`work_watch.wait_for(process, limit, quiet)`** captures stdout and stderr to EOF. An assistant that is still working is never stopped, even after hours: it is stopped only after the limit (180 s) and 3 minutes without text, processor use or data, in it or in any program it started. The text written before the stop is kept. The root `tlamatini_acpx.py` uses the same module.
 7. **Persist captured output** as one transcript line per non-empty channel (`stdout`, `stderr`).
 8. **Yield events**: one `assistant_message` event with `role:"assistant"` and the captured stdout in `text` (so `extract_last_assistant_text` picks it up verbatim and `trim_event_payload` can cap it for the LLM payload), one `log` event with `channel:"stderr"` if stderr was non-empty, then a synthetic `done` (`child_exited` or `timeout`) carrying `exit_code` and `elapsed_seconds`.
 

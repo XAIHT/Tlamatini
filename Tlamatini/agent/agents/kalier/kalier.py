@@ -486,13 +486,14 @@ def call_kali_api(action: str, config: dict) -> dict:
     method, endpoint = _ACTION_ROUTES[action]
     server_url = str(_cfg(config, "server_url", "http://127.0.0.1:5000")).rstrip("/")
     # OOB_shift_reaper (Angela, 2026-07-19): Kalier's scan runs on the REMOTE Kali box, so
-    # we cannot stream it — but our HTTP wait runs FREE up to OOB_shift_reaper before giving
-    # up (default 3600 s, was 300). The box's own COMMAND_TIMEOUT is external; raise it there
-    # for the remote scan itself to use the full window. NAMU (shutdown) still kills this run.
+    # we cannot see it work and it sends nothing until it ends. Without a value of its own
+    # the wait lasts 24 hours, so a scan of several hours is never given up. The box's own
+    # COMMAND_TIMEOUT is external; raise it there for long scans. NAMU (shutdown) still
+    # ends this run.
     try:
-        timeout = int(_cfg(config, "OOB_shift_reaper", 3600) or 3600)
+        timeout = int(_cfg(config, "OOB_shift_reaper", 0) or 0) or 86400
     except (TypeError, ValueError):
-        timeout = 3600
+        timeout = 86400
 
     url = f"{server_url}/{endpoint}"
     payload = _build_payload(action, config)

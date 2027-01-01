@@ -136,7 +136,7 @@ allow_private_hosts: false      # ⚠️ leave FALSE. Private/loopback/link-loca
 #   none           : do not rasterise (geometry + text-fit audit still run)
 render: "auto"
 render_width: 1600      # px on the long edge of each exported slide
-render_timeout: 240     # PowerPoint's FIRST export pays a ~20 s cold start
+render_timeout: null    # null = an export that is still drawing is never stopped; seconds = stop it exactly there
 layout_audit: true      # overlaps, off-slide ink, text overflow, real contrast
 save_slide_images: true # keep the PNGs beside the deck so you can look at them
 

@@ -330,6 +330,15 @@ def _cfg(config: dict, key: str, default=""):
     return default if value is None else value
 
 
+def _render_limit(config: dict):
+    """The limit of the slide export. An own value is kept exactly; without one an
+    export is stopped only after 240 s in which nothing worked."""
+    own = config.get("render_timeout")
+    if own is None or not str(own).strip():
+        return 240
+    return _MODULES["render"]._OwnLimit(max(1, _as_int(own, 240)))
+
+
 def _as_int(raw, default: int) -> int:
     """Coerce anything to an int, never raising.
 
@@ -861,7 +870,7 @@ def _action_render_or_audit(config: dict, action: str) -> dict:
             path, out_dir=_temp_root("shots"),
             width=_as_int(_cfg(config, "render_width", 1600), 1600),
             prefer=str(_cfg(config, "render", "auto")).strip().lower(),
-            timeout=_as_int(_cfg(config, "render_timeout", 240), 240))
+            timeout=_render_limit(config))
     report = _MODULES["audit"].audit_pptx(
         path, render_result=render_result,
         margin_pt=_as_int(_cfg(config, "margin_pt", 48), 48),
@@ -990,7 +999,7 @@ def _action_create(config: dict, content: str) -> dict:
         width=_as_int(_cfg(config, "render_width", 1600), 1600),
         prefer=prefer, slide_specs=build.slide_specs,
         slide_size=(size_spec[0], size_spec[1]),
-        timeout=_as_int(_cfg(config, "render_timeout", 240), 240))
+        timeout=_render_limit(config))
 
     if render_result.get("ok"):
         logging.info(f"👁️  rendered {render_result['count']} slides via "

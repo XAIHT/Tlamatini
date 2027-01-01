@@ -475,6 +475,19 @@ class LogParsingTests(unittest.TestCase):
         self.assertEqual(diag['output_bytes'], 123456)
         self.assertEqual(diag['output_file'], 'main.pdf')
 
+    def test_an_output_line_cut_at_79_characters_still_yields_the_page_count(self):
+        # TeX cuts long lines, and a run through Perl prints a long path.
+        m = _m()
+        message = ('Output written on C:/Development/XAIHT/Tlamatini/Temp/a_long_document_name_like_'
+                   'the_one_latexer_makes_20261231.pdf (12 pages, 121850 bytes).')
+        for width in range(60, 100):
+            cut = '\n'.join(message[i:i + width] for i in range(0, len(message), width))
+            for text in (cut, cut.replace('\n', '\r\n')):
+                diag = m._parse_latex_log('before\n' + text + '\nTranscript written on a.log.\n')
+                self.assertEqual((diag['pages'], diag['output_bytes']), (12, 121850), cut)
+        self.assertEqual(m._parse_latex_log('Output written on a.pdf (3 pages).\n')['pages'], 3)
+        self.assertEqual(m._parse_latex_log('No pages of output.\n')['pages'], 0)
+
     def test_boxes_are_counted_but_never_treated_as_errors(self):
         m = _m()
         diag = m._parse_latex_log(

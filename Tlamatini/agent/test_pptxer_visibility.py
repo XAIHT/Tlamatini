@@ -269,7 +269,7 @@ class NativePowerPointRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with patch.object(render, "_powerpoint_available", return_value=(True, "test")), \
                     patch.object(render, "_temp_dir", return_value=folder), \
-                    patch.object(render.subprocess, "run", side_effect=subprocess.TimeoutExpired("office", 1)):
+                    patch.object(render, "_run_office", side_effect=subprocess.TimeoutExpired("office", 1)):
                 result = render.render_with_powerpoint("missing.pptx", folder, timeout=1)
             self.assertFalse(result.ok)
             self.assertFalse(result.is_ground_truth)

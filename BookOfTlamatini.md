@@ -2159,7 +2159,7 @@ This reference covers all 95 workflow agents. For detailed examples, see chapter
 
 | Agent | Purpose |
 |---|---|
-| **Executer** | Shell command. It may run for 24 hours (`command_timeout_seconds` in `config.json`); then it is stopped with every program it started. |
+| **Executer** | Shell command. A command that is still working is never stopped. After 24 hours (`command_timeout_seconds` in `config.json`) it is stopped, with every program it started, only when it has done nothing for 3 minutes. |
 | **Pythonxer** | Inline Python behind a strict `compile()` + blocking-Ruff gate (`ruff_blocking` default true); ALWAYS triggers downstream regardless of outcome (exit code drives only the LED + Multi-Turn retry loop). |
 | **Prompter** | LLM prompt → log. |
 | **Summarizer** | LLM polls source logs for events; one-shot mode also accepts `input_text`. |
@@ -2388,13 +2388,15 @@ Both limits are in `config.json`: `chat_agent_run_wait_hang_seconds` (180; `0` t
 
 | `config.json` | Default | Used by |
 |---|---|---|
-| `command_timeout_seconds` | 86400 (24 hours) | Your own commands and scripts: Executer, Pythonxer, SQLer, Mongoxer |
-| `quick_task_timeout_seconds` | 300 | SSHer, SCPer, Dockerer, Kuberneter, Gitter, J-Decompiler, Analyzer and the netstat check |
+| `command_timeout_seconds` | 86400 (24 hours) | Your own commands and scripts: Executer, Pythonxer, SQLer, Mongoxer. Work on another machine: SSHer, Dockerer, Kuberneter |
+| `quick_task_timeout_seconds` | 300 | SCPer, Gitter, J-Decompiler, Analyzer and the netstat check |
 | `long_task_timeout_seconds` | 1800 | Builds and long jobs: Arduiner, ESP32er, STM32er, ESPHomer, LaTeXer, De-Compresser, and the short commands of Nmapper and Discoverer |
 
 One agent can have another limit. In the chat, name it (`timeout='900'`, in seconds). In a flow, set `command_timeout_seconds` or `command_timeout` on the agent; `null` means the general entry. The most is one week. For Executer and Pythonxer, the variable `TLAMATINI_COMMAND_TIMEOUT` comes before the general entry.
 
-At the limit, the program and everything it started are stopped, also in its own window. The run is reported as FAILED, the log names the real limit, for example `timed out (900s limit)`, and the output written before it is kept. Nmapper and Discoverer scans are different: a scan that keeps writing may run on, and one that goes silent is stopped.
+**A program that is still working is never stopped, even after hours or days.** A general entry stops a program only when both things are true: the limit has passed, and for 3 minutes (`chat_agent_run_wait_hang_seconds`) the program and everything it started wrote nothing, used no processor and moved no data. SSHer, Dockerer and Kuberneter wait for work on another machine, where silence is normal: they stop only after 24 hours without a sign of work. A limit that you name (`timeout='900'`, or the agent's own setting) is exact.
+
+When a program is stopped, everything it started is stopped too, also in its own window. The run is reported as FAILED, the log names the real limit, for example `timed out (900s limit)`, and the output written before it is kept. Nmapper and Discoverer scans follow the same rule. Nmap gives up on a host only when you set `host_timeout`.
 
 The limit is exact: the program stops within about two seconds of it. A run that finishes at the last moment keeps its real result. Pythonxer returns when your script ends, also if the script leaves another program open. Asking something else in the chat does not close a running flow, or a script that still works for another chat.
 

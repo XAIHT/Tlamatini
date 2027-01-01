@@ -74,7 +74,8 @@ from .orphan_reaper import reap_orphans
 # Import the MCP tools defined in the same package
 from .tools import get_mcp_tools, look_at_chat_agent_run
 from .llm_timing import llm_timing_callbacks
-from .self_healing import ModelStepUnrecoverable, SelfHealingInvoker, recovery_preamble
+from .self_healing import (ModelStepUnrecoverable, SelfHealingInvoker, is_on_this_computer,
+                           recovery_preamble)
 
 
 # Tool names whose invocation is likely to spawn an external console
@@ -698,6 +699,10 @@ def _ensure_chat_tool_model(llm):
         # an explicit/inherited timeout. The bound is CONFIGURABLE via
         # `llm_client_timeout_seconds` - see resolve_llm_client_timeout().
         _llm_timeout = resolve_llm_client_timeout(config)
+        if is_on_this_computer(base_url):
+            # A model on this computer may read a long request for many minutes before its
+            # first word. The step watchdog (self_healing) gives it up when it does no work.
+            _llm_timeout = max(_llm_timeout, 86400.0)
         client_kwargs.setdefault("timeout", _llm_timeout)
         print("--- [LLM-TIMEOUT] one Ollama call may take up to %.0fs "
               "(llm_client_timeout_seconds) ---" % _llm_timeout)

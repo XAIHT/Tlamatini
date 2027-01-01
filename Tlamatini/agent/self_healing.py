@@ -214,8 +214,68 @@ def notify_progress(user_id: Any, text: str) -> None:
 
 
 # ── Watchdog: run a blocking call WITHOUT ever hanging on it ─────────────────
+# One number per model call, in the call's own context: it grows with every part of the answer
+# that arrives, so a long answer is never given up while the model is still writing it.
+_ANSWER_PARTS: "contextvars.ContextVar[Optional[List[int]]]" = contextvars.ContextVar(
+    "tlm_answer_parts", default=None)
+
+
+def note_answer_part() -> None:
+    """A part of the model's answer arrived (called by ``model_brain_chat``)."""
+    parts = _ANSWER_PARTS.get()
+    if parts is not None:
+        parts[0] += 1
+
+
+def is_on_this_computer(base_url: Any) -> bool:
+    """Is this model server on the same computer as Tlamatini?"""
+    try:
+        import socket
+        from urllib.parse import urlsplit
+        host = (urlsplit(str(base_url or "")).hostname or "").lower()
+        return host in ("localhost", "127.0.0.1", "::1", "0.0.0.0", socket.gethostname().lower())
+    except Exception:
+        return False
+
+
+def _local_model_works(llm: Any, seconds: float = 3.0) -> bool:
+    """Is Ollama working right now? Only a model on this computer can be looked at.
+
+    A computer without a graphics card may need many minutes to read a long request
+    before it writes the first word. Any doubt is ``False``: the step is then asked
+    again, as always.
+    """
+    try:
+        for _ in range(6):
+            if getattr(llm, "base_url", None) or getattr(llm, "bound", None) is None:
+                break
+            llm = llm.bound
+        if not is_on_this_computer(getattr(llm, "base_url", None)):
+            return False
+        import psutil
+        programs = [item for item in psutil.process_iter(["name"])
+                    if "llama" in str(item.info.get("name") or "").lower()]
+
+        def used() -> float:
+            total = 0.0
+            for program in programs:
+                try:
+                    times = program.cpu_times()
+                    total += times.user + times.system
+                except Exception:
+                    continue
+            return total
+
+        before = used()
+        time.sleep(seconds)
+        return bool(programs) and used() - before >= 0.1
+    except Exception:
+        return False
+
+
 def _run_with_watchdog(fn: Callable[[], Any], timeout: float, poll: float = 0.25,
                        cancelled: Callable[[], bool] = _cancelled,
+                       at_work: Optional[Callable[[], bool]] = None,
                        ) -> Tuple[str, Any]:
     """Run ``fn()`` in a daemon thread and wait at most ``timeout`` seconds.
 
@@ -229,7 +289,12 @@ def _run_with_watchdog(fn: Callable[[], Any], timeout: float, poll: float = 0.25
 
     Cancellation is polled every ``poll`` seconds, so a user Cancel is honoured
     within a quarter-second even while a model call is stuck.
+
+    ``timeout`` counts SILENCE, never work: it starts again with every part of the
+    answer that arrives (``note_answer_part``), and at its end ``at_work`` is asked
+    whether a model on this computer is still busy. A long answer may take hours.
     """
+    parts = [0]
     result_q: "queue.Queue[Tuple[str, Any]]" = queue.Queue(maxsize=1)
 
     def _worker() -> None:
@@ -249,12 +314,13 @@ def _run_with_watchdog(fn: Callable[[], Any], timeout: float, poll: float = 0.25
     # a metering fact must not depend on a logging preference. (2026-09-28)
     try:
         _ctx = contextvars.copy_context()
+        _ctx.run(_ANSWER_PARTS.set, parts)
         _target = lambda: _ctx.run(_worker)  # noqa: E731
     except Exception:  # noqa: BLE001 - never block the call on bookkeeping
         _target = _worker
     threading.Thread(target=_target, daemon=True).start()
 
-    waited = 0.0
+    waited, arrived = 0.0, 0
     while waited < timeout:
         if cancelled():
             return ("cancelled", None)
@@ -262,6 +328,10 @@ def _run_with_watchdog(fn: Callable[[], Any], timeout: float, poll: float = 0.25
             outcome = result_q.get(timeout=poll)
         except queue.Empty:
             waited += poll
+            if parts[0] != arrived:
+                waited, arrived = 0.0, parts[0]
+            elif waited >= timeout and at_work is not None and at_work():
+                waited = 0.0
             continue
         # The call came back (ok OR error) — but the user may have cancelled in that
         # same instant. On this path ``result_q.get`` returns immediately, so the
@@ -464,7 +534,8 @@ class SelfHealingInvoker:
                     "I will NOT hang; only you can stop me (with Cancel button)."
                 )
 
-            status, payload = _run_with_watchdog(thunk, timeout, cancelled=self._is_cancelled)
+            status, payload = _run_with_watchdog(thunk, timeout, cancelled=self._is_cancelled,
+                                                 at_work=lambda: _local_model_works(bound_llm))
 
             # ── A CANCEL BEATS EVERY OTHER OUTCOME (Angela, 2026-07-14) ──
             # Checked here — BEFORE the ok/timeout/error branches and BEFORE any

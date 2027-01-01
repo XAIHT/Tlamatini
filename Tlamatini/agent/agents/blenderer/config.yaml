@@ -53,9 +53,9 @@ params:
   material: ''
   output_path: ''
 
-# Timeouts (seconds). read_timeout is tuned for fast read/inspection commands;
-# the agent raises it to a per-command floor for slow operations (render 600s,
-# execute_code 300s, screenshot 60s) so a valid-but-slow run is not aborted.
+# Seconds. read_timeout counts only silence: while Blender is still working, its answer
+# is waited for, even for hours. After read_timeout (render 600s, execute_code 300s,
+# screenshot 60s at least) it gives up only when Blender does no work either.
 connect_timeout: 10
 read_timeout: 120
 

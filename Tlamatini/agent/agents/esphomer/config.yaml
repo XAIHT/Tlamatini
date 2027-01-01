@@ -86,7 +86,7 @@ wifi_password: ""      # Local Wi-Fi password ('' = a YOUR_WIFI_PASSWORD placeho
 use_secrets: true      # Keep credentials and the device key in secrets.yaml
 framework: "esp-idf"    # ESP32. Select arduino only on supported variants
 
-command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; seconds for a single `esphome` run (the FIRST compile downloads
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; a program that still works is never stopped; a number is an exact limit; seconds for a single `esphome` run (the FIRST compile downloads
                        #   the platform + toolchain via PlatformIO — that build can be slow)
 
 # ── Upload / log streaming (HIL) ──────────────────────────────────────────

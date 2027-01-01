@@ -59,8 +59,20 @@ from .session_store import (
     now_epoch,
 )
 from .windows_spawn import is_executable_resolvable, resolve_command
+from .work_watch import silence_allowed, wait_for
 
 logger = logging.getLogger(__name__)
+
+
+def _user_cancelled() -> bool:
+    """Did the user press Cancel on the request that started this turn?"""
+    try:
+        from ..cancellation import is_generation_cancelled
+        from ..global_state import get_request_state
+        return bool(is_generation_cancelled(get_request_state("cancel_user_id"),
+                                            get_request_state("cancel_run_epoch")))
+    except Exception:
+        return False
 
 
 def _kill_process_tree(proc) -> None:
@@ -645,7 +657,7 @@ class AcpSession:
 
             stdout_text = ""
             stderr_text = ""
-            timed_out = False
+            timed_out = cancelled = False
             try:
                 # Close stdin so the CLI sees EOF — most non-interactive
                 # CLIs need this to start producing output.
@@ -654,19 +666,24 @@ class AcpSession:
                         proc.stdin.close()
                 except Exception:
                     pass
-                stdout_text, stderr_text = proc.communicate(
-                    timeout=deadline_seconds
+                # The limit never stops a CLI that is working: it must have
+                # passed AND the CLI must have done nothing for a long time.
+                stdout_text, stderr_text, how = wait_for(
+                    proc, deadline_seconds,
+                    silence_allowed(load_tlamatini_config_json()),
+                    cancelled=_user_cancelled,
                 )
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                # Tree-kill so any helper process the CLI forked dies
-                # too — otherwise its conhost is left as an orphan.
-                _kill_process_tree(proc)
-                try:
-                    stdout_text, stderr_text = proc.communicate(timeout=5)
-                except Exception:
-                    stdout_text = stdout_text or ""
-                    stderr_text = stderr_text or ""
+                if how != "ended":
+                    timed_out = True
+                    cancelled = how == "cancelled"
+                    # Tree-kill so any helper process the CLI forked dies
+                    # too — otherwise its conhost is left as an orphan.
+                    _kill_process_tree(proc)
+                    try:
+                        stdout_text, stderr_text = proc.communicate(timeout=5)
+                    except Exception:
+                        stdout_text = stdout_text or ""
+                        stderr_text = stderr_text or ""
             except Exception as e:
                 # Unexpected I/O failure; treat as a captured error.
                 stderr_text = (stderr_text or "") + f"\n[ACPX I/O error: {e}]"
@@ -746,7 +763,8 @@ class AcpSession:
                 }
             done_event = {
                 "done": True,
-                "_synthetic": "timeout" if timed_out else "child_exited",
+                "_synthetic": ("cancelled" if cancelled else
+                               "timeout" if timed_out else "child_exited"),
                 "exit_code": exit_code,
                 "elapsed_seconds": round(elapsed, 3),
                 "transport": "oneshot-prompt",

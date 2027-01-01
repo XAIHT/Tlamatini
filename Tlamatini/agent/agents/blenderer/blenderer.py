@@ -545,6 +545,99 @@ def build_code(command: str, params: dict) -> tuple:
 # MCP plumbing, so the agent talks to the add-on exactly like blender.org's own
 # client does.
 
+# >>> SHARED APPLICATION WAIT HELPERS (keep byte-identical in Blenderer and Unrealer) >>>
+class _AppAnswer:
+    """Reads the reply of an application that may work for hours before it answers.
+
+    ``limit`` counts only the time in which the application did no work. The
+    application is the program that listens on the port, with every program it
+    started. Work is 0.10 s of processor or 64 KB of data in 15 s. An application
+    that cannot be measured, for example on another computer, may stay silent for
+    24 hours; a computer that goes away ends the connection by itself.
+    """
+
+    FAR_LIMIT = 86400.0
+
+    def __init__(self, sock, limit, watch=True):
+        self._sock = sock
+        self._watch = watch
+        self._limit = max(0.5, float(limit))
+        self._step = min(15.0, max(0.25, self._limit / 12))
+        self._root = self._owner() if watch else None
+        self._mark = self._measure()
+        self._at = self._began = self._said = time.monotonic()
+        self.silence = 0.0
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        if hasattr(socket, 'SIO_KEEPALIVE_VALS'):
+            sock.ioctl(socket.SIO_KEEPALIVE_VALS, (1, 30000, 10000))
+
+    def receive(self, size):
+        """The next bytes; ``socket.timeout`` when the application hangs."""
+        while True:
+            self._sock.settimeout(self._step)
+            try:
+                data = self._sock.recv(size)
+            except socket.timeout:
+                self._look()
+                continue
+            self.silence = 0.0
+            return data
+
+    def _look(self):
+        now = time.monotonic()
+        passed = now - self._at
+        # After a longer gap the computer was asleep: that time counts for nothing.
+        passed = min(passed, 2 * self._step) if passed <= 60 + 2 * self._step else 0.0
+        self._at = now
+        before, self._mark = self._mark, self._measure()
+        limit = self._limit
+        if self._watch and self._mark is None:
+            limit = max(limit, self.FAR_LIMIT)
+        worked = bool(before and self._mark) and (
+            self._mark[0] - before[0] >= max(0.02, 0.10 * passed / 15)
+            or self._mark[1] - before[1] >= 65536 * passed / 15)
+        self.silence = 0.0 if worked else self.silence + passed
+        if self.silence >= limit:
+            raise socket.timeout(f"no reply and no work for {limit:g}s")
+        if self._watch and now - self._said >= 60:
+            self._said = now
+            logging.info(f"⏳ Still waiting for the application after {now - self._began:.0f}s "
+                         f"({'it is working' if worked else f'quiet for {self.silence:.0f}s'}).")
+
+    def _owner(self):
+        """The program on this computer that listens on the port, or None."""
+        try:
+            import psutil
+            here, there = self._sock.getsockname()[0], self._sock.getpeername()
+            if there[0] != here and not there[0].startswith('127.') and there[0] != '::1':
+                return None
+            for item in psutil.net_connections(kind='tcp'):
+                if item.status == psutil.CONN_LISTEN and item.laddr.port == there[1] and item.pid:
+                    return psutil.Process(item.pid)
+        except Exception:
+            pass
+        return None
+
+    def _measure(self):
+        """(processor seconds, bytes) of the application, or None."""
+        if self._root is None:
+            return None
+        processor = data = 0
+        try:
+            family = [self._root, *self._root.children(recursive=True)]
+        except Exception:
+            return None
+        for process in family:
+            try:
+                times, moved = process.cpu_times(), process.io_counters()
+            except Exception:
+                continue
+            processor += times.user + times.system
+            data += moved.read_bytes + moved.write_bytes
+        return processor, data
+# <<< SHARED APPLICATION WAIT HELPERS <<<
+
+
 class BlenderConnection:
     def __init__(self, host: str = "localhost", port: int = 9876,
                  connect_timeout: float = 10.0, read_timeout: float = 120.0):
@@ -566,12 +659,13 @@ class BlenderConnection:
                 sock.connect((self.host, self.port))
                 sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 logging.info("✅ Connected to Blender")
-                sock.settimeout(self.read_timeout)
+                sock.settimeout(max(60.0, self.read_timeout))
                 sock.sendall(request.encode("utf-8"))
+                answer = _AppAnswer(sock, self.read_timeout)
 
                 buf = bytearray()
                 while True:
-                    chunk = sock.recv(65536)
+                    chunk = answer.receive(65536)
                     if not chunk:
                         break
                     buf.extend(chunk)
@@ -590,9 +684,9 @@ class BlenderConnection:
             return {
                 "status": "error",
                 "error": (
-                    f"Blender did not reply within {self.read_timeout:g}s. It accepted the "
-                    "code but the operation is still running (raise read_timeout) or its main "
-                    "thread is parked on a modal dialog / blocking operator."
+                    f"Blender did not reply within {self.read_timeout:g}s, and it did no work in "
+                    "that time. It accepted the code, but its main thread is probably parked on "
+                    "a modal dialog / blocking operator."
                 ),
             }
         except OSError as ex:

@@ -21,7 +21,7 @@
 
 # -- action -- one capability per run ----------------------------------------
 #   quick          : -sT -sV -sC -Pn -T4 --top-ports 1000   (the CTF opener)
-#   full           : -sT -sV -Pn -T4 -p- --host-timeout 15m   (all 65535 TCP ports; time-bounded, no -sC)
+#   full           : -sT -sV -Pn -T4 -p-   (all 65535 TCP ports, no -sC)
 #   top_ports      : -sT -Pn --top-ports <top_ports>         (fast surface map)
 #   version        : -sT -sV -Pn -p <ports>                  (service/version ID)
 #   scripts        : -sT -Pn --script <nse_scripts> -p <ports> (targeted NSE)
@@ -62,11 +62,10 @@ nmap_version: "7.99"   # version used for the installer download
 
 # -- Execution controls ------------------------------------------------------
 preflight: true        # fail-safe checks; REFUSE (never crash) rather than misfire
-command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; hard cap (seconds) — a backstop that always sits ABOVE host_timeout
-host_timeout: ""       # per-host budget, nmap syntax ("15m" / "900s" / "1h"). "" = a default
-                       #   only for the SLOW actions (full=15m, udp/scripts=10m): nmap self-
-                       #   terminates with PARTIAL -oX results instead of hanging, and
-                       #   command_timeout is auto-raised to stay above it. Fast actions unaffected.
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; a scan that still works is never stopped; a number is a limit in seconds
+host_timeout: ""       # per-host budget, nmap syntax ("15m" / "900s" / "1h"). "" = no
+                       #   budget: the scan takes as long as it needs. With a budget nmap ends
+                       #   itself in time and gives PARTIAL results.
 output_dir: ""         # results dir; empty = <app>/Temp/Nmapper
 
 # -- OOB_shift_reaper (Angela's design, 2026-07-19) --------------------------

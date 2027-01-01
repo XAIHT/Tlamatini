@@ -5,6 +5,6 @@ headers:
   Authorization: ''
 body: ''
 expected_status: 200
-timeout: 30
+timeout: null  # null = 30 s to connect, then wait for a slow answer; seconds = give up exactly there
 source_agents: []
 target_agents: []

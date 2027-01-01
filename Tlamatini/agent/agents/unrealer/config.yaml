@@ -150,7 +150,8 @@ params:
 #   the effective recv timeout to a per-command floor (max(read_timeout, floor),
 #   see _SLOW_COMMAND_TIMEOUT_FLOORS in unrealer.py) so a slow-but-valid op is not
 #   killed mid-compile. Raising read_timeout here only ever raises the floor; it
-#   is never lowered for those commands. save_* are intentionally NOT floored — a
+#   is never lowered for those commands. Those
+#   slow commands are waited for while Unreal is still working, even for hours. save_* are intentionally NOT floored — a
 #   save that hangs is parked on an unclearable modal dialog, so a short timeout
 #   surfaces the actionable diagnostic faster.
 connect_timeout: 5

@@ -53,18 +53,23 @@ from agent.tools import _run_command_bounded, execute_command
 _IS_WIN = sys.platform.startswith("win")
 
 
-def _long_running_tree_command() -> str:
-    """A shell command whose shell spawns a grandchild running ~30 s.
+def _stuck_tree_command() -> str:
+    """A shell command whose shell starts a program that does nothing for 60 s.
 
     Under ``shell=True`` the runner launches ``cmd /c <cmd>`` (Windows) or
-    ``/bin/sh -c <cmd>`` (POSIX); the ``ping`` / ``sleep`` is the grandchild
-    that inherits the shell's stdout pipe. Killing only the direct child would
-    leave that grandchild alive holding the pipe open — the exact deadlock the
-    whole-tree kill exists to prevent.
+    ``/bin/sh -c <cmd>`` (POSIX); Python is the grandchild that inherits the
+    shell's output pipe. Killing only the direct child would leave that
+    grandchild alive holding the pipe open: the exact deadlock the whole-tree
+    kill exists to prevent.
     """
-    if _IS_WIN:
-        return "ping -n 30 127.0.0.1 > NUL"
-    return "sleep 30"
+    return f'"{sys.executable}" -c "import time; time.sleep(60)"'
+
+
+def _working_command(seconds: int) -> str:
+    """A command that prints nothing while it works for ``seconds`` seconds."""
+    return (f'"{sys.executable}" -c "import time, hashlib; end = time.time() + {seconds}; '
+            "all(hashlib.sha256(b'x' * 4096) and time.time() < end for _ in iter(int, 1)); "
+            "print('finished')\"")
 
 
 class RunCommandBoundedTests(unittest.TestCase):
@@ -107,17 +112,23 @@ class RunCommandBoundedTests(unittest.TestCase):
         before = self._descendant_pids()
         start = time.monotonic()
         rc, out, err, timed_out = _run_command_bounded(
-            _long_running_tree_command(), shell=True, timeout=4
+            _stuck_tree_command(), shell=True, timeout=4
         )
         elapsed = time.monotonic() - start
 
-        self.assertTrue(timed_out, "a ~30s command under a 4s timeout must report timed_out")
-        # Bounded: nowhere near the full 30s and certainly not forever. timeout(4)
+        self.assertTrue(timed_out, "a stuck 60s command under a 4s timeout must report timed_out")
+        # Bounded: nowhere near the full 60s and certainly not forever. timeout(4)
         # + tree-kill wait(3) + drain(5) gives plenty of headroom under 20s.
         self.assertLess(elapsed, 20, f"timeout path took {elapsed:.1f}s — it was NOT bounded")
         # Whole-tree-kill guarantee: a direct-child-only kill would strand the
-        # grandchild (ping/sleep). Nothing we spawned may survive.
+        # grandchild. Nothing we spawned may survive.
         self._assert_no_orphans(before, "timeout path")
+
+    def test_a_command_that_still_works_is_not_stopped_at_its_limit(self):
+        rc, out, err, timed_out = _run_command_bounded(_working_command(12), shell=True, timeout=4)
+        self.assertFalse(timed_out, "a command that is still working must never be stopped by its limit")
+        self.assertEqual(rc, 0)
+        self.assertIn("finished", out)
 
     @unittest.skipUnless(_IS_WIN, "copy con is a Windows console builtin")
     def test_incident_copy_con_is_bounded_and_leaves_no_orphan(self):
@@ -134,6 +145,61 @@ class RunCommandBoundedTests(unittest.TestCase):
         # hang. Assert it returned bounded and left nothing behind.
         self.assertLess(elapsed, 18, f"copy con replay took {elapsed:.1f}s — it HUNG instead of being bounded")
         self._assert_no_orphans(before, "copy con incident")
+
+    # ── programs the command started ─────────────────────────────────────
+    def _scripts(self, folder: str) -> str:
+        """stay.py notes its number and waits; helper.py starts it and closes at once."""
+        scripts = {
+            "stay.py": "import os, pathlib, sys, time\n"
+                       "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+                       "time.sleep(60)\n",
+            "helper.py": "import pathlib, subprocess, sys\n"
+                         "stay = pathlib.Path(__file__).with_name('stay.py')\n"
+                         "subprocess.Popen([sys.executable, str(stay), sys.argv[1]])\n",
+            "main.py": "import pathlib, subprocess, sys, time\n"
+                       "here = pathlib.Path(__file__)\n"
+                       "subprocess.Popen([sys.executable, str(here.with_name('stay.py')), 'direct.pid'])\n"
+                       "subprocess.run([sys.executable, str(here.with_name('helper.py')), 'helped.pid'])\n"
+                       "print('half the work is written', flush=True)\n"
+                       "time.sleep(60)\n",
+        }
+        for name, text in scripts.items():
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as stream:
+                stream.write(text)
+        return os.path.join(folder, "main.py")
+
+    def _program(self, folder: str, name: str) -> int:
+        with open(os.path.join(folder, name), encoding="utf-8") as stream:
+            pid = int(stream.read())
+        self.addCleanup(lambda: psutil.pid_exists(pid) and psutil.Process(pid).kill())
+        return pid
+
+    def test_limit_also_stops_a_program_started_by_a_helper_that_closed(self):
+        """Windows forgets who started a program when the helper closes (2026-12-31)."""
+        for shell in (True, False):
+            with self.subTest(shell=shell), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                main = self._scripts(d)
+                cmd = f'"{sys.executable}" "{main}"' if shell else [sys.executable, main]
+                rc, out, err, timed_out = _run_command_bounded(cmd, shell=shell, timeout=6, cwd=d)
+                direct, helped = self._program(d, "direct.pid"), self._program(d, "helped.pid")
+                time.sleep(0.5)
+                self.assertTrue(timed_out)
+                self.assertFalse(psutil.pid_exists(direct), "the direct child is still open")
+                self.assertFalse(psutil.pid_exists(helped), "the helper's program is still open")
+                # Nobody holds the pipe any more, so the text written before the limit arrives.
+                self.assertIn("half the work is written", out)
+
+    @unittest.skipUnless(_IS_WIN, "start is a Windows console builtin")
+    def test_a_program_that_the_command_opened_on_purpose_stays_open(self):
+        """The command ends by itself and the program it opened must not be closed."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self._scripts(d)
+            stay = os.path.join(d, "stay.py")
+            _run_command_bounded(f'start "" /b "{sys.executable}" "{stay}" opened.pid',
+                                 shell=True, timeout=5, cwd=d)
+            opened = self._program(d, "opened.pid")
+            self.assertTrue(psutil.pid_exists(opened))
+            psutil.Process(opened).kill()
 
     # ── stdin starvation ─────────────────────────────────────────────────
     def test_stdin_starved_so_interactive_read_gets_eof(self):
@@ -162,7 +228,7 @@ class ExecuteCommandToolTests(unittest.TestCase):
         tools_mod._EXECUTE_COMMAND_TIMEOUT_SECONDS = 3  # shrink the REAL ceiling, no mocking the runner
         try:
             start = time.monotonic()
-            res = execute_command.invoke({"command": _long_running_tree_command()})
+            res = execute_command.invoke({"command": _stuck_tree_command()})
             elapsed = time.monotonic() - start
         finally:
             tools_mod._EXECUTE_COMMAND_TIMEOUT_SECONDS = original

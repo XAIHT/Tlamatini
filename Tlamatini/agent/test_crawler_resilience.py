@@ -272,7 +272,8 @@ class CrawlScopeTests(unittest.TestCase):
         self.assertEqual(config['crawl_type'], 'page')
         self.assertIs(config['include_seed'], True)
         self.assertEqual(config['max_pages'], 25)
-        self.assertEqual(config['deadline_seconds'], 900)
+        # 0 = no deadline: a crawl that advances is never cut. max_pages ends it.
+        self.assertEqual(config['deadline_seconds'], 0)
         self.assertEqual(config['page_timeout_seconds'], 45)
 
     def test_a_deadline_stops_the_crawl_and_says_so(self):
@@ -348,7 +349,7 @@ class BoundedFetchTests(unittest.TestCase):
             C._CRAWL_DEADLINE = time.monotonic() + 10
             self.assertLessEqual(C._llm_timeout(), 40.1)
             C._CRAWL_DEADLINE = None
-            self.assertEqual(C._llm_timeout(), C.LLM_TIMEOUT_SECONDS)
+            self.assertIsNone(C._llm_timeout(), "without a deadline only silence ends the wait")
         finally:
             C._CRAWL_DEADLINE = saved
 

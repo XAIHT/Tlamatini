@@ -144,7 +144,7 @@ pio_core_dir: ""
 pio_install_method: "pip"
 # command_timeout — seconds per `pio` subcommand. The FIRST build downloads the board
 # toolchain (can be minutes), so keep this generous.
-command_timeout: null  # null = general entry long_task_timeout_seconds in config.json
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; a build that still works is never stopped; a number is an exact limit
 # boards_query — action='list_boards' filter (blank = "stm32").
 boards_query: ""
 # pkg_spec — library spec for action='pkg_install' (e.g. "bblanchon/ArduinoJson").
@@ -172,9 +172,10 @@ ide_root: ""
 
 # startup_timeout — seconds to wait for the MCP initialize handshake to complete.
 startup_timeout: 30
-# call_timeout — seconds to wait for a single tool result. Builds and long Kali-
-# style tool runs can take minutes; the server caps each subprocess at ~600s.
-call_timeout: 600
+# call_timeout — seconds for a single tool result. null = the general entry
+# long_task_timeout_seconds in config.json, which never stops a call that still works.
+# A value of your own is kept exactly.
+call_timeout: null
 
 # ── Project lifecycle params ─────────────────────────────────────────────
 project_dir: ""        # project root returned by create_project (used by most tools)

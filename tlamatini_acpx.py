@@ -140,6 +140,44 @@ def _load_child_health():
 _CHILD_HEALTH, _CHILD_HEALTH_ERROR = _load_child_health()
 
 
+def _load_work_watch():
+    """Load ``agent/acpx/work_watch.py`` by its path, for the same reason."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "tlamatini_work_watch",
+            os.path.join(_HERE, "Tlamatini", "agent", "acpx", "work_watch.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    except Exception:                                         # noqa: BLE001
+        return None
+
+
+_WORK_WATCH = _load_work_watch()
+
+
+def _wait_for_child(process, timeout_s: float):
+    """``(stdout, stderr)`` of a child, however long it works.
+
+    The limit stops it only when it has also done nothing for a long time; then
+    ``subprocess.TimeoutExpired`` is raised. Without the shared check the limit is
+    the old fixed one.
+    """
+    if _WORK_WATCH is None:
+        return process.communicate(timeout=timeout_s)
+    try:
+        with open(_CONFIG_PATH, "r", encoding="utf-8-sig") as stream:
+            config = json.load(stream)
+    except Exception:                                         # noqa: BLE001
+        config = {}
+    stdout_text, stderr_text, how = _WORK_WATCH.wait_for(
+        process, timeout_s, _WORK_WATCH.silence_allowed(config))
+    if how != "ended":
+        raise subprocess.TimeoutExpired(process.args, timeout_s)
+    return stdout_text, stderr_text
+
+
 def _classify(stdout, stderr, exit_code) -> Optional[Dict[str, Any]]:
     """Child-delivery verdict as a dict, or None when the classifier is absent."""
     if _CHILD_HEALTH is None:
@@ -521,7 +559,7 @@ def _run_oneshot(argv: List[str], prompt_flag, prompt_subargs: List[str],
         except Exception:
             pass
         try:
-            stdout_text, stderr_text = process.communicate(timeout=timeout_s)
+            stdout_text, stderr_text = _wait_for_child(process, timeout_s)
             settle = "child_exited"
         except subprocess.TimeoutExpired:
             try:

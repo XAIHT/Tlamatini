@@ -1465,7 +1465,11 @@ def main():
         do_bloat = _as_bool(_cfg(config, "measure_bufferbloat", True), True)
         save_json = _as_bool(_cfg(config, "save_json", True), True)
         do_preflight = _as_bool(_cfg(config, "preflight", True), True)
-        hard_cap = _as_float(_cfg(config, "command_timeout", 300), 300.0)
+        # Every provider has its own measuring time, so the whole run ends by itself. 300 was the
+        # shipped value: a saved flow with it did not choose a limit.
+        hard_cap = _as_float(_cfg(config, "command_timeout", 0), 0.0)
+        if hard_cap <= 0 or hard_cap == 300.0:
+            hard_cap = float("inf")
 
         logging.info("📡 NETSPEED-CALCULATOR AGENT STARTED")
         logging.info(f"   action={action}  providers={','.join(providers)}")

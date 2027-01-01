@@ -430,6 +430,21 @@ _FAILURE_SUBSTRINGS_LOWER: Tuple[str, ...] = (
 )
 
 
+# total_timeout counts silence: every frame that arrives starts the wait again. 1800 is the value
+# TeleTlamatini ships with. A model on a slow computer can think longer than that without a
+# frame, so that value means 24 hours. Any other value is the silence somebody chose.
+_SHIPPED_TOTAL_TIMEOUT = 1800.0
+_LONGEST_SILENCE = 86400.0
+
+
+def _silence_allowed(value: Any) -> float:
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return _LONGEST_SILENCE
+    return _LONGEST_SILENCE if seconds <= 0 or seconds == _SHIPPED_TOTAL_TIMEOUT else seconds
+
+
 def _classify_frame(data: Dict[str, Any]) -> str:
     frame_type = data.get('type')
     if frame_type and frame_type in _SPECIAL_TYPES_TO_SKIP:
@@ -442,6 +457,9 @@ def _classify_frame(data: Dict[str, Any]) -> str:
         return "skip"
     if 'multi_turn_used' in data:
         return "final"
+    # "Tactic #3: ..." says that she is still trying. It is not the beginning of the answer.
+    if re.match(r"^[^A-Za-z]*Tactic [#']", msg):
+        return "noise"
     lowered = msg.lower()
     if any(s in lowered for s in _FAILURE_SUBSTRINGS_LOWER):
         return "failure"
@@ -470,6 +488,220 @@ def _summarize_frame_for_log(data: Dict[str, Any]) -> str:
 # Optional LLM-aided completeness check (off by default)
 # ---------------------------------------------------------------------------
 
+# >>> SHARED MODEL WAIT HELPERS (keep byte-identical in every agent that asks a model) >>>
+class _ModelAnswer:
+    """What a model sends, read piece by piece.
+
+    A slow model is never cut, not even after hours. Only silence counts: nothing received
+    and, while Ollama runs on this computer, no work in Ollama either (loading a model or
+    reading a long text is work). ``own`` is the silence somebody allowed, in seconds.
+    Without it, the general entries of Tlamatini's config.json decide.
+    """
+
+    def __init__(self, request, own=None):
+        import queue
+        import threading
+        self.status, self._request, self._response = 200, request, None
+        try:
+            own = float(own or 0)
+        except (TypeError, ValueError):
+            own = 0.0
+        self._own = own if 0 < own < float('inf') else 0.0
+        self._seen = self._ollama()
+        self._quiet = self._own or self._entry('long_task_timeout_seconds', 1800.0)
+        # Work on another computer cannot be seen from here.
+        self._unseen = self._own or max(self._quiet, self._entry('command_timeout_seconds', 86400.0))
+        self._step = min(15.0, max(0.25, self._quiet / 12.0))
+        self.silence = self.passed = self._noted = 0.0
+        self.received, self._closed, self._pieces = 0, False, queue.Queue()
+        self._looked = self._clock()
+        threading.Thread(target=self._read, name='model-answer', daemon=True).start()
+        self._next('open')
+
+    @staticmethod
+    def _clock():
+        import time
+        return time.monotonic()
+
+    @staticmethod
+    def _entry(name, default):
+        import json
+        path = (os.environ.get('CONFIG_PATH') or '').strip()
+        folder = os.path.dirname(os.path.abspath(__file__))
+        try:
+            while not path and os.path.dirname(folder) != folder:
+                parent = os.path.dirname(folder)
+                candidate = os.path.join(parent, 'config.json')
+                if os.path.basename(folder).lower() == 'agents' and os.path.isfile(candidate):
+                    path = candidate
+                folder = parent
+            with open(path, 'r', encoding='utf-8-sig') as stream:
+                seconds = float(json.load(stream).get(name) or 0)
+            return min(seconds, 604800.0) if seconds > 0 else default
+        except Exception:
+            return default
+
+    def _ollama(self):
+        """{process: (processor seconds, bytes)} of Ollama on this computer, or None."""
+        try:
+            import socket
+            import urllib.parse
+            import psutil
+            host = (urllib.parse.urlsplit(self._request.full_url).hostname or '').lower()
+            if host not in ('localhost', '127.0.0.1', '::1', '0.0.0.0', socket.gethostname().lower()):
+                return None
+            found = {}
+            for program in psutil.process_iter(['name']):
+                if 'llama' not in str(program.info.get('name') or '').lower():
+                    continue
+                try:
+                    times = program.cpu_times()
+                    moved = program.io_counters()
+                    found[program.pid] = (times.user + times.system,
+                                          moved.read_bytes + moved.write_bytes)
+                except Exception:
+                    continue
+            return found or None
+        except Exception:
+            return None
+
+    def _answers(self):
+        """True while the computer of the model still accepts a connection."""
+        try:
+            import socket
+            import urllib.parse
+            place = urllib.parse.urlsplit(self._request.full_url)
+            port = place.port or (443 if place.scheme == 'https' else 80)
+            socket.create_connection((place.hostname, port), timeout=10).close()
+            return True
+        except Exception:
+            return False
+
+    def _read(self):
+        import urllib.request
+        try:
+            with urllib.request.urlopen(self._request, timeout=None) as response:
+                self._response = response
+                self._pieces.put(('open', getattr(response, 'status', 200) or 200))
+                lines = 0
+                for line in (response if hasattr(response, '__iter__') else ()):
+                    lines += 1
+                    self._pieces.put(('piece', line))
+                    if self._closed:
+                        return
+                if not lines:
+                    for line in response.read().splitlines(True):
+                        self._pieces.put(('piece', line))
+            self._pieces.put(('end', None))
+        except BaseException as problem:
+            self._pieces.put(('problem', problem))
+
+    def _next(self, wanted=None):
+        import queue
+        while True:
+            try:
+                kind, value = self._pieces.get(timeout=self._step)
+            except queue.Empty:
+                self._look()
+                continue
+            self.silence = 0.0
+            if kind == 'problem':
+                raise value
+            if kind == 'open':
+                self.status = value
+                if wanted == 'open':
+                    return None
+                continue
+            if kind == 'end':
+                raise StopIteration
+            self.received += len(value)
+            self._look(piece=True)
+            return value
+
+    def _look(self, piece=False):
+        """Count the silence, and end the wait only when there is too much of it."""
+        now = self._clock()
+        seconds, self.passed = now - self._looked, self.passed + now - self._looked
+        if piece and self.passed - self._noted < 60:
+            self._looked = now
+            return
+        before, self._seen, self._looked = self._seen, self._ollama(), now
+        worked = piece
+        if not piece and before and self._seen:
+            part = max(seconds, 5.0) / 15.0
+            worked = set(before) != set(self._seen) or any(
+                sum(self._seen[pid][place] - before[pid][place] for pid in before) >= least * part
+                for place, least in ((0, 0.10), (1, 65536)))
+        if worked:
+            self.silence = 0.0
+            if self.passed - self._noted >= 60:
+                self._noted = self.passed
+                logging.info(f"⏳ The model is still working after {self.passed:.0f}s "
+                             f"({self.received} bytes received).")
+            return
+        # After a longer gap the computer was asleep: that time counts for nothing.
+        self.silence += min(seconds, 2 * self._step) if seconds <= 60 + 2 * self._step else 0.0
+        limit = self._quiet
+        if not self._seen and self.silence >= limit and self._answers():
+            limit = self._unseen
+        if self.silence >= limit:
+            self.close()
+            raise TimeoutError(f"the model sent nothing and did no work for {self.silence:.0f}s "
+                               f"({limit:g}s limit)")
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        return self._next()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_problem):
+        self.close()
+        return False
+
+    def read(self):
+        return b''.join(self)
+
+    def close(self):
+        """Hang up: Ollama stops writing an answer that nobody reads."""
+        self._closed = True
+        try:
+            import socket
+            self._response.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+
+
+def _model_record(request, own=None):
+    """The last record of a ``"stream": true`` request, with the whole answer in it."""
+    import json
+    parts, record = [], None
+    with _ModelAnswer(request, own) as answer:
+        for line in answer:
+            if not line.strip():
+                continue
+            record = json.loads(line.decode('utf-8', errors='replace'))
+            if record.get('error'):
+                raise RuntimeError(f"Ollama error: {record['error']}")
+            message = record.get('message')
+            text = message.get('content') if isinstance(message, dict) else record.get('response')
+            parts.append(str(text or ''))
+            if record.get('done'):
+                break
+    if record is None or not record.get('done', True):
+        raise RuntimeError('The answer of the model ended too soon')
+    return {**record, 'response': ''.join(parts)}
+
+
+def _model_text(request, own=None):
+    """The whole answer to a request that asks for ``"stream": true``."""
+    return _model_record(request, own)['response']
+# <<< SHARED MODEL WAIT HELPERS <<<
+
+
 def _classify_request_completeness(host: str, model: str, instruction: str,
                                    conversation: List[Dict[str, str]]) -> Dict[str, Any]:
     transcript_lines = []
@@ -481,14 +713,12 @@ def _classify_request_completeness(host: str, model: str, instruction: str,
     transcript = "\n".join(transcript_lines)
     prompt = f"{instruction}\n\nCONVERSATION:\n{transcript}\n\nJSON:"
     url = f"{host.rstrip('/')}/api/generate"
-    payload = json.dumps({"model": model, "prompt": prompt, "stream": False}).encode("utf-8")
+    payload = json.dumps({"model": model, "prompt": prompt, "stream": True}).encode("utf-8")
     req = urllib.request.Request(
         url, data=payload, headers={"Content-Type": "application/json"}, method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-            text = (body.get("response") or "").strip()
+        text = _model_text(req).strip()
         match = re.search(r'\{.*\}', text, flags=re.DOTALL)
         if not match:
             return {"complete": True, "ask": ""}
@@ -786,6 +1016,7 @@ class TlamatiniBridge:
                 counters["recv_error"] += 1
                 logging.error(f"{log_tag} bridge: WS recv error: {recv_err}")
                 raise
+            deadline = time.monotonic() + self.total_timeout
 
             try:
                 data = json.loads(raw)
@@ -929,7 +1160,7 @@ def _resolve_tlamatini_cfg(config: Dict[str, Any]) -> Dict[str, Any]:
         'multi_turn_enabled': multi_turn_enabled,
         'exec_report_enabled': bool(tla.get('exec_report_enabled', True)),
         'acpx_enabled': acpx_enabled,
-        'total_timeout': float(tla.get('total_timeout', 1800)),
+        'total_timeout': _silence_allowed(tla.get('total_timeout')),
         'idle_timeout': float(tla.get('response_idle_timeout', 8)),
     }
 

@@ -155,7 +155,7 @@ cloud_base_url: ""
 cloud_model: "@config"
 
 # Seconds to wait for a cloud / Ollama HTTP response.
-request_timeout: 300
+request_timeout: null   # null = a model that still works is never stopped; seconds = longest silence
 
 # ── OPTIONAL Ollama transcript cleanup (post-processing only) ────────────────
 # Ollama CANNOT transcribe. When true, the FINISHED transcript is passed to an

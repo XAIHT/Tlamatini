@@ -299,6 +299,57 @@ def start_agent(agent_name: str) -> bool:
         return False
 
 
+#: Without an own ``timeout``: seconds to reach the server, and seconds the server
+#: may stay silent while it works on the answer (its work cannot be seen from here).
+CONNECT_SECONDS = 30.0
+SILENT_SECONDS = 86400.0
+
+
+def _patient_opener(connect_seconds: float = CONNECT_SECONDS,
+                    silent_seconds: float = SILENT_SECONDS):
+    """An opener that gives up fast when nobody is there and waits for a slow answer.
+
+    The connection is kept alive, so a server that goes away is noticed in a minute
+    or two instead of after the whole wait."""
+    import http.client
+    import socket
+    import urllib.request
+
+    def patient(connection_class):
+        class Patient(connection_class):
+            def connect(self):
+                super().connect()
+                try:
+                    self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                    self.sock.ioctl(socket.SIO_KEEPALIVE_VALS, (1, 60000, 10000))
+                except (AttributeError, OSError, ValueError):
+                    pass
+                self.sock.settimeout(silent_seconds)
+        return Patient
+
+    class PlainHandler(urllib.request.HTTPHandler):
+        def http_open(self, req):
+            req.timeout = connect_seconds
+            return self.do_open(patient(http.client.HTTPConnection), req)
+
+    class SecureHandler(urllib.request.HTTPSHandler):
+        def https_open(self, req):
+            req.timeout = connect_seconds
+            return self.do_open(patient(http.client.HTTPSConnection), req,
+                                context=self._context)
+
+    return urllib.request.build_opener(PlainHandler, SecureHandler)
+
+
+def _own_timeout(value):
+    """The timeout somebody set, in seconds, or None."""
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return None
+    return seconds if seconds > 0 else None
+
+
 def make_http_request(config: dict) -> dict:
     """Make an HTTP request using urllib (no external dependencies)."""
     import urllib.request
@@ -309,7 +360,7 @@ def make_http_request(config: dict) -> dict:
     method = config.get('method', 'GET').upper()
     headers = config.get('headers', {})
     body = config.get('body', '')
-    timeout = config.get('timeout', 30)
+    timeout = _own_timeout(config.get('timeout'))
 
     if not url:
         return {'success': False, 'error': 'No URL configured', 'status_code': 0, 'body': ''}
@@ -337,7 +388,10 @@ def make_http_request(config: dict) -> dict:
     try:
         start_time = time.time()
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
-        response = urllib.request.urlopen(req, timeout=timeout)
+        if timeout is None:
+            response = _patient_opener().open(req)
+        else:
+            response = urllib.request.urlopen(req, timeout=timeout)
         elapsed = round((time.time() - start_time) * 1000, 2)
 
         response_body = response.read().decode('utf-8', errors='replace')

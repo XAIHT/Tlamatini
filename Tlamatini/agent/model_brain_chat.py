@@ -109,6 +109,12 @@ class BrainChatOllama(ChatOllama):
     # ── what is KEPT ────────────────────────────────────────────────────────
     @staticmethod
     def _chunk_from(stream_resp: Any) -> ChatGenerationChunk:
+        # Every part that arrives shows that the model still works (self_healing counts silence).
+        try:
+            from .self_healing import note_answer_part
+            note_answer_part()
+        except Exception:  # noqa: BLE001 - a note must never cost the answer
+            pass
         has_message = "message" in stream_resp
         message = stream_resp["message"] if has_message else {}
         content = message["content"] if has_message and "content" in message else ""

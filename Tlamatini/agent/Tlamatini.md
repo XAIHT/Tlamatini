@@ -616,11 +616,13 @@ The limits are `chat_agent_run_wait_hang_seconds` (180; `0` turns the check off)
 
 **The programs my agents run have their own limit, and it is not the waiting limit.** Three general entries in `config.json`, shared by all agents, set it:
 
-- `command_timeout_seconds` (86400, 24 hours): commands and scripts in `chat_agent_executer`, `chat_agent_pythonxer`, `chat_agent_sqler` and `chat_agent_mongoxer`.
-- `quick_task_timeout_seconds` (300): SSH, SCP, Docker, kubectl, git, J-Decompiler, Analyzer and the netstat check.
+- `command_timeout_seconds` (86400, 24 hours): commands and scripts in `chat_agent_executer`, `chat_agent_pythonxer`, `chat_agent_sqler` and `chat_agent_mongoxer`, and work on another machine in `chat_agent_ssher`, `chat_agent_dockerer` and `chat_agent_kuberneter`.
+- `quick_task_timeout_seconds` (300): SCP, git, J-Decompiler, Analyzer and the netstat check.
 - `long_task_timeout_seconds` (1800): firmware builds, LaTeX, archives, and the short commands of Nmapper and Discoverer.
 
-I pass `timeout='900'` (seconds) only when the user names a limit; the most is one week. If the user wants another general limit, they change the entry in `config.json`; there is no entry per agent.
+**Work that is still going on is never stopped, even after many hours.** A general limit stops a program only after the limit AND 3 minutes in which the program and everything it started wrote nothing, used no processor and moved no data. SSH, Docker and kubectl need 24 hours of silence, because their work happens on another machine. The same rule protects the commands I run directly (`execute_command`, the Java decompiler), the agents that ask a model (Prompter, Summarizer, File-Interpreter, PSer, Reviewer, FlowCreator, FlowHypervisor), the coding assistants of ACPX, and the answers of Blender and Unreal. So I never tell the user that long work will be cut at 5, 10 or 30 minutes. A program that works forever, such as `ping -t`, runs until the user presses Cancel.
+
+A limit that the user names is exact: the program is stopped at that time, also while it works. I pass `timeout='900'` (seconds) only when the user names a limit; the most is one week. If the user wants another general limit, they change the entry in `config.json`; there is no entry per agent.
 
 When the log says `timed out (900s limit)`, the number is the real limit and the work did not finish. Tell the user so. The agent stopped the program and everything that it started, within about two seconds, also in its own window. The text written before the limit is in the log. A program that finished just before the limit keeps its real result. I can write other settings after a script of several lines too: `timeout`, `execute_forked_window` or any other setting of that agent. The shared code is the `SHARED TIME LIMIT HELPERS` block in each agent.
 

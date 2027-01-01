@@ -10,6 +10,45 @@
 
 > Latest released version: **[v2.5.1](../changes/2026-12-31-v2.5.1.md)**.
 
+## 2027-01-01 — Work that is still going on is never stopped
+
+Commits after the v2.5.1 tag. [Details](../changes/2027-01-01-long-work.md).
+
+**The limits cut valid work.** Thirteen agents stopped a program after 5 or 30 minutes although it was still working. Seven agents stopped listening to a slow model, ACPXer cut the assistant after 3 minutes, and a direct chat command ended after 10. Nmapper gave up on a host after 15 minutes although nobody had asked for it.
+
+**Keep these rules:**
+
+1. A general limit stops a program only when the limit has passed and the program has done no work for 3 minutes. `_WorkWatch` measures the text, the processor and the data of the program and of everything it started.
+2. A limit that the user names (`_OwnLimit`) is exact.
+3. SSHer, Dockerer, Kuberneter and direct commands such as `ssh` or `docker` work on another machine. Only 24 hours of silence stop them.
+4. For a model, a page, Blender, Unreal or an ACPX assistant, count only silence. Never add a total time.
+5. Time in which the computer sleeps does not count as silence.
+6. Cancel stops a direct chat command at once.
+7. The `SHARED TIME LIMIT HELPERS` block is identical in the 28 files. `tools.py` and `acpx/work_watch.py` have their own copy of the class, and a test compares them.
+8. Nmapper uses `--host-timeout` only when the user sets `host_timeout`.
+
+Tests: `test_valid_long_run_tests`. For the real minutes: `TLAMATINI_LONG_RUN_MINUTES=31`.
+
+## 2026-12-31 — A time limit also stops programs started by a helper that closed
+
+Commits after the v2.5.1 tag.
+
+**Some programs stayed open after the time limit.** Windows links a program to its parent only while the parent is open. Git's Perl starts a program through a helper that closes at once, so `_stop_tree` could not find that program. It happened in 16 agents, and in LaTeXer with `latexmk`. It also happened with the commands that the chat runs directly (`execute_command`) and with its Java decompiler, which have a limit of 10 minutes.
+
+**LaTeXer said 0 pages for a good PDF.** TeX cuts its log lines at 79 characters. With a long path, the page count fell on the next line.
+
+**Keep these rules:**
+
+1. Start a program that has a time limit with `_start_program`, or with `_run_bounded`, which uses it. It puts a mark in `TLAMATINI_RUN_MARKS`, every program of that run inherits it, and `_stop_tree` looks for it.
+2. Start the next agents of a flow, and programs that must stay open, with plain `subprocess.Popen`. With the mark, the limit would close them.
+3. Do not use a Windows job here. It either breaks scripts that start separate programs, or misses Git's Perl.
+4. A normal run closes nothing. Only the limit, or a stop, does.
+5. `tools.py` has its own copy of `_start_program` and `_stop_tree` for `_run_command_bounded`. Keep it identical to the agents' copy; a test compares them.
+6. A direct command that ended by itself and left a program open, such as `start app.exe`, opened it on purpose. The limit does not close that program.
+7. `_parse_latex_log` joins the cut line before it reads the page count.
+
+Tests: `test_shared_time_limits` (every fake program also starts one through a helper that closes), `test_execute_command_bounded` and `test_latexer_agent`.
+
 ## 2026-12-31 — She shows whom she is waiting for, and the log labels each message
 
 Commits after the v2.5.1 tag. [Details](../changes/2026-12-31-wait-progress-line.md).

@@ -112,7 +112,7 @@ boards_query: ""       # boards/core_search/lib_search filter ('' = use fqbn/cor
 warnings: "none"       # compile warning level: none | default | more | all
 build_property: ""     # ;-separated --build-property overrides, e.g. "build.extra_flags=-DFOO"
 extra_compile_args: "" # escape hatch: extra raw flags appended to `compile`
-command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; seconds for a single arduino-cli run (the FIRST core install +
+command_timeout: null  # null = general entry long_task_timeout_seconds in config.json; a program that still works is never stopped; a number is an exact limit; seconds for a single arduino-cli run (the FIRST core install +
                        #   compile downloads the toolchain — that can be slow)
 
 # ── Upload / serial monitor (HIL) ─────────────────────────────────────────

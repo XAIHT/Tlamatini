@@ -11,5 +11,7 @@ source_agents: []
 target_agents: []
 
 # Seconds the command may run. null = the general entry in config.json
-# (quick_task_timeout_seconds). At the limit the program is stopped.
+# (quick_task_timeout_seconds). A program that is still working is never stopped by it;
+# after the limit it is stopped only when it has done nothing for 3 minutes.
+# A number here is an exact limit.
 command_timeout_seconds: null

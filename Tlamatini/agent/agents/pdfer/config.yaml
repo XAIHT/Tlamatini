@@ -201,7 +201,7 @@ ollama_url: "http://localhost:11434"
 ollama_model: "@config"
 ollama_token: ""
 ollama_prompt: ""      # "" = the built-in "structure this into clean Markdown" prompt
-ollama_timeout: 180
+ollama_timeout: null   # null = a model that still works is never stopped; seconds = longest silence
 
 # -- Output ------------------------------------------------------------------
 output_dir: ""         # "" = Documents/TlamatiniPDF (Windows known-folder aware)

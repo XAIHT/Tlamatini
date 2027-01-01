@@ -294,8 +294,9 @@ class CleanBuildStopConditionTests(SimpleTestCase):
     def test_model_repair_timeout_is_generous_enough_for_a_real_document(self):
         raw = _read(LATEXER_YAML)
         value = yaml.safe_load(raw).get("repair_model_timeout")
+        # Empty = no fixed time: the model is given up only after a long silence.
         self.assertGreaterEqual(
-            int(value), 600,
+            float("inf") if value is None else int(value), 600,
             "a 60 KB .tex times out at 180 s, which hands the job to the "
             "destructive bisect rung",
         )

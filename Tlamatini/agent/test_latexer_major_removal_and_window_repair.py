@@ -135,7 +135,8 @@ class WindowedModelRepairTests(unittest.TestCase):
         self.assertNotIn("Line 10 of the author's real content", prompt,
                          "a far-away line travelled: this was the whole document again")
         self.assertNotIn("COMPLETE LaTeX document", prompt)
-        self.assertFalse(payload["stream"])
+        # The answer arrives piece by piece, so only a silent model is given up.
+        self.assertTrue(payload["stream"])
         self.assertEqual(payload["options"]["num_predict"], LX._MODEL_WINDOW_NUM_PREDICT)
         self.assertIs(payload["think"], False,
                       "a 60-line repair must not be allowed to spend the cap thinking")

@@ -76,7 +76,7 @@ download:
   download_dir: ""          # empty = app Temp/video-analysis/downloads (re-used on a repeat run)
   max_height: 720           # video downloads: tallest picture to fetch (144..4320)
   max_filesize_mb: 0        # 0 = no limit
-  timeout_seconds: 1800     # stop a download that takes longer (60..21600)
+  timeout_seconds: null     # null = a download that is still working is never stopped; seconds = stop it exactly there
   auto_install: true        # install yt-dlp privately when it is missing
   auto_update: true         # a site changed? update yt-dlp once and retry (at most every 6 h)
   js_runtime: ""            # empty = auto (deno, Tlamatini's Node, system Node, bun); "none" = off
