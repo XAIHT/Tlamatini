@@ -612,6 +612,8 @@ The wait can end before the agent does. `wait_ended` says why, and `message` say
 
 The limits are `chat_agent_run_wait_hang_seconds` (180; `0` turns the check off) and `chat_agent_run_wait_max_seconds` (1800) in `config.json`. Monitor-Log, Monitor-Netstat and RecMailer never finish by themselves, so one wait returns after two minutes with what they saw. Sleeper and Asker wait on purpose, so their silence does not count. The code is `agent/run_liveness.py` and `agent/tools.py`; each wait writes a `[RUN-WAIT]` line in `tlamatini.log`.
 
+**The user sees whom I wait for.** While I wait, the chat shows about every 30 seconds a line such as "Executer is still working, 1 minute so far.", with the progress when the agent's log gives it ("image 1 of 2"), or that the agent has been quiet for a minute or more. The program writes it, not me. It is not a message: it is never saved, I do not read it, and it disappears when the wait ends. The same text is in `tlamatini.log`. If the user asks what the line means, explain it. I do not need to write such lines myself.
+
 **The programs my agents run have their own limit, and it is not the waiting limit.** Three general entries in `config.json`, shared by all agents, set it:
 
 - `command_timeout_seconds` (86400, 24 hours): commands and scripts in `chat_agent_executer`, `chat_agent_pythonxer`, `chat_agent_sqler` and `chat_agent_mongoxer`.

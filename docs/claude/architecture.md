@@ -540,7 +540,9 @@ estimate (`≈N tokens est.`) appears only until Ollama has answered.
 **Config:** `context_ceiling_from_ollama` (true), `context_ollama_show_timeout_seconds`
 (4), `context_gauge_real_tokens` (true), `context_gauge_probe_enable` (true),
 `context_gauge_probe_after_answer` (true). The probe costs one real request per
-changed state (logged as `[CONTEXT-PROBE]`). Log lines: `[CONTEXT]` (bytes),
+changed state (logged as `[CONTEXT-PROBE]`). Log lines: `[CONTEXT]` (bytes; since
+2026-12-31 with the label of its own message, such as `[a2]`, because `ContextMeter`
+keeps `contextvars.copy_context()` of each request and measures inside it),
 `[CONTEXT-REAL]` (Ollama's count), `[CONTEXT-CALL]` / `[CONTEXT-TURN]` (answer
 totals), `[CONTEXT-CEILING]`. Visible proof: `context_gauge_real_lab.py`
 (60/60 on 2026-09-28); unit coverage: `agent/test_context_real_tokens.py`.

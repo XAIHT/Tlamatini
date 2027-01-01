@@ -23,6 +23,10 @@ Run `scripts/run_pqc_regressions.py` for the isolated source checks and both
 inclusion sweeps. After regenerating the dossiers, run
 `scripts/check_pqc_documentation.py` to check the names in the guides, PDFs and slides.
 
+## On `main` after v2.5.1 — She shows what she is waiting for
+
+While Tlamatini waits for an agent, a line at the bottom of the chat says about every 30 seconds which agent is working, how far it is and for how long. The line is never saved and the model does not read it. Each `[CONTEXT]` line in `tlamatini.log` now carries the label of its own message. Rules for changing this: [Waiting for an agent](docs/claude/multi-turn.md). [Details](docs/changes/2026-12-31-wait-progress-line.md)
+
 ## v2.5.1 — When the time is over, the program stops
 
 When an agent runs a program and its time limit is reached, Tlamatini now stops that program and everything it started, also in its own window. Three general limits in `config.json` serve all the agents: `command_timeout_seconds` (24 hours), `quick_task_timeout_seconds` (5 minutes) and `long_task_timeout_seconds` (30 minutes). To use another limit once, name it in the chat or set it on the agent in your flow. [Release notes](docs/changes/2026-12-31-v2.5.1.md)

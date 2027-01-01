@@ -282,6 +282,22 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("waitline", f"ON MAIN AFTER v{facts['version']}", "She shows what she is waiting for",
+                "A long wait no longer looks like a hang.",
+                body=[
+                    "An agent can need many minutes. While Tlamatini waits for it, a line at the bottom of the chat "
+                    "says about every 30 seconds which agent is working and for how long. When the agent's log says "
+                    "how far it is, the line shows it too, for example image 1 of 2. After a quiet minute the line "
+                    "says that the agent is quiet.",
+                    "The line is not a message. It is never saved, the model does not read it, and it disappears when "
+                    "the wait ends. The same text is in tlamatini.log, where each line about the size of a request "
+                    "now carries the label of its own message. The next build includes both changes.",
+                ], deck_points=[
+                    ("Who is working", "The agent's name and the time so far."),
+                    ("How far it is", "For example, image 1 of 2."),
+                    ("When it is quiet", "The line says so after a minute."),
+                    ("Only a line", "Never saved and gone after the wait."),
+                ]),
         section("release251", f"RELEASED · v{facts['version']}", "When the time is over, the program stops",
                 "One limit for each kind of work, and it really ends the program.",
                 body=[

@@ -378,6 +378,19 @@ Contracts (do NOT weaken):
 
 Every wait writes `[RUN-WAIT] run <id> (<agent>): <wait_ended> after N s …` to `tlamatini.log`. Coverage: `agent/test_run_liveness.py` (28 tests). How a row shows a run that has not ended: `exec-report.md` → *A run that has not ended*.
 
+### The line in the chat while she waits (2026-12-31, after v2.5.1)
+
+A wait of several minutes used to leave the chat silent, and it looked like a hang. `tools._RunWaitNotes` now says about every 30 seconds (`_RUN_WAIT_NOTE_SECONDS`) whom she is waiting for: "Executer is still working, 1 minute so far." `_run_progress` reads a count such as "image 1 of 2" from the agent's log. After 60 quiet seconds (`_RUN_WAIT_QUIET_SECONDS`) the line says that the agent is quiet. It is used in `chat_agent_run_wait` and in the first wait of `_launch_wrapped_chat_agent`.
+
+Path: `_show_run_wait` → `self_healing.notify_progress` → the callback given to `register_status_broadcaster(..., progress=…)` → `consumers.agent_progress` → an `agent-progress` frame → `showAgentProgress()` in `agent_page_ui.js`. The same text goes to `tlamatini.log` with the prefix `[RUN-WAIT]`.
+
+1. The line is not a chat message. Never save it, never send it as an `agent_message` and never give it to the model.
+2. Clear it when the wait ends, also after Cancel, a steer or an error. It must not release the Cancel button.
+3. An agent that already ran for 30 seconds is named at once when a new wait begins.
+4. A failure here never breaks the wait.
+
+Coverage: `agent/test_run_wait_progress.py` (20 tests). [Details](../changes/2026-12-31-wait-progress-line.md).
+
 ---
 
 ## Multi-Turn now binds the full surface (2026-06)

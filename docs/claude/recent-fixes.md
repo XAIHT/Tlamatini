@@ -10,6 +10,23 @@
 
 > Latest released version: **[v2.5.1](../changes/2026-12-31-v2.5.1.md)**.
 
+## 2026-12-31 — She shows whom she is waiting for, and the log labels each message
+
+Commits after the v2.5.1 tag. [Details](../changes/2026-12-31-wait-progress-line.md).
+
+**A long wait looked like a hang.** While Image-Interpreter read two pictures with a local model, the chat showed nothing for minutes. Now a line names the agent, its progress and the time about every 30 seconds.
+
+**The `[CONTEXT]` lines carried the wrong label.** One thread measures the requests of all messages, and it kept the label of the message that had started it. Each request now brings its own context.
+
+**Keep these rules:**
+
+1. The line goes through `self_healing.notify_progress` as an `agent-progress` frame. Never make it an `agent_message`: the page would treat it as the answer and release the Cancel button.
+2. Never save it and never give it to the model.
+3. `ContextMeter` stores `contextvars.copy_context()` when a request is submitted and measures inside it. A new thread that serves several messages needs the same.
+4. `agent.tools` needs its entry in `settings.py` LOGGING, or the `[RUN-WAIT]` lines are lost.
+
+Tests: `test_run_wait_progress` and `test_context_governor`.
+
 ## 2026-12-31 — The time limits and the hang check are exact for long scripts and copies
 
 Found with loops and file copies of several minutes in Executer and Pythonxer, alone and inside a running Tlamatini.

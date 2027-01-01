@@ -2380,6 +2380,8 @@ After launching a wrapped agent, you can monitor and control it:
 
 **How long does she wait?** Until the agent finishes. An agent that uses a model on your own computer can need many minutes, and that is fine as long as something is happening: its log grows, its process works, or a program it is talking to, such as Ollama, works. For your own scripts in Executer and Pythonxer, one printed line is enough. After **three minutes** without any sign of life she stops waiting and tells you that the agent looks stuck. She does not close it unless you ask.
 
+**What do you see while she waits?** About every 30 seconds a line at the bottom of the chat says who she is waiting for: "Executer is still working, 1 minute so far." When the agent's log says how far it is, the line says it too: "image 1 of 2". When the agent has been quiet for a minute, the line says that. It is not a message: it is never saved, and it disappears when the wait ends. The same text is in `tlamatini.log`. ([31 December 2026, after 2.5.1](docs/changes/2026-12-31-wait-progress-line.md))
+
 Both limits are in `config.json`: `chat_agent_run_wait_hang_seconds` (180; `0` turns the check off) and `chat_agent_run_wait_max_seconds` (1800, the longest total wait for one agent in one request).
 
 **The programs that agents run have their own time limit.** This is not the waiting limit above. Three general entries in `config.json` are shared by all agents:
