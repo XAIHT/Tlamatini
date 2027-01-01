@@ -2,7 +2,7 @@
 
 # She shows what she is waiting for · 31 December 2026
 
-This change is on `main`, after the 2.5.1 release. The next build includes it.
+This change is part of [version 2.5.2](2027-01-01-v2.5.2.md).
 
 ## A line while an agent works
 

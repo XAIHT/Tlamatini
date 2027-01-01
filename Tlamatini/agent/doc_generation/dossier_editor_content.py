@@ -282,7 +282,22 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
-        section("waitline", f"ON MAIN AFTER v{facts['version']}", "She shows what she is waiting for",
+        section("release252", f"RELEASED · v{facts['version']}", "Work that is still going on is never cut",
+                "A copy, a build or a download can take hours or days.",
+                body=[
+                    "Tlamatini stops a program only when two things are true: its limit has passed, and for three "
+                    "minutes the program and everything it started wrote nothing, used no processor and moved no "
+                    "data. Work on another machine, such as SSH, Docker or kubectl, has 24 hours of silence.",
+                    "A limit that you name in the chat or set on the agent is exact. A program without an end, such "
+                    "as ping -t, stops only with Cancel or Stop. When a program is stopped, everything it started is "
+                    "stopped too, and the text written before is kept.",
+                ], deck_points=[
+                    ("Still working", "It goes on, even for days."),
+                    ("Really stuck", "Stopped after 3 quiet minutes."),
+                    ("Your own limit", "Exact when you name it."),
+                    ("No end", "Use Cancel or Stop."),
+                ]),
+        section("waitline", f"RELEASED · v{facts['version']}", "She shows what she is waiting for",
                 "A long wait no longer looks like a hang.",
                 body=[
                     "An agent can need many minutes. While Tlamatini waits for it, a line at the bottom of the chat "
@@ -291,7 +306,7 @@ def release_sections(section, facts):
                     "says that the agent is quiet.",
                     "The line is not a message. It is never saved, the model does not read it, and it disappears when "
                     "the wait ends. The same text is in tlamatini.log, where each line about the size of a request "
-                    "now carries the label of its own message. The next build includes both changes.",
+                    "now carries the label of its own message.",
                 ], deck_points=[
                     ("Who is working", "The agent's name and the time so far."),
                     ("How far it is", "For example, image 1 of 2."),
@@ -301,7 +316,7 @@ def release_sections(section, facts):
         section("release251", f"RELEASED · v{facts['version']}", "When the time is over, the program stops",
                 "One limit for each kind of work, and it really ends the program.",
                 body=[
-                    "When an agent runs a program and its time limit is reached, Tlamatini stops that program and "
+                    "When an agent's program reaches its limit and shows no more work, Tlamatini stops that program and "
                     "everything it started, also in its own window. The stop comes within about two seconds, the text "
                     "written until then is kept, and the message names the limit. Three general entries in config.json "
                     "serve all the agents.",

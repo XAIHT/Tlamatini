@@ -12,7 +12,11 @@
 
 # ⛔ PRIVATE DATA GUARD — ABSOLUTE, NON-NEGOTIABLE, READ FIRST ⛔
 
-> Latest released version: **[v2.5.1](docs/changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](docs/changes/2027-01-01-v2.5.2.md)**.
+
+## v2.5.2 — Work that is still going on is never cut
+
+A copy, a build or a download can take hours or days. Tlamatini stops a program only when its limit has passed and it has done no work for three minutes. A limit that you name in the chat is exact. While she waits for an agent, a line at the bottom of the chat says who is working and for how long. An endless program, such as `ping -t`, stops only with Cancel or Stop. [Release notes](docs/changes/2027-01-01-v2.5.2.md)
 
 ## v2.5.1 — When the time is over, the program stops
 

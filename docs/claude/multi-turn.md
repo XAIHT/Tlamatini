@@ -8,7 +8,11 @@
 -->
 # Tlamatini — Multi-Turn Mode, Create Flow, Parametrizer Sections
 
-> Latest released version: **[v2.5.1](../changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](../changes/2027-01-01-v2.5.2.md)**.
+
+## v2.5.2 — Work that is still going on is never cut
+
+A copy, a build or a download can take hours or days. Tlamatini stops a program only when its limit has passed and it has done no work for three minutes. A limit that you name in the chat is exact. While she waits for an agent, a line at the bottom of the chat says who is working and for how long. An endless program, such as `ping -t`, stops only with Cancel or Stop. [Release notes](../changes/2027-01-01-v2.5.2.md)
 
 ## v2.5.1 — When the time is over, the program stops
 
@@ -380,7 +384,7 @@ Contracts (do NOT weaken):
 
 Every wait writes `[RUN-WAIT] run <id> (<agent>): <wait_ended> after N s …` to `tlamatini.log`. Coverage: `agent/test_run_liveness.py` (28 tests). How a row shows a run that has not ended: `exec-report.md` → *A run that has not ended*.
 
-### The line in the chat while she waits (2026-12-31, after v2.5.1)
+### The line in the chat while she waits (2026-12-31, shipped in v2.5.2)
 
 A wait of several minutes used to leave the chat silent, and it looked like a hang. `tools._RunWaitNotes` now says about every 30 seconds (`_RUN_WAIT_NOTE_SECONDS`) whom she is waiting for: "Executer is still working, 1 minute so far." `_run_progress` reads a count such as "image 1 of 2" from the agent's log. After 60 quiet seconds (`_RUN_WAIT_QUIET_SECONDS`) the line says that the agent is quiet. It is used in `chat_agent_run_wait` and in the first wait of `_launch_wrapped_chat_agent`.
 

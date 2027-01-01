@@ -1,6 +1,6 @@
 # Image and video failures, dialogs and recovery
 
-> Latest released version: **[v2.5.1](changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](changes/2027-01-01-v2.5.2.md)**.
 
 
 Created by Angela López Mendoza · @angelahack1 — Tlamatini.

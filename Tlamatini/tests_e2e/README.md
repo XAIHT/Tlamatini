@@ -1,6 +1,6 @@
 # tests_e2e — visible (headed) Playwright end-to-end suites
 
-> Latest released version: **[v2.5.1](../../docs/changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](../../docs/changes/2027-01-01-v2.5.2.md)**.
 
 
 These drive a **real, visible Chromium** against a **running** Tlamatini server

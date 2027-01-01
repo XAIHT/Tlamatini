@@ -2,7 +2,7 @@
 
 > Historical proposal. See [board and framework selection in 2.2.0](firmware-development.md).
 
-> Latest released version: **[v2.5.1](changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](changes/2027-01-01-v2.5.2.md)**.
 
 
 **Author:** prepared for Angela López Mendoza, creator of Tlamatini

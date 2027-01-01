@@ -6,7 +6,7 @@ Tlamatini Author Banner — do not remove
 
 # Tlamatini instructions for Codex and every coding agent
 
-> Latest released version: **[v2.5.1](docs/changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](docs/changes/2027-01-01-v2.5.2.md)**.
 
 ## Post-quantum file workflows
 
@@ -23,7 +23,11 @@ Run `scripts/run_pqc_regressions.py` for the isolated source checks and both
 inclusion sweeps. After regenerating the dossiers, run
 `scripts/check_pqc_documentation.py` to check the names in the guides, PDFs and slides.
 
-## On `main` after v2.5.1 — She shows what she is waiting for
+## v2.5.2 — Work that is still going on is never cut
+
+A copy, a build or a download can take hours or days. Tlamatini stops a program only when its limit has passed and it has done no work for three minutes. A limit that you name in the chat is exact. While she waits for an agent, a line at the bottom of the chat says who is working and for how long. An endless program, such as `ping -t`, stops only with Cancel or Stop. [Release notes](docs/changes/2027-01-01-v2.5.2.md)
+
+### She shows what she is waiting for
 
 While Tlamatini waits for an agent, a line at the bottom of the chat says about every 30 seconds which agent is working, how far it is and for how long. The line is never saved and the model does not read it. Each `[CONTEXT]` line in `tlamatini.log` now carries the label of its own message. Rules for changing this: [Waiting for an agent](docs/claude/multi-turn.md). [Details](docs/changes/2026-12-31-wait-progress-line.md)
 
@@ -546,7 +550,7 @@ Contract: [CLAUDE.md](CLAUDE.md) → *Self-modify*,
 for every page: each dropped file is recognised by its bytes and sent to its own mechanism, so an MCP
 .json imports everywhere and never errors, opens as text or navigates away."* It was published on GitHub
 on 2026-10-14 ("Tlamatini Release v1.83.0 Win11x64", marked Latest), so self-update delivered `v1.83.0` then;
-that historical runtime version was `1.83.0`. The current release is `v2.5.1`. `v1.83.0` carried everything in `v1.82.0` plus the three
+that historical runtime version was `1.83.0`. The current release is `v2.5.2`. `v1.83.0` carried everything in `v1.82.0` plus the three
 changes below. `v1.83.0` added no migration after 0213 (0214 arrived in v1.87.0); the frontend has 60 JS modules and 26
 stylesheets, and the live `STATIC_VERSION` cache suffix is now `-agent-catalog-1-quality-cleanup-1-usage-status-2`.
 

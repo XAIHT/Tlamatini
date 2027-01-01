@@ -12,7 +12,7 @@ originSessionId: 63bc7c5f-89b5-4e8f-910d-9a3a70bdb9a3
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v2.5.1](../../docs/changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](../../docs/changes/2027-01-01-v2.5.2.md)**.
 
 
 2026-05-07: Added `chat_agent_keyboarder` so Multi-Turn can drive desktop UI (open notepad → screenshot/verify → type via Keyboarder).

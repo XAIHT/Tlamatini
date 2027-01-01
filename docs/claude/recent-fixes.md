@@ -8,11 +8,11 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.5.1](../changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](../changes/2027-01-01-v2.5.2.md)**.
 
 ## 2027-01-01 — Work that is still going on is never stopped
 
-Commits after the v2.5.1 tag. [Details](../changes/2027-01-01-long-work.md).
+Released in v2.5.2. [Details](../changes/2027-01-01-long-work.md).
 
 **The limits cut valid work.** Thirteen agents stopped a program after 5 or 30 minutes although it was still working. Seven agents stopped listening to a slow model, ACPXer cut the assistant after 3 minutes, and a direct chat command ended after 10. Nmapper gave up on a host after 15 minutes although nobody had asked for it.
 
@@ -31,7 +31,7 @@ Tests: `test_valid_long_run_tests`. For the real minutes: `TLAMATINI_LONG_RUN_MI
 
 ## 2026-12-31 — A time limit also stops programs started by a helper that closed
 
-Commits after the v2.5.1 tag.
+Released in v2.5.2.
 
 **Some programs stayed open after the time limit.** Windows links a program to its parent only while the parent is open. Git's Perl starts a program through a helper that closes at once, so `_stop_tree` could not find that program. It happened in 16 agents, and in LaTeXer with `latexmk`. It also happened with the commands that the chat runs directly (`execute_command`) and with its Java decompiler, which have a limit of 10 minutes.
 
@@ -51,7 +51,7 @@ Tests: `test_shared_time_limits` (every fake program also starts one through a h
 
 ## 2026-12-31 — She shows whom she is waiting for, and the log labels each message
 
-Commits after the v2.5.1 tag. [Details](../changes/2026-12-31-wait-progress-line.md).
+Released in v2.5.2. [Details](../changes/2026-12-31-wait-progress-line.md).
 
 **A long wait looked like a hang.** While Image-Interpreter read two pictures with a local model, the chat showed nothing for minutes. Now a line names the agent, its progress and the time about every 30 seconds.
 

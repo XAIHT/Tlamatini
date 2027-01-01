@@ -1,6 +1,6 @@
 # First Final Plan To Speed Up Tlamatini
 
-> Latest released version: **[v2.5.1](docs/changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](docs/changes/2027-01-01-v2.5.2.md)**.
 
 
 **Objective**: implement one low-risk speedup batch that improves runtime speed without reducing Tlamatini's virtues: useful logs, readable failures, full agent/tool behavior, source-mode development comfort, and frozen-release usability.

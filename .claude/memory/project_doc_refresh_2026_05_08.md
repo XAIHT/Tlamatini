@@ -12,7 +12,7 @@ originSessionId: 9c2429cb-a648-4a50-bb58-be921153b678
   Tlamatini Author Banner — do not remove (Angela's name is kept in every build)
 ═══════════════════════════════════════════════════════════════════
 -->
-> Latest released version: **[v2.5.1](../../docs/changes/2026-12-31-v2.5.1.md)**.
+> Latest released version: **[v2.5.2](../../docs/changes/2027-01-01-v2.5.2.md)**.
 
 
 User asked for a thorough re-audit of CLAUDE.md and README.md vs actual code state on 2026-05-08, after a sequence of surgical changes landed across the last 2 weeks. Findings + fixes:
