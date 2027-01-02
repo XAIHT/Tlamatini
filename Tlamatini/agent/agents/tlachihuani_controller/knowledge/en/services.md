@@ -4,10 +4,10 @@
 
 Right-click the XT icon:
 
-- **Start Services** starts the five parts. HandGI turns the camera on and Flow Pills opens its window.
-- **Stop Services** ends the five parts at once, flows and phone included.
+- **Start Services** tries to start all five parts. Starting HandGI can turn on the camera. Flow Pills opens without running a flow.
+- **Stop Services** asks all five parts to stop. Active flows end. XT stays open and can still contact xaiht.org, but phone prompts need Remote-Controller running.
 
-To close XT and leave everything working: **Exit Tray…** → **Hide XT and keep running**.
+To hide XT and leave everything working, choose **Exit Tray…** → **Hide XT and keep running**.
 
 ## Only one part
 
@@ -22,18 +22,18 @@ Or ask Tlamatini: "start Remote-Controller", "restart the Jobs service". She che
 
 ## After turning on the computer
 
-The services stay stopped until you press **Start Services**. XT can open by itself when you sign in, but it never starts a service.
+The services start on request. If XT opens automatically when you sign in, it only checks their status.
 
 ## If something fails
 
 1. **XT → Show panel → Services… → See log**. Or ask Tlamatini: "read the Tlachihuani log".
 2. Look for the last line with **ERROR** or **WARN**.
 3. Restart only that part.
-4. If it goes on, install the latest version again. Your settings stay.
+4. If the problem continues, see **Install or update** in the **start** guide before reinstalling.
 
-**Access denied** when you start a service: only the Windows account that installed Tlachihuani can do it.
+If you see **Access denied**, check that you are signed in as the Windows operator selected during installation. That account can differ from the administrator who approved setup.
 
 ## Colors of the XT icon
 
-- In color: the main services are ready.
-- Gray: they are stopped.
+- Color means the main service is healthy, the Jobs API and Remote-Controller are ready, and XT is idle.
+- Gray can indicate startup, shutdown, partial availability or a failure. Open **Runtime** to check HandGI and Flow Pills separately.

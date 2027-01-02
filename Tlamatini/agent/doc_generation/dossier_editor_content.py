@@ -14,6 +14,19 @@ def editor_sections(section):
                     ('Follow', 'Reconnect with the Jobs job ID.'),
                     ('Verify', 'Read the delivered path and SHA-256 from the manifest.'),
                 ]),
+        section("torrent_erasure", "TORRENTER", "Review the files before erasing them",
+                "Tlachihuani 1.15.1 shows working and delivered copies separately in XT.",
+                body=[
+                    "Remove record keeps every file. To erase files instead, stop one job and wait for delivery to finish. Choose Erase files… and leave the workspace open.",
+                    "Within two minutes, open Review erasure in XT. Check the job ID, each full path and the size in bytes. Choose Authorize erasure only if you want to delete the entire list.",
+                    "Torrenter checks the recorded folder, even if it used content_generated. It skips pre-existing files and deliveries it cannot prove it created. A changed destination or file stops the request before deletion begins.",
+                    "An interruption may leave some files erased. Check the result and refresh the list before another attempt.",
+                ], deck_points=[
+                    ('Keep files', 'Remove record takes the job off the list and leaves its files in place.'),
+                    ('Request', 'Stop one job, wait for delivery and choose Erase files…'),
+                    ('Review in XT', 'Within two minutes, check the job ID, full paths and byte sizes.'),
+                    ('Approve', 'Authorize erasure covers every listed copy. Check the result afterwards.'),
+                ]),
         section("interaction_settings", "CONFIGURATION · v1.91.0", "Choose how she types and teaches",
                 "Config → Live Editor & Terminater opens one shared dialog on the chat and control panels.",
                 body=[

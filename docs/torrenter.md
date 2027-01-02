@@ -2,6 +2,8 @@
 
 > Latest released version: **[v2.5.2](changes/2027-01-01-v2.5.2.md)**.
 
+[Tlachihuani 1.15.1](https://github.com/XAIHT/Tlachihuani/blob/v1.15.1/docs/releases/v1.15.1.md), released on 1 January 2027, adds [checks before erasing files](#file-erasure). Update Tlachihuani separately to get these checks in Jobs and XT.
+
 Torrenter is a Tlamatini workflow agent and the wrapped chat tool `chat_agent_torrenter`. It controls downloads in the separately installed Tlachihuani Jobs Windows service at `http://127.0.0.1:12064/api/v1`. Jobs owns the transfer, files and journal. You can close chat, the ACP or the browser and reconnect to the same job.
 
 The signed-in page is carried with Tlamatini in `agent/torrenter_workspace/`.
@@ -12,8 +14,8 @@ workspace protocol or provide a coordinated service update.
 
 ## Connect an account
 
-1. Choose **Start Services** in the XT tray menu and sign in to Tlamatini.
-2. Open **Panels → Torrenter workspace** to see the same downloads as chat. The XT panel opens this workspace too. If both editions are running, choose one. Refresh keeps your signed-in account. Signing out ends browser access to its queue.
+1. In XT, choose **Show panel → Services… → Runtime → Torrent engine → Start**. This starts Jobs if necessary. **Start Services** starts the other services too and can turn on the HandGI camera.
+2. Sign in to Tlamatini and open **Panels → Torrenter Workspace** to see the same downloads as in chat. In XT, **Access → Open downloads** uses your current session. **Runtime → REST workspace → Open** asks you to sign in again. If both editions are running, choose one. Refreshing keeps your session. Signing out ends browser access to that account’s queue.
 3. Enable **Torrenter** in Configure Agents and **Chat-Agent-Torrenter** in Configure MCPs/Tools. Select them in Compact mode if enabled. Chat supports Multi-Turn, Ask Execs and Exec Report.
 
 The server maps each Django account to a stable Jobs profile. The authenticated Windows control pipe issues the server an account-scoped credential. The browser uses its existing Django session and CSRF token. Each edition has its own session cookie.
@@ -31,9 +33,9 @@ grants the Jobs service write access there. Neither edition needs administrator
 rights for routine delivery. The private journal remains protected. An existing
 completed job is copied on reconnect after the service update, without downloading
 it again. Copies survive service shutdown, browser closure and record removal.
-Explicit **Erase files** approval lists both the private and delivered copies.
 
-`verified=true` in a delivered manifest means the copy was checked and published.
+To confirm delivery, look for both `delivery_state: saved` and `verified: true`.
+If the state is `service_store`, verification covers only the working copy.
 If Windows refuses Downloads, Jobs tries this edition’s
 `content_generated/Torrenter/<account>/<job>/`. The workspace and agent log show
 the actual destination. If both locations fail, the completion wait reports the
@@ -48,6 +50,25 @@ queue receives the unused height; selecting a transfer opens the details pane.
 where the content actually exceeds the available pane or viewport.
 
 Native credential calls are internal IPC and do not allocate console windows.
+
+<a id="file-erasure"></a>
+
+## Erase files
+
+To take a download off the list and **keep all its files**, choose **Remove record**. **Cancel** also keeps the files, but ends an unfinished transfer. To erase files permanently, **keep the record** until erasure finishes.
+
+1. In Torrenter Workspace, select just one job. If it is active, choose **Stop**. Wait for the transfer to stop and any delivery to finish.
+2. Choose **Erase files…** and leave the workspace open. The preview expires after **two minutes**.
+3. On the PC, open **XT → Show panel → Services… → Access → File erasure → Review erasure**. Check the job ID. XT lists each working copy and delivered copy separately, with its full path and size in bytes. Choose **Authorize erasure** only if you want to delete **every copy listed**.
+4. Check the result in the workspace. A deletion receipt ID means Jobs accepted the request. If the outcome is unclear, use that ID with Torrenter’s `operation` action to find out what happened before trying again.
+
+**Which copies are listed?** Torrenter includes existing working files in the current selection and delivered copies it can prove it created. It leaves pre-existing files in place, even if their contents matched the download. It also skips older deliveries without a record of creation. If Torrenter delivered to `content_generated` while Downloads was unavailable, it uses that recorded folder even after Downloads returns. A file with the same name in Downloads stays in place.
+
+On Windows, Torrenter opens all listed files and checks their identities and the recorded destination before deleting the first file. If it detects a change since the preview, it refuses the request.
+
+**If erasure stops partway through, some files may already be gone.** Refresh the workspace and review a new preview before trying again.
+
+[Tlachihuani-Controller](tlachihuani-controller.md#torrenter-downloads) can open the review window. Only you can approve the list in XT on the PC.
 
 ## Sort, filter and personalize the workspace
 
@@ -73,7 +94,7 @@ Example chat requests, in order:
 3. “Check job `<job_id>`. Show the desired state, observed phase, selected bytes and verified bytes.”
 4. “Show the verified manifest for that job, including the output location and SHA-256.”
 
-A resolving magnet may need peers before any files are available. Inspect again using the same inspection ID. A published manifest with `verified=true` identifies completed output. A shared piece can be larger than the selected file. If the service reports excess piece bytes, Torrenter preserves that count in `engine_verified_bytes` and reports selected verified bytes only after publication. A zero rate, an accepted operation and a finished chat agent each describe different events.
+A resolving magnet may need peers before any files are available. Inspect again using the same inspection ID. Check the [delivery state and manifest](#files-in-windows-downloads) to confirm where the files were saved. A shared piece can be larger than the selected file. If the service reports excess piece bytes, Torrenter preserves that count in `engine_verified_bytes` and reports selected verified bytes only after publication. A zero rate, an accepted operation and a finished chat agent each describe different events.
 
 When all four metadata lookup slots are occupied, Jobs can return `lookup_state: queued`. Keep polling the same inspection ID. File selection becomes available once the metadata resolves. The inspection queue is separate from a verified file delivery.
 

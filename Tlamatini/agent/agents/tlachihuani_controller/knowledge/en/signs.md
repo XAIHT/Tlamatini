@@ -3,18 +3,18 @@
 A **sign** is one shape of your hand. In HandGI, **Statics** gives each sign one action.
 Open it: **XT → Show panel → Services… → Runtime → HandGI → Signs…**. The page is **Gestures**; **Statics** is the first half.
 
-## The three that start switched on
+## Three signs start switched on for new users in 1.15.1
 
-- **Thumb up**: volume up.
-- **Thumb down**: volume down.
+- **Right-Palm-Up Hand** turns the volume up.
+- **Right-Palm-Down Hand** turns the volume down.
 - **Peace and love** (the V): mute, and mute off.
 
-The other 19 start switched off.
+The other 19 start switched off, including **Thumb up** and **Thumb down**. Existing profiles keep their saved choices.
 
 ## Give a sign an action
 
 1. Find the sign in **Statics**. The picture shows the hand.
-2. In its list choose the action: volume up, volume down, mute, **Volume lever**, **Page Up**, **Page Down**, **Alt+Tab** (change program) or **Ctrl+Tab** (change tab).
+2. Choose **Does nothing**, a volume change, mute, **Volume lever**, **Page Up**, **Page Down**, **Alt+Tab** (change program) or **Ctrl+Tab** (change tab).
 3. Switch the sign on.
 4. Press **Turn on hand control**. While it is paused, signs do nothing. **Ctrl+Alt+H** pauses and turns on.
 
@@ -31,7 +31,7 @@ One hand only: Left tilted palm, Right tilted palm, Left tilted back of hand, Ri
 
 ## A sign with a padlock (🔒)
 
-A gesture in **Dynamics** that is switched on is using that sign, so alone it does nothing. Switch that gesture off to use the sign here.
+Every enabled gesture in **Dynamics** reserves the signs it uses. To use a reserved sign here, switch off or edit all gestures listed beside it. Show only one hand. HandGI suppresses static actions when it tracks two hands.
 
 ## See what HandGI sees
 
@@ -45,6 +45,6 @@ Press **Settings…** on that sign and change one thing at a time:
 - Hard to get: lower **Start confidence** a little.
 - Volume moves too much: lower **Volume step**.
 
-**Use profile** gives the sign its original values back.
+Choose **Use profile** and then **Accept** to follow the current profile defaults and future changes.
 
 HandGI can also learn a **new sign of your own**: the guide **teach** explains it.

@@ -1,6 +1,6 @@
 # Corre flujos en Flow Pills
 
-Flow Pills corre los flujos que haces en Tlamatini, cada uno por separado, en su propia ventana.
+Flow Pills muestra cada ejecución por separado en una sola ventana.
 Ábrelo: **XT → Flow Pills…**.
 
 ## Dos tipos de archivo
@@ -32,7 +32,7 @@ Una píldora no puede usar Paso a paso (Multi-Turn) ni ACPX en Flow Pills. Para 
 
 ## Límites
 
-Hasta 256 flujos al mismo tiempo (puedes poner de 1 a 4096). Con poca memoria, los demás esperan. Cada flujo de agentes necesita unos 192 MB. Para cambiarlo, edita `max_runs` y `reserve_mb` en %LOCALAPPDATA%\XAIHT\Tlachihuani\FlowPills\settings.json.
+El límite inicial es de 256 ejecuciones simultáneas (ajustable de 1 a 4096). Para iniciar otro flujo de agentes se estiman 192 MiB más la reserva de Windows. La primera ejecución y las píldoras omiten esa comprobación, pero deben esperar su turno si hay otro flujo en la cola. Para cambiar el límite y la reserva, cierra Flow Pills y edita `max_runs` y `reserve_mb` en %LOCALAPPDATA%\XAIHT\Tlachihuani\FlowPills\settings.json.
 
 ## Cerrar la ventana
 

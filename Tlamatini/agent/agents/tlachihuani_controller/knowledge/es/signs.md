@@ -3,18 +3,18 @@
 Una **seña** es una forma de tu mano. En HandGI, **Statics** le da una acción a cada seña.
 Ábrelo: **XT → Show panel → Services… → Runtime → HandGI → Signs…**. La página es **Gestures**; **Statics** es la primera mitad.
 
-## Las tres que vienen encendidas
+## Tres señas vienen encendidas para usuarios nuevos de la versión 1.15.1
 
-- **Thumb up** (pulgar arriba): sube el volumen.
-- **Thumb down** (pulgar abajo): baja el volumen.
+- **Right-Palm-Up Hand** (palma derecha hacia arriba) sube el volumen.
+- **Right-Palm-Down Hand** (palma derecha hacia abajo) baja el volumen.
 - **Peace and love** (la V): silencia y quita el silencio.
 
-Las otras 19 vienen apagadas.
+Las otras 19 vienen apagadas, incluidas **Thumb up** y **Thumb down**. Los perfiles existentes conservan sus opciones guardadas.
 
 ## Dale una acción a una seña
 
 1. Busca la seña en **Statics**. El dibujo muestra la mano.
-2. En su lista elige la acción: subir volumen, bajar volumen, silencio, **Volume lever** (palanca de volumen), **Page Up**, **Page Down**, **Alt+Tab** (cambiar de programa) o **Ctrl+Tab** (cambiar de pestaña).
+2. Elige **Does nothing** (sin acción), subir o bajar el volumen, silencio, **Volume lever** (palanca de volumen), **Page Up**, **Page Down**, **Alt+Tab** (cambiar de programa) o **Ctrl+Tab** (cambiar de pestaña).
 3. Enciende la seña.
 4. Presiona **Turn on hand control**. En pausa, las señas no hacen nada. **Ctrl+Alt+H** pausa y enciende.
 
@@ -33,7 +33,7 @@ Left es la izquierda y Right la derecha.
 
 ## Una seña con candado (🔒)
 
-Un gesto encendido de **Dynamics** está usando esa seña, así que sola no hace nada. Apaga ese gesto para usarla aquí.
+Cada gesto encendido en **Dynamics** reserva las señas que usa. Para usar una seña aquí, apaga o modifica todos los gestos que figuran junto a ella. Muestra una sola mano. Cuando HandGI sigue dos manos, suspende las acciones de **Statics**.
 
 ## Mira lo que ve HandGI
 
@@ -47,6 +47,6 @@ Presiona **Settings…** en esa seña y cambia una sola cosa a la vez:
 - Cuesta que la reconozca: baja un poco **Start confidence**.
 - El volumen cambia demasiado: baja **Volume step**.
 
-**Use profile** le devuelve sus valores originales.
+Elige **Use profile** y luego **Accept** para usar los valores actuales del perfil y seguir sus cambios futuros.
 
 HandGI también puede aprender una **seña nueva tuya**: lo explica la guía **teach**.

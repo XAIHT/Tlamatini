@@ -2261,8 +2261,8 @@ def sheet_torrenter():
         "An ACP node can wait for publication. Pausing/stopping the download ends the wait; timeouts do not cancel Jobs.",
     ], h=72, size=15, tsize=14)
     box(sh.body, 215, TOP - 82, 193, "Lpersistence", "4. Verify the delivered copy", [
-        "Read the path and SHA-256 from the published manifest. The destination is Windows Downloads or the edition’s content_generated folder.",
-        "Private references and activity belong in TorrenterData. Erasing files requires the matching preview approval in XT.",
+        "Check the path and SHA-256 in the manifest. Tlachihuani 1.15.1 uses the recorded destination, even content_generated.",
+        "XT lists paths and byte sizes for approval. Torrenter skips delivered copies it cannot prove it created.",
     ], h=72, size=15, tsize=14)
     box(sh.body, 12, TOP - 164, 193, "Lbuild", "Distribute an update", [
         "The runtime receipt identifies Uninstaller.exe. The swapper installs the verified replacement and preserves an existing data.keys.",

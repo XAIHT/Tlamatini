@@ -10,6 +10,8 @@
 
 > Latest released version: **[v2.5.2](docs/changes/2027-01-01-v2.5.2.md)**.
 
+In [Tlachihuani 1.15.1](docs/torrenter.md#file-erasure), removing a job record keeps the files. Erasure requires a separate review of every listed path and size in XT on the PC.
+
 ## Carried from v1.92.3 — Downloads, updates and build isolation
 
 Torrenter adds account-owned downloads to chat and the Agentic Control Panel. Live Editor and Terminater accept up to 250 WPM. The updater carries the uninstaller and preserves the vault. Release builds lease the Python environment for their requirements fingerprint. See the [v1.92.3 release record](docs/changes/2026-11-01-v1.92.3.md).

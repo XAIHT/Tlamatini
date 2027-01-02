@@ -39,7 +39,7 @@ Write one step per line. Upper and lower case do not matter.
 | `set sign Open hand = Page Down`, `sign Open hand on` | Changes what one sign does |
 | `practice Close it`, `gesture Close it on` | Opens Practice for a gesture, or switches it on |
 | `open flow C:/Flows/report.flw` | Opens a flow in Flow Pills without running it |
-| `run flow report`, `stop run 1` | Runs or stops a flow. Running always asks you first |
+| `run flow report`, `stop run 1` | Runs or stops a flow. With Ask Execs on, Tlamatini asks before starting it |
 | `read log 40` | Reads the last lines of Tlachihuani's log |
 | `do ABILITY {"setting": "value"}` | Uses any ability of the list by its name |
 | `wait 5` | Waits that many seconds |
@@ -68,18 +68,26 @@ save pill
 
 ## What it asks and what it never does
 
-- **With Ask Execs on, she asks first**, with **Proceed** and **Deny**, before she runs a flow, stops a service, closes Flow Pills or removes a connection. With it off, she does what you say without a question.
+- **With Ask Execs on**, Tlamatini offers **Proceed** and **Deny** before she runs a flow, stops a service, closes Flow Pills or removes a connection. Turning it off skips that chat prompt. Approvals in XT still apply.
 - **From your phone**, with Ask Execs on, she also asks before she turns the camera on. She never cuts the connection you are using.
 - **Things that cannot be undone** (deleting a gesture, erasing old accounts) are approved in XT's own window, on the computer.
 - **It never reads, types or keeps** passwords or computer keys (`xrc_…`). You paste them yourself.
-- **It never gives herself access.** You allow accounts and approve devices.
-- Torrents belong to [Torrenter](torrenter.md), and her own chat page to [Tlamatini-Controller](tlamatini-controller.md).
+- **The agent cannot grant itself access.** You allow accounts and approve devices.
+- To control the chat page, use [Tlamatini-Controller](tlamatini-controller.md).
+
+## Torrenter downloads
+
+Use [Torrenter](torrenter.md) to manage downloads. Tlachihuani-Controller can show the instructions (`guide downloads`), check the services (`status services`) and open the erasure review window.
+
+Choose **Remove record** to keep all the files. To delete files, keep the record and choose [**Erase files…**](torrenter.md#file-erasure) in Torrenter Workspace.
+
+[Tlachihuani 1.15.1](https://github.com/XAIHT/Tlachihuani/blob/v1.15.1/docs/releases/v1.15.1.md), released on 1 January 2027, shows each working and delivered copy separately in XT. You have two minutes to check the job ID and each copy’s full path and size in bytes. Only choose **Authorize erasure** on the PC if you want to delete every listed copy. A chat reply or phone request cannot grant that approval.
 
 ## What depends on your Tlachihuani
 
 The agent reads the ability list of the Tlachihuani on this computer. With one that does not have that list, these already work: the guides, `status`, `check phone`, the services, `start handgi`, `hand control`, opening windows, opening flows and writing gesture and pill files. For the rest she tells you where the button is (`needs_newer`).
 
-When Tlachihuani adds something, the list brings it. No change is needed here.
+The installed version determines which actions the agent can perform. Tlamatini also carries its own copies of the guides and ability list. Keep those copies in sync with Tlachihuani when its controls change.
 
 ## Results
 

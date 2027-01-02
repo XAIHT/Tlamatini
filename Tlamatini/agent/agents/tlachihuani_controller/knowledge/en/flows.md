@@ -1,6 +1,6 @@
 # Run flows in Flow Pills
 
-Flow Pills runs the flows that you make in Tlamatini, each one apart, in its own window.
+Flow Pills lists each run separately in one shared window.
 Open it: **XT → Flow Pills…**.
 
 ## Two kinds of files
@@ -32,7 +32,7 @@ A pill cannot use Multi-Turn or ACPX in Flow Pills. For work with tools, make a 
 
 ## Limits
 
-Up to 256 flows at the same time (you can set 1 to 4096). With little memory, the others wait. Each flow of agents needs about 192 MB. To change it, edit `max_runs` and `reserve_mb` in %LOCALAPPDATA%\XAIHT\Tlachihuani\FlowPills\settings.json.
+The default limit is 256 concurrent runs (adjustable from 1 to 4096). Flow Pills uses an estimate of 192 MiB plus the Windows reserve when deciding whether another agent flow can start. The first run and prompt pills skip that check, but a waiting run ahead of them can delay the queue. To change the limit and reserve, close Flow Pills, then edit `max_runs` and `reserve_mb` in %LOCALAPPDATA%\XAIHT\Tlachihuani\FlowPills\settings.json.
 
 ## Close the window
 

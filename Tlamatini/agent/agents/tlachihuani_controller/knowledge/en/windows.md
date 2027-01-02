@@ -2,11 +2,11 @@
 
 ## Move a window with the claw
 
-It is already there as **Move Window**, and it is on.
+The supplied settings enable **Move Window**. Check **Gestures → Dynamics** if you have changed them.
 
 1. Click the window you want to move.
 2. Raise your right hand: thumb and index finger apart, the other three fingers up. That is **Claw open**.
-3. Touch your thumb with your index finger. That is **Claw closed**: you are holding the window.
+3. Bring your thumb and index fingertips together promptly, keeping the other three fingers up. The supplied sequence allows 0.3 seconds for the transition to **Claw closed**.
 4. Move your hand. The window follows it.
 5. Separate the fingers to let go.
 
@@ -17,11 +17,11 @@ Hand control must be on (**Turn on hand control**, or **Ctrl+Alt+H**).
 It is already there as **Resize Window**.
 
 1. Click the window.
-2. Make two corners with thumb and index finger, like someone framing a photo: one hand shows its palm and the other its back.
+2. Show both hands, then point your index fingers toward each other and fold the last three fingers. For the supplied gesture, face your left palm toward the camera with the thumb down and the back of your right hand toward the camera with the thumb up.
 3. The window takes the size between your hands. Move them apart or together.
 4. Relax the hands to let go.
 
-The two frames must be opposite corners: **Front Left Hand Frame** with **Back Right Hand Frame**, or **Back Left Hand Frame** with **Front Right Hand Frame**.
+For a custom gesture, choose opposite corners, either **Front Left Hand Frame** with **Back Right Hand Frame**, or **Back Left Hand Frame** with **Front Right Hand Frame**.
 
 ## Make your own
 
@@ -35,10 +35,10 @@ In **Gestures → Dynamics → New gesture** choose **Move window** and, in the 
 
 - The window shakes when your hand is still: raise **Noise multiplier**.
 - It is slow to follow: raise **Speed response**, and set **Inertia** to 0.
-- It lets go too soon: raise **Lost in view**.
+- If a brief tracking loss ends the hold, raise **Lost in view** for Move or **Resize tracking gap** for Resize.
 - Your hand cannot reach the edge of the screen: raise the horizontal or vertical travel.
 
-Press **Accept** in both windows. **Reset all** returns everything to the start.
+Press **Accept** in both windows. **Reset all** restores all groups for the selected hand and stage.
 
 ## Real millimetres
 

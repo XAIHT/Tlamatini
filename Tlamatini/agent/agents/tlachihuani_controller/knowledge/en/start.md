@@ -6,11 +6,11 @@ Tlachihuani is the companion program of Tlamatini on this computer. It has five 
 - **HandGI**: control Windows with your hands in front of the camera. Guides: signs, gestures, windows, teach, camera.
 - **Flow Pills**: run Tlamatini's flows in their own window. Guide: flows.
 - **Torrenter** (the Jobs service): downloads. Guide: downloads.
-- **The Tlachihuani service**: keeps the parts together. Guide: services.
+- **The Tlachihuani service** reports its status, health and recent events. XT starts and stops the parts. See the **services** guide.
 
 ## XT, the icon near the clock
 
-**XT** is Tlachihuani's icon at the bottom right of the screen, beside the clock. If you don't see it, press the small arrow **^**. If it is not there, open **Tlachihuani** from the Start menu or the desktop.
+**XT** is Tlachihuani's icon at the bottom right of the screen, beside the clock. If you don't see it, press the small arrow **^**. If it is not there, open **Tlachihuani XT** from the Start menu or the desktop.
 
 Right-click the icon:
 
@@ -29,10 +29,14 @@ Right-click the icon:
 
 ## Install or update
 
-Download it from github.com/XAIHT/Tlachihuani/releases and run **Installer.exe**. Your settings stay. After installing, the services stay stopped until you press **Start Services**. The version number is beside **Service overview** in XT's main window.
+1. Download the ZIP and its `.zip.sha256` file from [Releases](https://github.com/XAIHT/Tlachihuani/releases). Verify the ZIP's SHA-256 against that file and choose **Extract All**.
+2. If updating, save your work and choose **Exit Tray… → End everything and exit**. Remove the old wizard installation with its own **Uninstaller.exe** or Windows Installed apps. Keep your data.
+3. Sign in as the same Windows operator and run the new **Installer.exe**. Review the version, operator and destination, then choose **Install**.
+
+The services start on request. The XT version appears beside **Service overview**.
 
 ## What Tlamatini can do for you here
 
 Ask her in the chat, for example: "is my phone connected?", "start HandGI", "make a gesture that closes the window", "make a pill that writes a summary and open it in Flow Pills".
 
-She never sees your keys or passwords, never gives herself access and always creates new gestures switched off.
+Enter computer keys in XT and keep passwords out of chat. You grant access yourself. Gestures created through Tlachihuani-Controller start switched off.

@@ -2,11 +2,11 @@
 
 ## Mover una ventana con la garra
 
-Ya viene como **Move Window**, y está encendido.
+Los ajustes iniciales activan **Move Window**. Si los cambiaste, revísalos en **Gestures → Dynamics**.
 
 1. Haz clic en la ventana que quieres mover.
 2. Levanta la mano derecha: pulgar e índice separados, los otros tres dedos arriba. Esa es **Claw open** (garra abierta).
-3. Junta el pulgar con el índice. Esa es **Claw closed** (garra cerrada): ya tienes la ventana.
+3. Junta pronto las puntas del pulgar y el índice sin bajar los otros tres dedos. La secuencia inicial da 0.3 segundos para pasar a **Claw closed** (garra cerrada).
 4. Mueve la mano. La ventana la sigue.
 5. Separa los dedos para soltarla.
 
@@ -17,11 +17,11 @@ El control de la mano debe estar encendido (**Turn on hand control**, o **Ctrl+A
 Ya viene como **Resize Window**.
 
 1. Haz clic en la ventana.
-2. Haz dos esquinas con el pulgar y el índice, como quien encuadra una foto: una mano muestra la palma y la otra el dorso.
+2. Muestra ambas manos, apunta los índices uno hacia el otro y dobla los otros tres dedos. Para el gesto incluido, muestra a la cámara la palma izquierda con el pulgar hacia abajo y el dorso derecho con el pulgar hacia arriba.
 3. La ventana toma el tamaño que hay entre tus manos. Sepáralas o júntalas.
 4. Relaja las manos para soltar.
 
-Los dos marcos deben ser esquinas opuestas: **Front Left Hand Frame** con **Back Right Hand Frame**, o **Back Left Hand Frame** con **Front Right Hand Frame**.
+Para un gesto propio, elige esquinas opuestas usando **Front Left Hand Frame** con **Back Right Hand Frame**, o **Back Left Hand Frame** con **Front Right Hand Frame**.
 
 ## Haz el tuyo
 
@@ -35,10 +35,10 @@ En **Gestures → Dynamics → New gesture** elige **Move window** y, en la etap
 
 - La ventana tiembla con la mano quieta: sube **Noise multiplier**.
 - Tarda en seguirte: sube **Speed response** y pon **Inertia** en 0.
-- Se suelta muy pronto: sube **Lost in view**.
+- Si se suelta al perder brevemente el seguimiento, sube **Lost in view** para mover o **Resize tracking gap** para cambiar el tamaño.
 - Tu mano no llega a la orilla de la pantalla: sube **Horizontal travel** o **Vertical travel**.
 
-Presiona **Accept** en las dos ventanas. **Reset all** regresa todo al principio.
+Presiona **Accept** en las dos ventanas. **Reset all** restablece todos los grupos de esa mano en esa etapa.
 
 ## Milímetros reales
 

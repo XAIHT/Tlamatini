@@ -37,6 +37,10 @@ A copy, a build or a download can take hours or days. Tlamatini stops a program 
 
 When an agent runs a program and its time limit is reached, Tlamatini now stops that program and everything it started, also in its own window. Three general limits in `config.json` serve all the agents: `command_timeout_seconds` (24 hours), `quick_task_timeout_seconds` (5 minutes) and `long_task_timeout_seconds` (30 minutes). To use another limit once, name it in the chat or set it on the agent in your flow. [Release notes](docs/changes/2026-12-31-v2.5.1.md)
 
+## Companion guides and file erasure
+
+Keep both sets of controller guides and the bundled catalog aligned with [Tlachihuani 1.15.1](https://github.com/XAIHT/Tlachihuani/blob/v1.15.1/docs/releases/v1.15.1.md). **Remove record** keeps the files. For **Erase files…**, [review each copy in XT](docs/torrenter.md#file-erasure). Only the person at the PC can approve the list. Use the recorded delivery folder, including `content_generated`. A receipt ID alone does not confirm erasure.
+
 ## v2.5.0 — Tlachihuani-Controller knows and works Tlachihuani
 
 Ask Tlamatini how to connect your phone, make a hand sign or write a flow pill. The new agent Tlachihuani-Controller answers from Tlachihuani's own guides, with the real button names, and does the steps that a program may do. It works in the chat, in Compact mode and in your flows. With Ask Execs off, she never asks for permission in the chat. [Release notes](docs/changes/2026-12-29-v2.5.0.md)
