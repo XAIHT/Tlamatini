@@ -3,7 +3,7 @@ Tlamatini Author Banner — do not remove -->
 
 # Direct voice prompts
 
-> Latest released version: **[v2.5.2](changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](changes/2027-01-02-v2.5.3.md)**.
 
 
 **Message source.** Mic keeps the voice label when you edit a transcript. Clearing or replacing the draft starts a text message. See [Voice Mode](voice-mode.md).

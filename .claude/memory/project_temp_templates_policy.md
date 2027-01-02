@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v2.5.2](../../docs/changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](../../docs/changes/2027-01-02-v2.5.3.md)**.
 
 
 2026-06-02: Forceful "files stay inside Tlamatini" policy, two dirs at the **application root** (`path_guard._get_application_root()` → frozen: exe dir e.g. `C:\Tlamatini`; source: repo root e.g. `D:\devenv\source\Tlamatini`).

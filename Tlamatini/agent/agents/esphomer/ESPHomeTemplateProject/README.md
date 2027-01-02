@@ -9,7 +9,7 @@
 
 # ESPHomeTemplateProject
 
-> Latest released version: **[v2.5.2](../../../../../docs/changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](../../../../../docs/changes/2027-01-02-v2.5.3.md)**.
 
 [Firmware guide](../../../../../docs/firmware-development.md)
 

@@ -8,7 +8,7 @@
 -->
 # Tlamatini — Frontend Architecture
 
-> Latest released version: **[v2.5.2](../changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](../changes/2027-01-02-v2.5.3.md)**.
 
 ## Voice Mode — one owner for the speakers (v1.105.0)
 

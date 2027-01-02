@@ -6,7 +6,7 @@ Tlamatini Author Banner — do not remove
 
 # Tlamatini instructions for Codex and every coding agent
 
-> Latest released version: **[v2.5.2](docs/changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](docs/changes/2027-01-02-v2.5.3.md)**.
 
 ## Post-quantum file workflows
 
@@ -22,6 +22,10 @@ Multi-Turn tools and 111 root stdio tools against their own registries.
 Run `scripts/run_pqc_regressions.py` for the isolated source checks and both
 inclusion sweeps. After regenerating the dossiers, run
 `scripts/check_pqc_documentation.py` to check the names in the guides, PDFs and slides.
+
+## v2.5.3 — Tlamatini knows Tlachihuani 1.15.1
+
+Ask Tlamatini about Tlachihuani and she answers with the current steps: how to erase the files of a download after a review in XT, how to keep up to eight xaiht.org accounts connected on one PC, and how to update Tlachihuani. The guides travel inside Tlamatini, and the 2.5.3 download includes them. [Release notes](docs/changes/2027-01-02-v2.5.3.md)
 
 ## v2.5.2 — Work that is still going on is never cut
 
@@ -554,7 +558,7 @@ Contract: [CLAUDE.md](CLAUDE.md) → *Self-modify*,
 for every page: each dropped file is recognised by its bytes and sent to its own mechanism, so an MCP
 .json imports everywhere and never errors, opens as text or navigates away."* It was published on GitHub
 on 2026-10-14 ("Tlamatini Release v1.83.0 Win11x64", marked Latest), so self-update delivered `v1.83.0` then;
-that historical runtime version was `1.83.0`. The current release is `v2.5.2`. `v1.83.0` carried everything in `v1.82.0` plus the three
+that historical runtime version was `1.83.0`. The current release is `v2.5.3`. `v1.83.0` carried everything in `v1.82.0` plus the three
 changes below. `v1.83.0` added no migration after 0213 (0214 arrived in v1.87.0); the frontend has 60 JS modules and 26
 stylesheets, and the live `STATIC_VERSION` cache suffix is now `-agent-catalog-1-quality-cleanup-1-usage-status-2`.
 

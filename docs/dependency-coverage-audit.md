@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Python dependency coverage and reproducible installation — 2026-10-18
 
-> Latest released version: **[v2.5.2](changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](changes/2027-01-02-v2.5.3.md)**.
 
 The main [requirements.txt](../requirements.txt) describes the complete Windows
 CPython 3.12 environment used by Tlamatini, its retained agents, build tools,

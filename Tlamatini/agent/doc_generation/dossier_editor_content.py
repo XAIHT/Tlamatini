@@ -295,6 +295,20 @@ def wizard_section(section):
 
 def release_sections(section, facts):
     return [
+        section("release253", f"RELEASED · v{facts['version']}", "Tlamatini knows Tlachihuani 1.15.1",
+                "The guides for XT, HandGI and Flow Pills travel inside Tlamatini.",
+                body=[
+                    "Ask how to erase a download, connect your xaiht.org accounts or update Tlachihuani. "
+                    "Tlachihuani-Controller answers with the current steps and the real button names, in the chat, "
+                    "in Compact mode and in your flows.",
+                    "Tlachihuani is installed separately. Update it to 1.15.1 to review the files in XT before "
+                    "they are erased. Updating Tlamatini from 2.5.2 adds no agents, tools, settings or migrations.",
+                ], deck_points=[
+                    ("Erase a download", "Review each path and size in XT first."),
+                    ("Accounts", "XT keeps up to eight connected on one PC."),
+                    ("Update", "Check the ZIP, remove the old version, install the new one."),
+                    ("Camera", "Pause hand control or turn the camera off."),
+                ]),
         section("release252", f"RELEASED · v{facts['version']}", "Work that is still going on is never cut",
                 "A copy, a build or a download can take hours or days.",
                 body=[

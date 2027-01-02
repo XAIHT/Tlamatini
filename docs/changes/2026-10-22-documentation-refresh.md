@@ -1,7 +1,7 @@
 <!-- Tlamatini Author Banner — Created by Angela López Mendoza · @angelahack1 -->
 # Documentation refresh - v1.90.0 (2026-10-22)
 
-> Latest released version: **[v2.5.2](2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](2027-01-02-v2.5.3.md)**.
 
 ## Baseline and scope
 

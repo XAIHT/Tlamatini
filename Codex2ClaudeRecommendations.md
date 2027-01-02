@@ -1,6 +1,6 @@
 # Codex to Claude: Tlamatini skill audit and recommendations
 
-> Latest released version: **[v2.5.2](docs/changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](docs/changes/2027-01-02-v2.5.3.md)**.
 
 
 Prepared by Codex on 2026-09-23 for Claude and Angela.

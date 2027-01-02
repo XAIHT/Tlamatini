@@ -1,6 +1,6 @@
 # Torrenter
 
-> Latest released version: **[v2.5.2](changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](changes/2027-01-02-v2.5.3.md)**.
 
 [Tlachihuani 1.15.1](https://github.com/XAIHT/Tlachihuani/blob/v1.15.1/docs/releases/v1.15.1.md), released on 1 January 2027, adds [checks before erasing files](#file-erasure). Update Tlachihuani separately to get these checks in Jobs and XT.
 

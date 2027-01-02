@@ -4,7 +4,7 @@ Tlamatini Author Banner — do not remove
 -->
 # Whisperer: workflow speech recognition and direct chat dictation
 
-> Latest released version: **[v2.5.2](../../../../docs/changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](../../../../docs/changes/2027-01-02-v2.5.3.md)**.
 
 
 Whisperer records the configured host microphone or transcribes audio files.

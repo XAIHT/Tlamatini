@@ -1,6 +1,6 @@
 # 2026-11-29 · Voice Mode phase 1 — Talk & Listen
 
-> Latest released version: **[v2.5.2](2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](2027-01-02-v2.5.3.md)**.
 
 **What changes for the user:** a new **Talk** button between **Mic** and **Send** starts a
 hands-free conversation. She greets you, listens until you finish your sentence, sends

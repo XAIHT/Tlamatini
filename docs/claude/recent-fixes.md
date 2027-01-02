@@ -8,7 +8,15 @@
 -->
 # Tlamatini — Recent Fixes / Gotchas (archived fix log)
 
-> Latest released version: **[v2.5.2](../changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](../changes/2027-01-02-v2.5.3.md)**.
+
+## 2027-01-02 — A download carries only the guides that existed when it was built
+
+Released in v2.5.3.
+
+The 2.5.2 downloads were built from the tag, before the commit that brought the Tlachihuani 1.15.1 guides. The website and the documentation said 1.15.1 while the installed application said 1.15.0. A pushed tag never moves, so the fix is a new version.
+
+Rules: when `knowledge/` changes, release a new version of Tlamatini. Before you publish, compare the tag with `main`. After changing a description in `agents_descriptions.md`, run `python scripts/update_flow_catalog.py`; `test_flow_knowledge` fails if you forget.
 
 ## 2027-01-01 — Work that is still going on is never stopped
 

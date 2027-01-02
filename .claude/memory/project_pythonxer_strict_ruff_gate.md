@@ -15,7 +15,7 @@ metadata:
 ═══════════════════════════════════════════════════════════════════
 -->
 
-> Latest released version: **[v2.5.2](../../docs/changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](../../docs/changes/2027-01-02-v2.5.3.md)**.
 
 
 2026-05-29: After the user discarded the whole #1–#7 exec hardening, he explicitly asked for the Ruff gate + an LLM fix→re-ruff→retry loop ("...up to having a python script correct!" / "Strict"). Re-implemented ONLY that subset, strict and minimal (NOT the discarded containment/watcher/executer-mirror). Supersedes the relevant part of [[project_pythonxer_forkbomb_fix]].

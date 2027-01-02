@@ -10,7 +10,7 @@
 
 [Migrating direct tool calls in 2.0.0](docs/changes/2026-12-12-v2.0.0.md).
 
-> Latest released version: **[v2.5.2](docs/changes/2027-01-01-v2.5.2.md)**.
+> Latest released version: **[v2.5.3](docs/changes/2027-01-02-v2.5.3.md)**.
 
 In [Tlachihuani 1.15.1](docs/torrenter.md#file-erasure), removing a job record keeps the files. Erasure requires a separate review of every listed path and size in XT on the PC.
 

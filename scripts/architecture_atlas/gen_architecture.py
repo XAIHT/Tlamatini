@@ -2446,7 +2446,7 @@ def sheet_release_232():
 
 
 def sheet_current_release():
-    sh = new_sheet('Post-quantum files and protected drafts',
+    sh = new_sheet('Tlachihuani guides, post-quantum files and drafts',
                    f"Latest released version {TAG}", "integration")
     cards = [
         ['File encryption', 'Lintelligence', [
@@ -2457,9 +2457,9 @@ def sheet_current_release():
             'Use an ML-DSA-87 pair with KyberSigner and KyberVerifSign.',
             'KyberCertIssuer issues certificates for a private trust chain.',
         ]],
-        ['Existing workflows', 'Ltransport', [
-            'Old buffer workflows open with LegacyBufferKeys.',
-            'Direct MCP clients must replace kyber_keygen with legacybufferkeys.',
+        ['Tlachihuani 1.15.1', 'Ltransport', [
+            'Ask how to erase a download, connect accounts or update it.',
+            'Tlachihuani-Controller answers from guides inside Tlamatini.',
         ]],
         ['Prompts and Canvas', 'Lpresentation', [
             'All 136 cards keep their own modes. Card 8 lists allowed folders.',
