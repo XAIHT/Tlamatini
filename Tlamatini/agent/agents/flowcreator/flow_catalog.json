@@ -4989,7 +4989,7 @@
       "aliases": [
         "torrenter"
       ],
-      "purpose": "Controls persistent Tlachihuani Jobs downloads for the signed-in account. Review torrent metadata, select files, submit, pause, stop, resume, remove records and read verified manifests. File erasure requires approval in XT.",
+      "purpose": "Controls persistent Tlachihuani Jobs downloads for the signed-in account. Review torrent metadata, select files, submit, pause, stop, resume, remove records and read verified manifests. **Remove record** keeps files. In [Tlachihuani 1.15.1](docs/torrenter.md#file-erasure), review each working and delivered copy in XT before authorizing erasure.",
       "config_schema": {
         "action": "str",
         "arguments": "str",

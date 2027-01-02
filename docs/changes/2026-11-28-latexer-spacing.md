@@ -1,7 +1,7 @@
 <!-- Tlamatini — Created by Angela López Mendoza · @angelahack1 -->
 # LaTeXer: excessive PDF spacing, source ownership and verification
 
-> Latest released version: **[v2.5.0](2026-12-29-v2.5.0.md)**.
+> Latest released version: **[v2.5.2](2027-01-01-v2.5.2.md)**.
 
 **28 November 2026 — source fixes and verification completed in both editions.**
 The final LaTeXer suites passed **587/587 tests per edition: 1,174 total**, with
@@ -175,8 +175,9 @@ acceptance of a rebuilt or installed executable.
 ## Final polished delivery
 
 The corrected English-content report is delivered as a
-[14-page PDF](../../output/pdf/latexer-execution-blueprint-spacing-fixed.pdf) with
-its [editable LaTeX source](../../output/pdf/latexer-execution-blueprint-spacing-fixed.tex).
+14-page PDF, `latexer-execution-blueprint-spacing-fixed.pdf`, with its editable
+LaTeX source, `latexer-execution-blueprint-spacing-fixed.tex`. Both are generated
+files and are not kept in the repository.
 It derives from the flowing regression fixture and adds layout-only refinements:
 captions stay with their diagrams; labels and connectors in diagrams 6, 7, 8 and
 10 have clearer placement and routes; headings use ragged-right alignment.
